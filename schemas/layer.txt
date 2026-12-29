@@ -1,0 +1,4 @@
+TL_LAYER=237
+Status: pin input lokal, bukan klaim layer resmi terbaru.
+Sumber: schemas/api.tl dan schemas/mtproto.tl pada provenance yang tercantum.
+Verifikasi resmi/live: belum dilakukan pada gelombang ini.

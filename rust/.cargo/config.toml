@@ -1,0 +1,4 @@
+[resolver]
+# Keep dependency resolution within the pinned Rust 1.89 toolchain when a
+# transitive crate declares a newer MSRV. The lockfile is reviewed after bootstrap.
+incompatible-rust-versions = "fallback"

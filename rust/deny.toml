@@ -1,0 +1,69 @@
+# cargo-deny configuration — supply-chain guardrails (BAB 20 / CORE-HC-09, CORE-HC-03, CORE-HC-07).
+# Every third-party dependency is intentionally recorded; see docs/NOTICE-CORE.md for
+# per-license obligations (e.g. MPL-2.0 of UniFFI).
+
+[advisories]
+# Fail CI on advisories whose fix is reachable. New advisories on reachable paths are
+# NOT ignored (CORE-HC-28); they must be triaged and resolved, not waived.
+yanked = "warn"
+ignore = []
+
+[licenses]
+# Default-allow everything EXCEPT the explicitly prohibited families.
+# Apache-2.0 / MIT / BSD / ISC / MPL-2.0 / Zlib / Unicode-DFS are permitted.
+deny = [
+    "GPL-2.0",
+    "GPL-2.0-or-later",
+    "GPL-2.0-only",
+    "GPL-3.0",
+    "GPL-3.0-or-later",
+    "GPL-3.0-only",
+    "AGPL-3.0",
+    "AGPL-3.0-only",
+    "AGPL-3.0-or-later",
+    "LGPL-2.1",
+    "LGPL-3.0",
+    "BSL-1.1",
+]
+confidence-threshold = 0.8
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Prohibited crates per hard constraints.
+deny = [
+    # CORE-HC-03: no third-party Telegram wrappers.
+    { name = "grammers-client", reason = "CORE-HC-03: must implement MTProto from scratch" },
+    { name = "grammers-session", reason = "CORE-HC-03" },
+    { name = "grammers-tl-types", reason = "CORE-HC-03" },
+    { name = "tdlib", reason = "CORE-HC-03" },
+    { name = "tdlib-rs", reason = "CORE-HC-03" },
+    { name = "tdlight", reason = "CORE-HC-03" },
+    { name = "ferogram", reason = "CORE-HC-03" },
+    { name = "gotd", reason = "CORE-HC-03" },
+    # CORE-HC-07: no OpenSSL.
+    { name = "openssl-sys", reason = "CORE-HC-07: rustls + webpki-roots only" },
+    { name = "native-tls", reason = "CORE-HC-07" },
+    { name = "rustls-platform-verifier", reason = "CORE-HC-07: explicit rustls + webpki-roots only" },
+    # crypto-hash 0.3.4 selects OpenSSL on Linux/Android; do not use it as a
+    # transitive SHA-1 backend while CORE-HC-07 is active.
+    { name = "crypto-hash", reason = "CORE-HC-07: OpenSSL backend on Linux/Android" },
+    # CORE-HC-05: no unsafe / unmaintained PQC crates.
+    { name = "pqcrypto-mlkem", reason = "CORE-HC-05: RUSTSEC-2026-0585" },
+    { name = "pqcrypto-traits", reason = "CORE-HC-05" },
+    { name = "pqcrypto-kyber", reason = "CORE-HC-05" },
+    # CORE-HC-09: no BSL-1.1 SurrealDB engine (surrealkv Apache-2.0 is permitted).
+    { name = "surrealdb", reason = "CORE-HC-09: use standalone surrealkv crate" },
+    { name = "surrealdb-core", reason = "CORE-HC-09" },
+]
+# Allow the Apache-2.0 standalone KV store.
+allow = [
+    { name = "surrealkv", reason = "CORE-HC-09: Apache-2.0 standalone KV (not full SurrealDB)" },
+]
+
+[sources]
+# Only crates.io and explicitly pinned git sources are allowed.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = ["https://github.com/ikatson/rqbit"]

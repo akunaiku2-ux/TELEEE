@@ -1,0 +1,38 @@
+# === AGENT-CORE build artifacts ===
+/target
+**/target
+*.so
+*.a
+*.o
+*.dylib
+*.dll
+
+# === Rust ===
+**/*.rs.bk
+*.pdb
+
+# === Local secrets / test fixtures (CORE-HC-17) ===
+.env
+*.env
+secrets/
+credentials.json
+**/api_id
+**/api_hash
+/test-fixtures/private/
+
+# === Agent-UI territory (CORE-HC-20) — do not touch ===
+/app-android/
+
+# === Editor / OS ===
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# === Generated bindings / CI logs / temp ===
+bindings/
+__pycache__/
+*.pyc
+*.log
+/tmp/

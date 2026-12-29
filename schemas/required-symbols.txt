@@ -1,0 +1,15 @@
+# Simbol minimum untuk profil scaffold G0/G1; diverifikasi terhadap api.tl/mtproto.tl.
+req_pq_multi
+req_DH_params
+upload.saveBigFilePart
+upload.getFile
+messages.sendMessage
+updates.getChannelDifference
+messages.getDialogs
+messages.getHistory
+updates.getDifference
+auth.signIn
+auth.sendCode
+auth.checkPassword
+auth.exportAuthorization
+auth.importAuthorization

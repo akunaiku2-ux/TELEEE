@@ -1,0 +1,69 @@
+# Catatan API dependensi yang diverifikasi
+
+Tanggal: 2026-12-29 UTC. Semua entri di bawah adalah inspeksi source/metadata,
+bukan bukti kompilasi. Pin dan feature harus cocok dengan `Cargo.lock` setelah
+bootstrap remote.
+
+## PQC
+
+- `ml-kem 0.3.8`, commit `9bcd024f0d18641e967ce1e05e86acad31b4ddaf`:
+  `DecapsulationKey::<MlKem768>::from_seed(Seed)`, `encapsulation_key()`,
+  `Encapsulate::encapsulate_deterministic(&B32)`, dan
+  `Decapsulate::decapsulate(&Ciphertext)`. Feature `alloc`, `zeroize`; tanpa
+  `getrandom`. Sumber: `src/decapsulation_key.rs`, `src/encapsulation_key.rs`,
+  `src/lib.rs`.
+- `ml-dsa 0.1.3`, commit `358f4a76d033b9e440d1e2caf3f916af009b4ea1`:
+  `SigningKey::<MlDsa65>::from_seed(&Seed)`, trait `Signer::try_sign`, dan
+  `AsRef<VerifyingKey<_>>` saat `alloc` aktif. Feature `alloc`, `zeroize`; tanpa
+  `getrandom`/`pkcs8` default. Sumber: `src/signing.rs`, `src/lib.rs`.
+- `x25519-dalek 2.0.1`, tag `x25519-2.0.1`: `StaticSecret::from([u8; 32])`,
+  `PublicKey::from(&StaticSecret)`, `diffie_hellman`, `was_contributory`.
+  Feature yang dipakai: `alloc`, `precomputed-tables`, `static_secrets`, `zeroize`.
+- `rustls 0.23.49`, tag `v/0.23.49`: `RootCertStore::from_iter`, `roots`,
+  `ClientConfig::builder_with_provider(Arc<CryptoProvider>)`,
+  `with_safe_default_protocol_versions`, `with_root_certificates`,
+  `with_no_client_auth`, dan `crypto::ring::default_provider`.
+
+## Storage
+
+- `surrealkv 1.4.0`, commit `b0e974d5d2ca81cd3da3ab2f1f3de8646c2b4038`:
+  `TreeBuilder::new`, `with_path`, `with_versioning(bool, u64)`,
+  `build_async`, `Tree::begin`, `Transaction::set_durability`,
+  `set_at`, `get_at`, `commit().await`, dan `Tree::close().await`.
+  Feature default `encryption` dimatikan.
+- `rusqlite 0.43.0`: metadata crates.io menyatakan MSRV 1.89.0 dan feature
+  `bundled`; feature SQLCipher dimatikan. Pemanggilan `Connection`, `params!`,
+  FTS5 trigram harus dibuktikan oleh build host/Android.
+
+## TLS/downloader
+
+- `reqwest 0.12.24`, commit `b126ca49da7897e5d676639cdbf67a0f6838b586`:
+  `rustls-tls-webpki-roots` mengaktifkan `rustls-tls-webpki-roots-no-provider`
+  dan `__rustls-ring`; `ClientBuilder::use_preconfigured_tls` menerima
+  `rustls::ClientConfig` dan menghasilkan `TlsBackend::BuiltRustls`.
+  `tls_built_in_root_certs(false)` dan `no_proxy()` dipanggil pada diagnostic.
+- `librqbit` resmi tag 8.1.1/commit
+  `00b97485160ff5b5aa2b379ea0815d568ec665f0`: feature `rust-tls` memilih
+  `reqwest/rustls-tls`, `sha1w/sha1-ring`, `bencode/sha1-ring`, dan
+  `librqbit-core/sha1-ring`; `librqbit::version()` adalah `const fn -> &'static str`.
+  Feature default (`default-tls`, `http-api-client`) dimatikan.
+
+## UniFFI/CI
+
+- `uniffi 0.32.2`, commit `7bc621ee9d0d15371d792612707ba5ed4111f950`:
+  runtime dan generator harus memakai versi yang sama. `stg-uniffi-bindgen`
+  mengaktifkan `cli`; perintah `generate --library --language kotlin --out-dir ...
+  --no-format <cdylib>` didukung oleh CLI source.
+- GitHub Actions official documentation menyatakan `[skip ci]`/`[ci skip]` pada
+  commit atau HEAD commit PR dapat mencegah workflow `push` dan `pull_request`.
+  Checks yang di-skip dapat tetap `Pending`; karena itu checkpoint tidak boleh
+  dianggap bukti hijau dan tag tidak boleh dibuat pada commit `[skip ci]`.
+- `cargo-ndk 4.1.2`, tag `v4.1.2`: menetapkan `CC`, `CXX`, `AR`, `RANLIB`, linker,
+  sysroot, dan flags target berdasarkan NDK. NDK r27+ didukung; CI tetap memasang
+  `-Wl,-z,max-page-size=16384` secara eksplisit.
+
+## Belum diverifikasi
+
+Hasil kompilasi host/Android, graph fitur transitif final, advisory, lisensi,
+binding Kotlin, dan handshake runtime masih menunggu CI. Jangan menganggap entri
+ini sebagai bukti `CI PASSED`.

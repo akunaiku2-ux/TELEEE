@@ -1,0 +1,190 @@
+#![forbid(unsafe_code)]
+
+//! Async-engine facade foundation. G0 exposes lifecycle and diagnostics only.
+
+use stg_net::NetError;
+use stg_pqc::PqcError;
+use stg_store::StoreError;
+
+pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const BRAND: &str = "TELEEE";
+pub const ANDROID_APPLICATION_ID: &str = "io.github.akunaiku2ux.teleee";
+pub const PINNED_TL_LAYER: u32 = 237;
+pub const ANDROID_TARGET: &str = "aarch64-linux-android";
+pub const RUST_TOOLCHAIN: &str = "1.89.0";
+
+#[derive(Debug, thiserror::Error)]
+pub enum CoreError {
+    #[error("network error")]
+    Network,
+    #[error("rate limited for {seconds} seconds")]
+    RateLimit { seconds: u64 },
+    #[error("authentication required")]
+    Authentication,
+    #[error("permission denied")]
+    Permission,
+    #[error("record not found")]
+    NotFound,
+    #[error("conflicting state")]
+    Conflict,
+    #[error("integrity verification failed")]
+    Integrity,
+    #[error("cryptographic operation failed")]
+    Crypto,
+    #[error("storage is full")]
+    StorageFull,
+    #[error("database error")]
+    Database,
+    #[error("safe read-only mode")]
+    ReadOnly,
+    #[error("operation cancelled")]
+    Cancelled,
+    #[error("invalid argument")]
+    InvalidArgument,
+    #[error("unsupported operation")]
+    Unsupported,
+    #[error("operation is not implemented: {operation}")]
+    NotImplemented { operation: String },
+    #[error("invalid engine state")]
+    InvalidState,
+    #[error("internal error")]
+    Internal,
+}
+
+impl From<StoreError> for CoreError {
+    fn from(_error: StoreError) -> Self {
+        Self::Database
+    }
+}
+
+impl From<PqcError> for CoreError {
+    fn from(_error: PqcError) -> Self {
+        Self::Crypto
+    }
+}
+
+impl From<NetError> for CoreError {
+    fn from(_error: NetError) -> Self {
+        Self::Network
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct VersionInfo {
+    pub core_version: &'static str,
+    pub pinned_tl_layer: u32,
+    pub android_target: &'static str,
+    pub rust_toolchain: &'static str,
+}
+
+pub const fn version_info() -> VersionInfo {
+    VersionInfo {
+        core_version: CORE_VERSION,
+        pinned_tl_layer: PINNED_TL_LAYER,
+        android_target: ANDROID_TARGET,
+        rust_toolchain: RUST_TOOLCHAIN,
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EngineState {
+    New,
+    Ready,
+    Stopped,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SelfCheckReport {
+    pub storage: bool,
+    pub pqc: bool,
+    pub tls: bool,
+}
+
+pub struct Engine {
+    state: EngineState,
+}
+
+impl Engine {
+    pub const fn new() -> Self {
+        Self { state: EngineState::New }
+    }
+
+    /// Initializes local state only; no network connection is attempted.
+    pub fn initialize(&mut self) -> Result<(), CoreError> {
+        match self.state {
+            EngineState::New => {
+                self.state = EngineState::Ready;
+                Ok(())
+            }
+            EngineState::Ready => Ok(()),
+            EngineState::Stopped => Err(CoreError::InvalidState),
+        }
+    }
+
+    /// Idempotent shutdown. It does not delete accounts or cached data.
+    pub fn shutdown(&mut self) {
+        self.state = EngineState::Stopped;
+    }
+
+    pub const fn state(&self) -> EngineState {
+        self.state
+    }
+
+    /// Runs explicit, blocking diagnostics. Android callers must use a worker thread.
+    pub fn self_check(&self) -> Result<SelfCheckReport, CoreError> {
+        if self.state != EngineState::Ready {
+            return Err(CoreError::InvalidState);
+        }
+        let storage = stg_store::diagnostic_self_check()?;
+        let pqc = stg_pqc::diagnostic_self_check()?;
+        let tls = stg_net::diagnostic_self_check()?;
+        Ok(SelfCheckReport {
+            storage: storage.sqlite_fts5_trigram && storage.surreal_kv_versioned_read,
+            pqc: pqc.ml_kem_768 && pqc.ml_dsa_65 && pqc.x25519,
+            tls: tls.explicit_provider && !tls.platform_verifier_used && tls.root_count > 0,
+        })
+    }
+}
+
+impl Default for Engine {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lifecycle_is_idempotent_where_specified() -> Result<(), CoreError> {
+        let mut engine = Engine::new();
+        engine.initialize()?;
+        engine.initialize()?;
+        assert_eq!(engine.state(), EngineState::Ready);
+        engine.shutdown();
+        engine.shutdown();
+        assert_eq!(engine.state(), EngineState::Stopped);
+        assert!(matches!(engine.initialize(), Err(CoreError::InvalidState)));
+        Ok(())
+    }
+
+    #[test]
+    fn version_identifies_pinned_inputs() {
+        let info = version_info();
+        assert_eq!(info.pinned_tl_layer, 237);
+        assert_eq!(info.android_target, "aarch64-linux-android");
+        assert_eq!(BRAND, "TELEEE");
+        assert_eq!(ANDROID_APPLICATION_ID, "io.github.akunaiku2ux.teleee");
+    }
+
+    #[test]
+    fn diagnostics_run_only_when_ready() -> Result<(), CoreError> {
+        let mut engine = Engine::new();
+        assert!(matches!(engine.self_check(), Err(CoreError::InvalidState)));
+        engine.initialize()?;
+        let report = engine.self_check()?;
+        assert!(report.storage && report.pqc && report.tls);
+        Ok(())
+    }
+}

@@ -1,0 +1,102 @@
+# AGENT-CORE workspace — Android arm64-v8a only.
+# Write-all-first, verify-in-batch. Compilation and tests run only in GitHub Actions.
+
+[workspace]
+resolver = "2"
+members = [
+    "stg-tl-gen",
+    "stg-tl",
+    "stg-wire",
+    "stg-pqc",
+    "stg-store-api",
+    "stg-store",
+    "stg-net",
+    "stg-updates",
+    "stg-botpool",
+    "stg-drive",
+    "stg-sync",
+    "stg-stream",
+    "stg-downloader",
+    "stg-chat",
+    "stg-lab",
+    "stg-probe",
+    "stg-core",
+    "stg-ffi",
+    "stg-uniffi-bindgen",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "Apache-2.0"
+repository = "https://github.com/akunaiku2-ux/TELEEE"
+homepage = "https://github.com/akunaiku2-ux/TELEEE"
+authors = ["AGENT-CORE"]
+description = "Sovereign MTProto 2.0 and hybrid-PQC SDK for Android arm64-v8a"
+
+[workspace.dependencies]
+# Internal crates. Paths are relative to this workspace root.
+stg-tl = { path = "stg-tl" }
+stg-wire = { path = "stg-wire" }
+stg-pqc = { path = "stg-pqc" }
+stg-store-api = { path = "stg-store-api" }
+stg-store = { path = "stg-store" }
+stg-net = { path = "stg-net" }
+stg-updates = { path = "stg-updates" }
+stg-botpool = { path = "stg-botpool" }
+stg-drive = { path = "stg-drive" }
+stg-sync = { path = "stg-sync" }
+stg-stream = { path = "stg-stream" }
+stg-downloader = { path = "stg-downloader" }
+stg-chat = { path = "stg-chat" }
+stg-lab = { path = "stg-lab" }
+stg-probe = { path = "stg-probe" }
+stg-core = { path = "stg-core" }
+stg-ffi = { path = "stg-ffi" }
+
+# Error derivation is used only in std/host crates. Pure crates implement Display manually.
+thiserror = "=2.0.18"
+
+# Async runtime for storage diagnostics and the future engine. No signal/process features.
+tokio = { version = "=1.48.0", features = ["fs", "io-util", "macros", "rt", "rt-multi-thread", "sync", "time"] }
+
+# stg-net builds an explicit ring provider and compiled-in Mozilla roots.
+# The reqwest spike passes that ClientConfig through a preconfigured backend;
+# it does not use reqwest's ambient platform-verifier path.
+rustls = { version = "=0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "=1.0.12"
+
+# rusqlite 0.43 bundled supplies SQLite with FTS5/trigram support. No SQLCipher/OpenSSL.
+rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled"] }
+# G0 uses the standalone KV engine without its optional encryption feature. Secret
+# persistence is intentionally not claimed until the G2 encrypted-vault adapter exists.
+surrealkv = { version = "=1.4.0", default-features = false }
+
+# FIPS 203/204 and X25519. RNG features are deliberately off in the no_std spike;
+# deterministic test seeds are used instead. Production CSPRNG adapters come in G2.
+ml-kem = { version = "=0.3.8", default-features = false, features = ["alloc", "zeroize"] }
+ml-dsa = { version = "=0.1.3", default-features = false, features = ["alloc", "zeroize"] }
+x25519-dalek = { version = "=2.0.1", default-features = false, features = ["alloc", "precomputed-tables", "static_secrets", "zeroize"] }
+zeroize = { version = "=1.8.1", default-features = false, features = ["alloc"] }
+subtle = { version = "=2.6.1", default-features = false }
+
+# UniFFI 0.32.2 is an exact contract version across runtime and generator.
+uniffi = { version = "=0.32.2", default-features = false }
+
+# Isolated BitTorrent compile/TLS spike. The official 8.1.1 revision uses
+# reqwest 0.12's rustls-tls-webpki-roots/ring path, unlike 9.1.0's reqwest 0.13
+# platform-verifier path. No default TLS, web UI, Postgres, or Prometheus.
+# AWS-LC is used only by rqbit's SHA-1 wrapper; stg-net explicitly uses ring.
+librqbit = { git = "https://github.com/ikatson/rqbit.git", rev = "00b97485160ff5b5aa2b379ea0815d568ec665f0", default-features = false, features = ["rust-tls"] }
+reqwest = { version = "=0.12.24", default-features = false, features = ["rustls-tls-webpki-roots"] }
+
+[profile.release]
+opt-level = "z"
+lto = "thin"
+codegen-units = 1
+panic = "unwind"
+strip = "debuginfo"
+
+[profile.dev]
+opt-level = 1

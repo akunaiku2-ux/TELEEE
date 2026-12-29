@@ -1,0 +1,24 @@
+[package]
+name = "stg-downloader"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description.workspace = true
+
+[lib]
+
+[features]
+default = []
+# Isolated compile/TLS spike only. No session or network operation is exposed.
+torrent-rqbit = ["dep:librqbit", "dep:reqwest", "dep:stg-net", "dep:tokio"]
+
+[dependencies]
+librqbit = { workspace = true, optional = true }
+reqwest = { workspace = true, optional = true }
+stg-net = { workspace = true, optional = true }
+tokio = { workspace = true, optional = true }
+
+[lints.rust]
+unsafe_code = "forbid"
