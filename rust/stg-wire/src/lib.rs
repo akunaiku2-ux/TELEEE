@@ -149,10 +149,10 @@ impl Decoder {
         self.buffer.extend_from_slice(bytes);
         // Fail as soon as a complete header declares an oversized packet; do
         // not wait for the declared body to arrive.
-        if let Some(parsed) = header(&self.buffer, self.transport)? {
-            if parsed.packet_len > self.max_packet {
-                return Err(WireError::PacketTooLarge);
-            }
+        if header(&self.buffer, self.transport)?
+            .is_some_and(|parsed| parsed.packet_len > self.max_packet)
+        {
+            return Err(WireError::PacketTooLarge);
         }
         Ok(())
     }
@@ -195,7 +195,7 @@ pub fn encode_abridged(payload: &[u8]) -> Result<Vec<u8>, WireError> {
     }
     let units = payload.len() / 4;
     let header_len = if units < 0x7f { 1 } else { 4 };
-    if units >= 0x7f && units > 0x00ff_ffff {
+    if units > 0x00ff_ffff {
         return Err(WireError::PacketTooLarge);
     }
     let packet_len = payload

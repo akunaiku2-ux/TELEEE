@@ -55,6 +55,29 @@ def save_full_output(output, command: list[str]) -> None:
         print(f"warning: could not capture full command output: {error}", file=sys.stderr)
 
 
+def graph_crates(value) -> list[str]:
+    """Extract crate identities from cargo-deny's nested JSON graph nodes."""
+    found: list[str] = []
+    if isinstance(value, dict):
+        for key, child in value.items():
+            if key == "Krate" and isinstance(child, dict):
+                name = child.get("name")
+                version = child.get("version")
+                if name:
+                    found.append(f"{name} {version}" if version else str(name))
+            elif key == "Feature" and isinstance(child, dict):
+                name = child.get("crate_name")
+                feature = child.get("name")
+                if name:
+                    found.append(f"{name} feature {feature}" if feature else str(name))
+            else:
+                found.extend(graph_crates(child))
+    elif isinstance(value, list):
+        for child in value:
+            found.extend(graph_crates(child))
+    return found
+
+
 def json_diagnostic(line: str) -> str | None:
     """Turn cargo-deny's JSON diagnostics into a compact human-readable line."""
     try:
@@ -89,6 +112,17 @@ def json_diagnostic(line: str) -> str | None:
                 )
             if locations:
                 message += " (" + "; ".join(locations) + ")"
+        if severity in {"error", "warning"}:
+            notes = fields.get("notes", [])
+            if isinstance(notes, list) and notes:
+                note_text = " | ".join(str(note) for note in notes[:12])
+                message += " notes: " + note_text
+            crates = list(dict.fromkeys(graph_crates(fields.get("graphs", []))))
+            if crates:
+                shown = ", ".join(crates[:12])
+                if len(crates) > 12:
+                    shown += f" ... (+{len(crates) - 12} more)"
+                message += " [graph: " + shown + "]"
         return f"{prefix}: {message}"
     if kind == "summary":
         return "summary " + json.dumps(fields, sort_keys=True, separators=(",", ":"))

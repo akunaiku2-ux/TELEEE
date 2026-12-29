@@ -61,10 +61,7 @@ impl Experiment {
         use ExperimentStatus::{Blocked, Failed, Isolated, Passed};
         let valid = matches!(
             (self.status, next),
-            (_, Blocked)
-                | (_, Failed)
-                | (ExperimentStatus::Planned, Isolated)
-                | (Isolated, Passed)
+            (_, Blocked) | (_, Failed) | (ExperimentStatus::Planned, Isolated) | (Isolated, Passed)
         );
         if valid {
             self.status = next;

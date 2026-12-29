@@ -56,7 +56,7 @@ impl DeviceTrust {
     }
 
     pub const fn transition(self, next: Self) -> Result<Self, TrustError> {
-        if self == DeviceTrust::Revoked && next == DeviceTrust::Trusted {
+        if matches!((self, next), (DeviceTrust::Revoked, DeviceTrust::Trusted)) {
             return Err(TrustError::RevokedDeviceCannotReturn);
         }
         if self.can_transition(next) {

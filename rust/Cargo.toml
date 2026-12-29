@@ -37,23 +37,23 @@ description = "Sovereign MTProto 2.0 and hybrid-PQC SDK for Android arm64-v8a"
 
 [workspace.dependencies]
 # Internal crates. Paths are relative to this workspace root.
-stg-tl = { path = "stg-tl" }
-stg-wire = { path = "stg-wire" }
-stg-pqc = { path = "stg-pqc" }
-stg-store-api = { path = "stg-store-api" }
-stg-store = { path = "stg-store" }
-stg-net = { path = "stg-net" }
-stg-updates = { path = "stg-updates" }
-stg-botpool = { path = "stg-botpool" }
-stg-drive = { path = "stg-drive" }
-stg-sync = { path = "stg-sync" }
-stg-stream = { path = "stg-stream" }
-stg-downloader = { path = "stg-downloader" }
-stg-chat = { path = "stg-chat" }
-stg-lab = { path = "stg-lab" }
-stg-probe = { path = "stg-probe" }
-stg-core = { path = "stg-core" }
-stg-ffi = { path = "stg-ffi" }
+stg-tl = { path = "stg-tl", version = "0.1.0" }
+stg-wire = { path = "stg-wire", version = "0.1.0" }
+stg-pqc = { path = "stg-pqc", version = "0.1.0" }
+stg-store-api = { path = "stg-store-api", version = "0.1.0" }
+stg-store = { path = "stg-store", version = "0.1.0" }
+stg-net = { path = "stg-net", version = "0.1.0" }
+stg-updates = { path = "stg-updates", version = "0.1.0" }
+stg-botpool = { path = "stg-botpool", version = "0.1.0" }
+stg-drive = { path = "stg-drive", version = "0.1.0" }
+stg-sync = { path = "stg-sync", version = "0.1.0" }
+stg-stream = { path = "stg-stream", version = "0.1.0" }
+stg-downloader = { path = "stg-downloader", version = "0.1.0" }
+stg-chat = { path = "stg-chat", version = "0.1.0" }
+stg-lab = { path = "stg-lab", version = "0.1.0" }
+stg-probe = { path = "stg-probe", version = "0.1.0" }
+stg-core = { path = "stg-core", version = "0.1.0" }
+stg-ffi = { path = "stg-ffi", version = "0.1.0" }
 
 # Error derivation is used only in std/host crates. Pure crates implement Display manually.
 thiserror = "=2.0.18"
