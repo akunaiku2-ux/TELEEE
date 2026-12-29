@@ -43,29 +43,38 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Set up Android SDK and NDK r27
+        id: android_setup
         run: |
-          sudo apt-get update
-          sudo apt-get install -y unzip cmake perl nasm clang llvm ninja-build
-          export ANDROID_HOME="$HOME/android-sdk"
-          mkdir -p "$ANDROID_HOME/cmdline-tools"
-          curl -fsSL -o /tmp/android-commandline-tools.zip https://dl.google.com/android/repository/commandline-tools-linux-11076708_latest.zip
-          unzip -q /tmp/android-commandline-tools.zip -d "$ANDROID_HOME/cmdline-tools"
-          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
-          export PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin"
-          yes | sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "ndk;27.0.12077973" "platforms;android-34"
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
-          echo "PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_ENV"
+          python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" bash -c '
+            set -e
+            sudo apt-get update
+            sudo apt-get install -y unzip cmake perl nasm clang llvm ninja-build
+            export ANDROID_HOME="$HOME/android-sdk"
+            mkdir -p "$ANDROID_HOME/cmdline-tools"
+            curl -fsSL -o /tmp/android-commandline-tools.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            unzip -q /tmp/android-commandline-tools.zip -d "$ANDROID_HOME/cmdline-tools"
+            mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+            export PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin"
+            yes | sdkmanager --sdk_root="$ANDROID_HOME" "platform-tools" "ndk;27.0.12077973" "platforms;android-34"
+            echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+            echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+            echo "PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_ENV"
+          '
       - name: Add Android target and cargo-ndk
+        id: android_toolchain
+        continue-on-error: true
         run: |
-          rustup target add aarch64-linux-android --toolchain 1.89.0
-          cargo install cargo-ndk --version 4.1.2 --locked
+          python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" bash -c '
+            set -e
+            rustup target add aarch64-linux-android --toolchain 1.89.0
+            cargo install cargo-ndk --version 4.1.2 --locked
+          '
       - id: ffi_build
         continue-on-error: true
         working-directory: rust
         env:
           RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
-        run: cargo ndk -t arm64-v8a -P 26 build -p stg-ffi --locked
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 build -p stg-ffi --locked
       - id: downloader_build
         if: always()
         continue-on-error: true
@@ -73,7 +82,7 @@ jobs:
         env:
           RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
         # Isolated compile/link spike only; no torrent session is started.
-        run: cargo ndk -t arm64-v8a -P 26 build -p stg-downloader --features torrent-rqbit --locked
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 build -p stg-downloader --features torrent-rqbit --locked
       - id: locate_so
         if: steps.ffi_build.outcome == 'success'
         run: |
@@ -139,6 +148,8 @@ jobs:
         run: |
           failed=0
           for outcome in \
+            "${{ steps.android_setup.outcome }}" \
+            "${{ steps.android_toolchain.outcome }}" \
             "${{ steps.ffi_build.outcome }}" \
             "${{ steps.downloader_build.outcome }}"; do
             if [ "$outcome" != "success" ]; then

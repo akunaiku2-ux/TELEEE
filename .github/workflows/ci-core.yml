@@ -37,27 +37,33 @@ jobs:
       - id: fmt_check
         continue-on-error: true
         working-directory: rust
-        run: cargo fmt --all -- --check
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo fmt --all -- --check
       - id: clippy_check
         continue-on-error: true
         working-directory: rust
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo clippy --workspace --all-targets --locked -- -D warnings
       - id: test_check
         continue-on-error: true
         working-directory: rust
-        run: cargo test --workspace --locked
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo test --workspace --locked
+      - id: torrent_fetch
+        continue-on-error: true
+        working-directory: rust
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo fetch --locked --target x86_64-unknown-linux-gnu
       - id: torrent_test
         continue-on-error: true
         working-directory: rust
         run: |
-          cargo fetch --locked --target x86_64-unknown-linux-gnu
-          # The diagnostic uses an explicit preconfigured rustls ClientConfig;
-          # ambient certificate files must not be needed to construct it.
-          empty_certs="$(mktemp -d)"
-          : > "$empty_certs/empty.pem"
-          cargo clippy -p stg-downloader --features torrent-rqbit --all-targets --locked --offline -- -D warnings
-          SSL_CERT_FILE="$empty_certs/empty.pem" SSL_CERT_DIR="$empty_certs" \
-            cargo test -p stg-downloader --features torrent-rqbit --locked --offline
+          python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" bash -c '
+            set -e
+            # The diagnostic uses an explicit preconfigured rustls ClientConfig;
+            # ambient certificate files must not be needed to construct it.
+            empty_certs="$(mktemp -d)"
+            : > "$empty_certs/empty.pem"
+            cargo clippy -p stg-downloader --features torrent-rqbit --all-targets --locked --offline -- -D warnings
+            SSL_CERT_FILE="$empty_certs/empty.pem" SSL_CERT_DIR="$empty_certs" \
+              cargo test -p stg-downloader --features torrent-rqbit --locked --offline
+          '
       - name: Aggregate host results
         if: always()
         run: |
@@ -66,6 +72,7 @@ jobs:
             "${{ steps.fmt_check.outcome }}" \
             "${{ steps.clippy_check.outcome }}" \
             "${{ steps.test_check.outcome }}" \
+            "${{ steps.torrent_fetch.outcome }}" \
             "${{ steps.torrent_test.outcome }}"; do
             if [ "$outcome" != "success" ]; then
               echo "FAILED host check outcome: $outcome"
@@ -94,24 +101,24 @@ jobs:
       - id: fetch_locked
         continue-on-error: true
         working-directory: rust
-        run: cargo fetch --locked
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo fetch --locked
       - id: install_deny
         continue-on-error: true
-        run: cargo install cargo-deny --version 0.18.8 --locked
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo install cargo-deny --version 0.18.8 --locked
       - id: install_audit
         continue-on-error: true
-        run: cargo install cargo-audit --version 0.23.0 --locked
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo install cargo-audit --version 0.23.0 --locked
       - id: deny_check
         continue-on-error: true
         working-directory: rust
-        run: cargo deny check
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo deny check
       - id: audit_check
         continue-on-error: true
         working-directory: rust
-        run: cargo audit
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo audit
       - id: version_check
         continue-on-error: true
-        run: python3 .github/scripts/verify_lockfile.py rust/Cargo.lock rust/Cargo.toml
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" python3 .github/scripts/verify_lockfile.py rust/Cargo.lock rust/Cargo.toml
       - name: Aggregate supply-chain results
         if: always()
         run: |
