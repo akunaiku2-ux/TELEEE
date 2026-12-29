@@ -4,12 +4,10 @@ use std::hash::Hasher as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use surrealkv::{
-    FilterPolicy, HistoryOptions, LSMIterator, RibbonFilter, Tree, TreeBuilder,
-};
+use surrealkv::{FilterPolicy, HistoryOptions, LSMIterator, RibbonFilter, Tree, TreeBuilder};
 use surrealkv_compat_rocksdb::{Payload, RocksDb, VersionKind};
 use tempfile::TempDir;
-use twox_hash::{XxHash32, XxHash3_64, XxHash64};
+use twox_hash::{XxHash3_64, XxHash32, XxHash64};
 
 type Digest = (usize, String);
 
@@ -116,9 +114,7 @@ fn rocksdb_versions(path: &Path) -> Vec<ExpectedVersion> {
         let version = version.unwrap();
         let value = match &version.payload {
             Payload::Inline(value) => Some(value.clone()),
-            Payload::Blob(reference) => {
-                Some(blobs.read(reference, &version.user_key).unwrap())
-            }
+            Payload::Blob(reference) => Some(blobs.read(reference, &version.user_key).unwrap()),
             Payload::None => None,
         };
         versions.push(ExpectedVersion {
@@ -208,12 +204,12 @@ fn assert_xxh32(input: &[u8], expected: u32) {
     assert_eq!(XxHash32::oneshot(0, input), expected);
     let mut whole = XxHash32::with_seed(0);
     whole.write(input);
-    assert_eq!(whole.finish(), expected);
+    assert_eq!(whole.finish_32(), expected);
     let mut streaming = XxHash32::with_seed(0);
     for chunk in input.chunks(1) {
         streaming.write(chunk);
     }
-    assert_eq!(streaming.finish(), expected);
+    assert_eq!(streaming.finish_32(), expected);
 }
 
 fn assert_xxh64(input: &[u8], expected: u64) {
@@ -281,11 +277,7 @@ fn xxhash_outputs_match_reference_c_vectors_and_streaming() {
 fn ribbon_filter_uses_the_same_xxh3_output() {
     let filter = RibbonFilter::new(10);
     let long = sequence(128);
-    for input in [
-        b"".as_slice(),
-        b"transfer:part".as_slice(),
-        long.as_slice(),
-    ] {
+    for input in [b"".as_slice(), b"transfer:part".as_slice(), long.as_slice()] {
         assert_eq!(filter.key_hash(input), XxHash3_64::oneshot(input));
     }
 }
