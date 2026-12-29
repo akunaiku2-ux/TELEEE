@@ -66,13 +66,15 @@ jobs:
               cargo test -p stg-downloader --features torrent-rqbit --locked --offline
           '
       - name: Upload complete host command logs
+        id: host_logs
         if: always()
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: host-command-logs-${{ github.run_id }}
           path: .ci-logs/
-          if-no-files-found: warn
+          if-no-files-found: error
+          include-hidden-files: true
           retention-days: 7
       - name: Aggregate host results
         if: always()
@@ -83,7 +85,8 @@ jobs:
             "${{ steps.clippy_check.outcome }}" \
             "${{ steps.test_check.outcome }}" \
             "${{ steps.torrent_fetch.outcome }}" \
-            "${{ steps.torrent_test.outcome }}"; do
+            "${{ steps.torrent_test.outcome }}" \
+            "${{ steps.host_logs.outcome }}"; do
             if [ "$outcome" != "success" ]; then
               echo "FAILED host check outcome: $outcome"
               failed=1
@@ -130,13 +133,15 @@ jobs:
         continue-on-error: true
         run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" python3 .github/scripts/verify_lockfile.py rust/Cargo.lock rust/Cargo.toml
       - name: Upload complete supply-chain command logs
+        id: supply_logs
         if: always()
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: supply-chain-command-logs-${{ github.run_id }}
           path: .ci-logs/
-          if-no-files-found: warn
+          if-no-files-found: error
+          include-hidden-files: true
           retention-days: 7
       - name: Aggregate supply-chain results
         if: always()
@@ -149,7 +154,8 @@ jobs:
             "${{ steps.install_audit.outcome }}" \
             "${{ steps.deny_check.outcome }}" \
             "${{ steps.audit_check.outcome }}" \
-            "${{ steps.version_check.outcome }}"; do
+            "${{ steps.version_check.outcome }}" \
+            "${{ steps.supply_logs.outcome }}"; do
             if [ "$outcome" != "success" ]; then
               echo "FAILED supply-chain check outcome: $outcome"
               failed=1

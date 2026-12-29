@@ -58,7 +58,7 @@ impl Experiment {
     }
 
     pub fn transition(&mut self, next: ExperimentStatus) -> Result<(), LabError> {
-        use ExperimentStatus::{Blocked, Failed, Isolated};
+        use ExperimentStatus::{Blocked, Failed, Isolated, Passed};
         let valid = match (self.status, next) {
             (_, Blocked) => true,
             (_, Failed) => true,

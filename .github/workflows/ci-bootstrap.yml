@@ -42,5 +42,7 @@ jobs:
             echo "Lockfile is already up to date"
             exit 0
           fi
-          git commit -m "[CORE] ci: regenerate G0 dependency lockfile"
+          # The verification workflows are dispatched explicitly after this
+          # commit; avoid duplicate pull_request runs from the bot's token.
+          git commit -m "[CORE] ci: regenerate G0 dependency lockfile [skip ci]"
           git push origin "HEAD:${GITHUB_REF_NAME}"

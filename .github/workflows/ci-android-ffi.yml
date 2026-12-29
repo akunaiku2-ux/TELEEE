@@ -147,13 +147,15 @@ jobs:
           path: bindings/
           if-no-files-found: error
       - name: Upload complete Android command logs
+        id: android_logs
         if: always()
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: android-command-logs-${{ github.run_id }}
           path: .ci-logs/
-          if-no-files-found: warn
+          if-no-files-found: error
+          include-hidden-files: true
           retention-days: 7
       - name: Aggregate Android results
         if: always()
@@ -163,7 +165,8 @@ jobs:
             "${{ steps.android_setup.outcome }}" \
             "${{ steps.android_toolchain.outcome }}" \
             "${{ steps.ffi_build.outcome }}" \
-            "${{ steps.downloader_build.outcome }}"; do
+            "${{ steps.downloader_build.outcome }}" \
+            "${{ steps.android_logs.outcome }}"; do
             if [ "$outcome" != "success" ]; then
               echo "FAILED Android build outcome: $outcome"
               failed=1

@@ -176,7 +176,10 @@ impl StgEngine {
 
     /// Blocking diagnostic; Kotlin must call this on a worker thread.
     pub fn self_check(&self) -> Result<FfiSelfCheckReport, StgError> {
-        boundary(|| self.with_engine(Engine::self_check).map(Into::into))
+        boundary(|| {
+            self.with_engine(|engine| Engine::self_check(engine))
+                .map(Into::into)
+        })
     }
 }
 

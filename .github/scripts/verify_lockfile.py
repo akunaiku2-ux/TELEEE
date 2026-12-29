@@ -17,7 +17,9 @@ REQUIRED = {
     "surrealkv": "1.4.0",
     "ml-kem": "0.3.8",
     "ml-dsa": "0.1.3",
-    "rustls": "0.23.49",
+    "rustls": "0.23.47",
+    "ringbuf": "0.5.2",
+    "librqbit-utp": "0.7.0",
     "webpki-roots": "1.0.12",
     "uniffi": "0.32.2",
     "reqwest": "0.12.24",
@@ -27,6 +29,7 @@ REQUIRED = {
     "quick-xml": "0.41.0",
 }
 RQBIT_REV = "4e5f94cbcf1d57ec500885c77cf1e24d70232d89"
+UTP_REV = "f119a999657d66fe2c2322613428241ce8a69f23"
 FORBIDDEN = {
     "openssl",
     "openssl-sys",
@@ -82,6 +85,9 @@ def main() -> None:
         "tokio": "1.53.5",
         "leaky-bucket": "1.1.2",
         "quick-xml": "0.41.0",
+        # RUSTSEC-2026-0293: vulnerable ringbuf 0.4.x must not remain in the
+        # resolved graph alongside the patched uTP source.
+        "ringbuf": "0.5.2",
     }
     for name, wanted in exact_pins.items():
         versions = [item.get("version") for item in by_name.get(name, [])]
@@ -94,6 +100,9 @@ def main() -> None:
     rqbit = by_name.get("librqbit", [])
     if not any(RQBIT_REV in str(item.get("source", "")) for item in rqbit):
         fail(f"librqbit is not pinned to {RQBIT_REV}")
+    utp = by_name.get("librqbit-utp", [])
+    if not any(UTP_REV in str(item.get("source", "")) for item in utp):
+        fail(f"librqbit-utp is not pinned to patched revision {UTP_REV}")
 
     # Ask Cargo for the resolved feature graph, not just direct manifest features.
     command = [

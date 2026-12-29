@@ -4,11 +4,12 @@
 # ecosystem; the remote license check must confirm the actual resolved graph.
 
 [advisories]
-# Vulnerability and unsound advisories fail closed. Unmaintained warnings are
-# reviewed for direct workspace dependencies; transitive warnings remain visible.
+# cargo-deny 0.18 always fails vulnerability, unsound, and notice advisories;
+# the removed `unsound`/`vulnerability`/`notice` keys must not be reintroduced.
+# Unmaintained warnings are reviewed for direct workspace dependencies;
+# transitive warnings remain visible. No advisory is ignored here.
 yanked = "warn"
 unmaintained = "workspace"
-unsound = "workspace"
 ignore = []
 
 [licenses]
@@ -72,9 +73,13 @@ allow = [
 ]
 
 [sources]
-# Only crates.io and the explicitly pinned official rqbit Git revision are allowed.
+# Only crates.io and the explicitly pinned official Git revisions are allowed.
+# librqbit-utp is patched upstream to ringbuf 0.5.2 for RUSTSEC-2026-0293.
 unknown-registry = "deny"
 unknown-git = "deny"
 required-git-spec = "rev"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-allow-git = ["https://github.com/ikatson/rqbit"]
+allow-git = [
+    "https://github.com/ikatson/rqbit",
+    "https://github.com/ikatson/librqbit-utp",
+]

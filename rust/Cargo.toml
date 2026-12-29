@@ -65,7 +65,10 @@ tokio = { version = "=1.53.5", features = ["fs", "io-util", "macros", "rt", "rt-
 # stg-net builds an explicit ring provider and compiled-in Mozilla roots.
 # The reqwest spike passes that ClientConfig through a preconfigured backend;
 # it does not use reqwest's ambient platform-verifier path.
-rustls = { version = "=0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+# 0.23.47 contains the advisory fixes required from 0.23.46 and predates
+# rustls 0.23.48's deprecated ring provider constructor. Keep the explicit
+# ring provider without suppressing deprecation warnings.
+rustls = { version = "=0.23.47", default-features = false, features = ["ring", "std", "tls12"] }
 webpki-roots = "=1.0.12"
 
 # rusqlite 0.43 bundled supplies SQLite with FTS5/trigram support. No SQLCipher/OpenSSL.
@@ -93,6 +96,13 @@ uniffi = { version = "=0.32.2", default-features = false }
 # stg-net explicitly uses ring.
 librqbit = { git = "https://github.com/ikatson/rqbit.git", rev = "4e5f94cbcf1d57ec500885c77cf1e24d70232d89", default-features = false, features = ["rust-tls"] }
 reqwest = { version = "=0.12.24", default-features = false, features = ["rustls-tls-webpki-roots"] }
+
+# RUSTSEC-2026-0293 affects ringbuf <0.5.2 through librqbit-utp. The upstream
+# commit only changes that crate's ringbuf requirement from 0.4.7 to 0.5.2;
+# it does not change the uTP API used by rqbit. Pin the complete revision so
+# the patched source is reproducible and cargo-deny can require `rev`.
+[patch.crates-io]
+librqbit-utp = { git = "https://github.com/ikatson/librqbit-utp.git", rev = "f119a999657d66fe2c2322613428241ce8a69f23" }
 
 [profile.release]
 opt-level = "z"
