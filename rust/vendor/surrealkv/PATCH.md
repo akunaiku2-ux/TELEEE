@@ -61,3 +61,21 @@ the final commit:
    fixtures before claiming compatibility with existing SurrealKV databases.
 
 No live Test DC or physical-device result is implied by this document.
+
+## Final review evidence (2026-12-29)
+
+- Code checkpoint `66a7f769dc84fd6f1c8e7f139d8541d26fcca0bc` passed the
+  host, supply-chain, no_std, Android, and five targeted SurrealKV compatibility
+  tests in CI. The targeted suite covers six RocksDB scenarios and nine legacy
+  migration/reopen scenarios.
+- A local non-compilation audit compared 97 payload files with the upstream
+  fixtures with zero mismatches; all 113 fixture files are tracked, including
+  the six RocksDB WAL files. This audit is fixture-integrity evidence, not a
+  substitute for the CI execution results above.
+- The common-source comparison found the substitutions, manifest pruning, and
+  omitted test modules described above. `src/transaction.rs` and
+  `src/sstable/error.rs` differ from upstream only by trailing-whitespace
+  normalization; no token or behavior changed.
+- Compatibility is claimed only for the reviewed upstream vectors and fixtures,
+  not for untested database versions or formats. No live Test DC or physical
+  device result is implied.
