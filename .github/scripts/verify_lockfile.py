@@ -21,9 +21,12 @@ REQUIRED = {
     "webpki-roots": "1.0.12",
     "uniffi": "0.32.2",
     "reqwest": "0.12.24",
-    "librqbit": "8.1.1",
+    "librqbit": "9.0.0-rc.0",
+    "tokio": "1.53.5",
+    "leaky-bucket": "1.1.2",
+    "quick-xml": "0.41.0",
 }
-RQBIT_REV = "00b97485160ff5b5aa2b379ea0815d568ec665f0"
+RQBIT_REV = "4e5f94cbcf1d57ec500885c77cf1e24d70232d89"
 FORBIDDEN = {
     "openssl",
     "openssl-sys",
@@ -72,6 +75,19 @@ def main() -> None:
             fail(f"{name} {wanted} is missing from Cargo.lock; found {versions}")
         print(f"required {name}={wanted}")
 
+    # These pins are security/MSRV constraints, not merely presence checks. A
+    # second vulnerable or MSRV-incompatible version must not hide in the graph.
+    exact_pins = {
+        "reqwest": "0.12.24",
+        "tokio": "1.53.5",
+        "leaky-bucket": "1.1.2",
+        "quick-xml": "0.41.0",
+    }
+    for name, wanted in exact_pins.items():
+        versions = [item.get("version") for item in by_name.get(name, [])]
+        if versions != [wanted]:
+            fail(f"{name} must resolve only to {wanted}; found {versions}")
+
     for name in sorted(by_name):
         if name in FORBIDDEN or name.startswith("pqcrypto-"):
             fail(f"forbidden dependency in graph: {name}")
@@ -87,6 +103,7 @@ def main() -> None:
         "1",
         "--locked",
         "--offline",
+        "--all-features",
         "--manifest-path",
         str(manifest_path),
     ]

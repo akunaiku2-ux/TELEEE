@@ -12,10 +12,13 @@ description.workspace = true
 [features]
 default = []
 # Isolated compile/TLS spike only. No session or network operation is exposed.
-torrent-rqbit = ["dep:librqbit", "dep:reqwest", "dep:stg-net", "dep:tokio"]
+# The exact leaky-bucket pin also constrains rqbit's transitive DHT dependency
+# to a release whose MSRV is compatible with the workspace Rust 1.89 toolchain.
+torrent-rqbit = ["dep:librqbit", "dep:leaky-bucket", "dep:reqwest", "dep:stg-net", "dep:tokio"]
 
 [dependencies]
 librqbit = { workspace = true, optional = true }
+leaky-bucket = { version = "=1.1.2", optional = true }
 reqwest = { workspace = true, optional = true }
 stg-net = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true }

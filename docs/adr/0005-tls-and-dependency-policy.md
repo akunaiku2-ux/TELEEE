@@ -1,6 +1,6 @@
 # ADR-0005: TLS, rusqlite, dan kebijakan dependensi
 
-- Status: **DRAFT G0 — policy ditulis; graph lockfile dan hasil CI belum ada**.
+- Status: **DRAFT G0 — policy ditulis; graph lockfile dan hasil CI belum lulus**.
 - Tanggal: 2026-12-29 UTC.
 
 ## Keputusan
@@ -12,10 +12,12 @@ mematikan root bawaan dan proxy lalu memakai `use_preconfigured_tls` dengan conf
 yang sama. Tidak ada OpenSSL, `native-tls`, `rustls-platform-verifier`, atau
 `crypto-hash` yang diizinkan pada graph G0.
 
-`rusqlite` dikunci pada `0.43.0` dengan `bundled`; SQLCipher dilarang. Semua
-dependensi harus melewati `cargo-deny` dan `cargo-audit`, termasuk lisensi dan
-advisory transitif. AWS-LC yang muncul hanya melalui backend SHA-1 rqbit harus
-diaudit secara terpisah; ia tidak boleh menggantikan provider ring pada TLS.
+`rusqlite` dikunci pada `0.43.0` dengan `bundled`; SQLCipher dilarang. Tokio
+dikunci pada `1.53.5` karena RUSTSEC-2026-0386; spike rqbit memakai commit Git
+`4e5f94c…` agar reqwest tetap 0.12 dan quick-xml dapat dinaikkan ke 0.41.
+Semua dependensi harus melewati `cargo-deny` dan `cargo-audit`, termasuk lisensi
+dan advisory transitif. AWS-LC yang muncul hanya melalui backend SHA-1 rqbit
+harus diaudit secara terpisah; ia tidak boleh menggantikan provider ring pada TLS.
 
 ## Bukti dan keterbatasan
 

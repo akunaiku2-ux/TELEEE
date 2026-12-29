@@ -42,11 +42,16 @@ bootstrap remote.
   dan `__rustls-ring`; `ClientBuilder::use_preconfigured_tls` menerima
   `rustls::ClientConfig` dan menghasilkan `TlsBackend::BuiltRustls`.
   `tls_built_in_root_certs(false)` dan `no_proxy()` dipanggil pada diagnostic.
-- `librqbit` resmi tag 8.1.1/commit
-  `00b97485160ff5b5aa2b379ea0815d568ec665f0`: feature `rust-tls` memilih
-  `reqwest/rustls-tls`, `sha1w/sha1-ring`, `bencode/sha1-ring`, dan
-  `librqbit-core/sha1-ring`; `librqbit::version()` adalah `const fn -> &'static str`.
-  Feature default (`default-tls`, `http-api-client`) dimatikan.
+- Tokio `1.53.5` dipilih karena memperbaiki RUSTSEC-2026-0386
+  (`AsyncFd` constructors) dan tetap mendukung Rust 1.89; `1.54.0` tidak dipilih
+  karena terkena RUSTSEC-2026-0384. Metadata crates.io menyatakan MSRV 1.71.
+- `librqbit` resmi commit Git `4e5f94cbcf1d57ec500885c77cf1e24d70232d89`
+  (package version `9.0.0-rc.0`, diagnostik Git-only): feature `rust-tls` memilih
+  `reqwest/rustls-tls`, `sha1w/sha1-ring`, dan `librqbit-core/sha1-ring`;
+  `librqbit::version()` adalah `const fn -> &'static str`. Manifest pada commit
+  ini meminta `quick-xml 0.41` dan masih memakai reqwest 0.12 sebelum migrasi
+  0.13. Feature default (`default-tls`, `http-api-client`) dimatikan. Lockfile
+  dan hasil build remote masih harus membuktikan graph aktual.
 
 ## UniFFI/CI
 

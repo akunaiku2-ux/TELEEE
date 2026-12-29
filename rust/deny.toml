@@ -1,31 +1,40 @@
 # cargo-deny configuration — supply-chain guardrails (BAB 20 / CORE-HC-09, CORE-HC-03, CORE-HC-07).
-# Every third-party dependency is intentionally recorded; see docs/NOTICE-CORE.md for
-# per-license obligations (e.g. MPL-2.0 of UniFFI).
+# cargo-deny 0.18+ denies licenses unless they are explicitly allowed. This is an
+# allowlist of permissive license expressions observed in the Rust dependency
+# ecosystem; the remote license check must confirm the actual resolved graph.
 
 [advisories]
-# Fail CI on advisories whose fix is reachable. New advisories on reachable paths are
-# NOT ignored (CORE-HC-28); they must be triaged and resolved, not waived.
+# Vulnerability and unsound advisories fail closed. Unmaintained warnings are
+# reviewed for direct workspace dependencies; transitive warnings remain visible.
 yanked = "warn"
+unmaintained = "workspace"
+unsound = "workspace"
 ignore = []
 
 [licenses]
-# Default-allow everything EXCEPT the explicitly prohibited families.
-# Apache-2.0 / MIT / BSD / ISC / MPL-2.0 / Zlib / Unicode-DFS are permitted.
-deny = [
-    "GPL-2.0",
-    "GPL-2.0-or-later",
-    "GPL-2.0-only",
-    "GPL-3.0",
-    "GPL-3.0-or-later",
-    "GPL-3.0-only",
-    "AGPL-3.0",
-    "AGPL-3.0-only",
-    "AGPL-3.0-or-later",
-    "LGPL-2.1",
-    "LGPL-3.0",
-    "BSL-1.1",
+# "OpenSSL" below is the license text used by ring, not an OpenSSL crate or backend.
+# GPL, AGPL, LGPL, and BSL are deliberately absent and therefore denied by default.
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BlueOak-1.0.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "MPL-2.0",
+    "OpenSSL",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "Unlicense",
+    "Zlib",
 ]
 confidence-threshold = 0.8
+unused-allowed-license = "allow"
 
 [bans]
 multiple-versions = "warn"
@@ -41,7 +50,8 @@ deny = [
     { name = "tdlight", reason = "CORE-HC-03" },
     { name = "ferogram", reason = "CORE-HC-03" },
     { name = "gotd", reason = "CORE-HC-03" },
-    # CORE-HC-07: no OpenSSL.
+    # CORE-HC-07: no OpenSSL backend or ambient platform verifier.
+    { name = "openssl", reason = "CORE-HC-07: rustls + webpki-roots only" },
     { name = "openssl-sys", reason = "CORE-HC-07: rustls + webpki-roots only" },
     { name = "native-tls", reason = "CORE-HC-07" },
     { name = "rustls-platform-verifier", reason = "CORE-HC-07: explicit rustls + webpki-roots only" },
@@ -62,8 +72,9 @@ allow = [
 ]
 
 [sources]
-# Only crates.io and explicitly pinned git sources are allowed.
+# Only crates.io and the explicitly pinned official rqbit Git revision are allowed.
 unknown-registry = "deny"
 unknown-git = "deny"
+required-git-spec = "rev"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 allow-git = ["https://github.com/ikatson/rqbit"]

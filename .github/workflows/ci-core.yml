@@ -19,6 +19,7 @@ env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
   CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
+  CI_CAPTURE_DIR: ${{ github.workspace }}/.ci-logs
 
 jobs:
   host:
@@ -64,6 +65,15 @@ jobs:
             SSL_CERT_FILE="$empty_certs/empty.pem" SSL_CERT_DIR="$empty_certs" \
               cargo test -p stg-downloader --features torrent-rqbit --locked --offline
           '
+      - name: Upload complete host command logs
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: host-command-logs-${{ github.run_id }}
+          path: .ci-logs/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Aggregate host results
         if: always()
         run: |
@@ -119,6 +129,15 @@ jobs:
       - id: version_check
         continue-on-error: true
         run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" python3 .github/scripts/verify_lockfile.py rust/Cargo.lock rust/Cargo.toml
+      - name: Upload complete supply-chain command logs
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: supply-chain-command-logs-${{ github.run_id }}
+          path: .ci-logs/
+          if-no-files-found: warn
+          retention-days: 7
       - name: Aggregate supply-chain results
         if: always()
         run: |

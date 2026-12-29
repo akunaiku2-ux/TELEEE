@@ -1,0 +1,46 @@
+name: ci-bootstrap-g0
+
+on:
+  workflow_dispatch:
+    inputs:
+      regenerate_lockfile:
+        description: Regenerate and commit rust/Cargo.lock on the dispatched branch
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-bootstrap-g0-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  bootstrap:
+    name: Regenerate G0 dependency lockfile
+    if: github.ref_type == 'branch' && inputs.regenerate_lockfile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Install pinned Rust components
+        run: rustup toolchain install 1.89.0 --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust
+      - name: Generate lockfile without compiling
+        working-directory: rust
+        run: cargo generate-lockfile
+      - name: Commit generated lockfile to the dispatched branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rust/Cargo.lock
+          if git diff --cached --quiet; then
+            echo "Lockfile is already up to date"
+            exit 0
+          fi
+          git commit -m "[CORE] ci: regenerate G0 dependency lockfile"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

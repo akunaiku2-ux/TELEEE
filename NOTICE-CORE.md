@@ -14,7 +14,8 @@ Daftar akhir dan kewajiban harus dihasilkan dari `Cargo.lock` serta
 - rustls/ring/AWS-LC dan dependensi native lainnya: pertahankan lisensi dan
   attribution masing-masing; audit transitif menentukan notice tambahan.
 - SurrealKV 1.4.0: Apache-2.0 standalone, bukan full SurrealDB/BSL.
-- rqbit 8.1.1: Apache-2.0; pin commit dan provenance dicatat pada ADR-0006.
+- rqbit package 9.0.0-rc.0 pada commit Git `4e5f94cbcf1d57ec500885c77cf1e24d70232d89`:
+  Apache-2.0; pin diagnostik dan provenance dicatat pada ADR-0006.
 
 Tidak ada credential, private key, API hash, token, atau data akun yang boleh
 dimasukkan ke NOTICE, fixture, log, atau histori. Lisensi GPL/AGPL/BSL dan

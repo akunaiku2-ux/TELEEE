@@ -117,7 +117,7 @@ mod tests {
     #[cfg(feature = "torrent-rqbit")]
     #[test]
     fn pinned_torrent_revision_is_linked() {
-        assert_eq!(diagnostic_torrent_version(), "8.1.1");
+        assert_eq!(diagnostic_torrent_version(), "9.0.0-rc.0");
     }
 
     #[cfg(feature = "torrent-rqbit")]

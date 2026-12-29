@@ -59,7 +59,8 @@ stg-ffi = { path = "stg-ffi" }
 thiserror = "=2.0.18"
 
 # Async runtime for storage diagnostics and the future engine. No signal/process features.
-tokio = { version = "=1.48.0", features = ["fs", "io-util", "macros", "rt", "rt-multi-thread", "sync", "time"] }
+# 1.53.5 includes the RUSTSEC-2026-0386 fix and remains compatible with Rust 1.89.
+tokio = { version = "=1.53.5", features = ["fs", "io-util", "macros", "rt", "rt-multi-thread", "sync", "time"] }
 
 # stg-net builds an explicit ring provider and compiled-in Mozilla roots.
 # The reqwest spike passes that ClientConfig through a preconfigured backend;
@@ -84,11 +85,13 @@ subtle = { version = "=2.6.1", default-features = false }
 # UniFFI 0.32.2 is an exact contract version across runtime and generator.
 uniffi = { version = "=0.32.2", default-features = false }
 
-# Isolated BitTorrent compile/TLS spike. The official 8.1.1 revision uses
-# reqwest 0.12's rustls-tls-webpki-roots/ring path, unlike 9.1.0's reqwest 0.13
-# platform-verifier path. No default TLS, web UI, Postgres, or Prometheus.
-# AWS-LC is used only by rqbit's SHA-1 wrapper; stg-net explicitly uses ring.
-librqbit = { git = "https://github.com/ikatson/rqbit.git", rev = "00b97485160ff5b5aa2b379ea0815d568ec665f0", default-features = false, features = ["rust-tls"] }
+# Isolated BitTorrent compile/TLS spike. Official commit 4e5f94c predates the
+# reqwest 0.13 migration, retains reqwest 0.12/rust-tls, and updates quick-xml
+# to 0.41 for RUSTSEC-2026-0194/0195. It is a Git diagnostic pin, not a claim
+# that the corresponding crates.io release was published. No default TLS, web
+# UI, Postgres, or Prometheus. AWS-LC is used only by rqbit's SHA-1 wrapper;
+# stg-net explicitly uses ring.
+librqbit = { git = "https://github.com/ikatson/rqbit.git", rev = "4e5f94cbcf1d57ec500885c77cf1e24d70232d89", default-features = false, features = ["rust-tls"] }
 reqwest = { version = "=0.12.24", default-features = false, features = ["rustls-tls-webpki-roots"] }
 
 [profile.release]

@@ -1,6 +1,6 @@
 # Self-review G0 — BAB 28
 
-Tanggal: 2026-12-29 UTC. Status: **statis selesai, kompilasi remote belum dijalankan**.
+Tanggal: 2026-12-29 UTC. Status: **DRAFT — run remote lama gagal; perbaikan dependensi/CI belum diverifikasi ulang**.
 
 ## 28.1 Kompilasi (review statis)
 
@@ -62,3 +62,4 @@ Tanggal: 2026-12-29 UTC. Status: **statis selesai, kompilasi remote belum dijala
    Perl, NASM, Clang, LLVM, dan Ninja, sementara `cargo-ndk` menyediakan compiler target.
 4. `Cargo.lock` sudah dihasilkan remote; job bootstrap sementara telah dihapus sebelum batch penuh.
 5. Edit paralel pada file yang sama ditemukan kehilangan sebagian perubahan; perbaikan zeroization PQC dan workflow Android diterapkan ulang secara serial dan diverifikasi.
+6. Run `52612810347`/`52612810430` menemukan MSRV transitif, quick-xml/Tokio advisory, konfigurasi cargo-deny usang, dan akar host/Android yang masih terpotong. Checkpoint berikutnya menyiapkan pin baru, bootstrap lockfile manual, dan artefak log penuh; hasilnya belum merupakan bukti lulus.
