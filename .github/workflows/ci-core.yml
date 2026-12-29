@@ -1,0 +1,217 @@
+name: ci-core
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, ready_for_review, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-core-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
+  CI_CAPTURE_DIR: ${{ github.workspace }}/.ci-logs
+
+jobs:
+  host:
+    name: host fmt / clippy / tests
+    if: >-
+      github.event_name != 'push' ||
+      !contains(github.event.head_commit.message, '[skip ci]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install pinned Rust components
+        run: rustup toolchain install 1.89.0 --profile minimal --component rustfmt,clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust
+      - id: fmt_check
+        continue-on-error: true
+        working-directory: rust
+        # --all also visits local path dependencies; keep the pinned upstream
+        # vendor byte-for-byte while checking every TELEEE workspace member.
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo fmt -- --check
+      - id: clippy_check
+        continue-on-error: true
+        working-directory: rust
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo clippy --workspace --all-targets --locked -- -D warnings
+      - id: test_check
+        continue-on-error: true
+        working-directory: rust
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo test --workspace --locked
+      - id: surrealkv_hash_compat
+        working-directory: rust
+        env:
+          CARGO_TERM_COLOR: never
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/.ci-logs"
+          log="$GITHUB_WORKSPACE/.ci-logs/surrealkv-hash-compat.log"
+          python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" \
+            cargo test -p stg-store --test surrealkv_hash_compat --locked -- --nocapture \
+            2>&1 | tee "$log"
+          for test in \
+            xxhash_outputs_match_reference_c_vectors_and_streaming \
+            ribbon_filter_uses_the_same_xxh3_output \
+            rocksdb_fixture_matches_the_rocksdb_oracle \
+            rocksdb_fixture_migrates_and_reopens_without_data_loss \
+            legacy_fixtures_migrate_and_reopen_without_data_loss; do
+            if ! grep -F "$test ... ok" "$log"; then
+              printf '::error title=%s::missing success line in targeted test log\n' "$test"
+              exit 1
+            fi
+            printf '::notice title=%s::SurrealKV compatibility test passed\n' "$test"
+          done
+          if ! grep -F "running 5 tests" "$log"; then
+            echo '::error title=test count::targeted SurrealKV suite did not run five tests'
+            exit 1
+          fi
+      - id: torrent_fetch
+        continue-on-error: true
+        working-directory: rust
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo fetch --locked --target x86_64-unknown-linux-gnu
+      - id: torrent_test
+        continue-on-error: true
+        working-directory: rust
+        run: |
+          python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" bash -c '
+            set -e
+            # The diagnostic uses an explicit preconfigured rustls ClientConfig;
+            # ambient certificate files must not be needed to construct it.
+            empty_certs="$(mktemp -d)"
+            : > "$empty_certs/empty.pem"
+            cargo clippy -p stg-downloader --features torrent-rqbit --all-targets --locked --offline -- -D warnings
+            SSL_CERT_FILE="$empty_certs/empty.pem" SSL_CERT_DIR="$empty_certs" \
+              cargo test -p stg-downloader --features torrent-rqbit --locked --offline
+          '
+      - name: Upload complete host command logs
+        id: host_logs
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: host-command-logs-${{ github.run_id }}
+          path: .ci-logs/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
+      - name: Aggregate host results
+        if: always()
+        run: |
+          failed=0
+          for outcome in \
+            "${{ steps.fmt_check.outcome }}" \
+            "${{ steps.clippy_check.outcome }}" \
+            "${{ steps.test_check.outcome }}" \
+            "${{ steps.surrealkv_hash_compat.outcome }}" \
+            "${{ steps.torrent_fetch.outcome }}" \
+            "${{ steps.torrent_test.outcome }}" \
+            "${{ steps.host_logs.outcome }}"; do
+            if [ "$outcome" != "success" ]; then
+              echo "FAILED host check outcome: $outcome"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+  supply_chain:
+    name: deny / audit / dependency gates
+    if: >-
+      github.event_name != 'push' ||
+      !contains(github.event.head_commit.message, '[skip ci]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install pinned Rust components
+        run: rustup toolchain install 1.89.0 --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust
+      - id: lockfile_check
+        continue-on-error: true
+        working-directory: rust
+        run: test -s Cargo.lock
+      - id: fetch_locked
+        continue-on-error: true
+        working-directory: rust
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo fetch --locked
+      - id: install_deny
+        continue-on-error: true
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo install cargo-deny --version 0.18.8 --locked
+      - id: install_audit
+        continue-on-error: true
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo install cargo-audit --version 0.23.0 --locked
+      - id: deny_check
+        continue-on-error: true
+        working-directory: rust
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo deny --format json check
+      - id: audit_check
+        continue-on-error: true
+        working-directory: rust
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo audit
+      - id: version_check
+        continue-on-error: true
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" python3 .github/scripts/verify_lockfile.py rust/Cargo.lock rust/Cargo.toml
+      - name: Upload complete supply-chain command logs
+        id: supply_logs
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: supply-chain-command-logs-${{ github.run_id }}
+          path: .ci-logs/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
+      - name: Aggregate supply-chain results
+        if: always()
+        run: |
+          failed=0
+          for outcome in \
+            "${{ steps.lockfile_check.outcome }}" \
+            "${{ steps.fetch_locked.outcome }}" \
+            "${{ steps.install_deny.outcome }}" \
+            "${{ steps.install_audit.outcome }}" \
+            "${{ steps.deny_check.outcome }}" \
+            "${{ steps.audit_check.outcome }}" \
+            "${{ steps.version_check.outcome }}" \
+            "${{ steps.supply_logs.outcome }}"; do
+            if [ "$outcome" != "success" ]; then
+              echo "FAILED supply-chain check outcome: $outcome"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+  no_std:
+    name: pure no_std crates on bare metal target
+    if: >-
+      github.event_name != 'push' ||
+      !contains(github.event.head_commit.message, '[skip ci]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Install pinned Rust target
+        run: rustup target add thumbv7em-none-eabi --toolchain 1.89.0
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust
+      - name: Build each pure crate independently
+        working-directory: rust
+        run: |
+          status=0
+          for crate in stg-tl stg-wire stg-pqc stg-store-api; do
+            echo "=== $crate ==="
+            cargo build -p "$crate" --target thumbv7em-none-eabi --locked || status=1
+          done
+          exit "$status"

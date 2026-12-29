@@ -1,0 +1,7 @@
+# Pinned stable toolchain for AGENT-CORE (locked on Status Board).
+# Edition 2024 requires >= 1.85; rusqlite 0.43 bundled requires >= 1.89.
+[toolchain]
+channel = "1.89.0"
+components = ["rustfmt", "clippy"]
+targets = ["aarch64-linux-android"]
+profile = "minimal"

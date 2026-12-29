@@ -1,0 +1,3 @@
+# RocksDB compatibility fixtures are byte-for-byte test assets.
+# Do not apply text conversion or whitespace-only diffs to them.
+rust/stg-store/tests/fixtures/** -diff -merge -text

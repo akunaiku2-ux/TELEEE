@@ -1,0 +1,84 @@
+# cargo-deny configuration — supply-chain guardrails (BAB 20 / CORE-HC-09, CORE-HC-03, CORE-HC-07).
+# cargo-deny 0.18+ denies licenses unless they are explicitly allowed. This is an
+# allowlist of permissive license expressions observed in the Rust dependency
+# ecosystem; the remote license check must confirm the actual resolved graph.
+
+[advisories]
+# cargo-deny 0.18 always fails vulnerability, unsound, and notice advisories;
+# the removed `unsound`/`vulnerability`/`notice` keys must not be reintroduced.
+# Unmaintained warnings are reviewed for direct workspace dependencies;
+# transitive warnings remain visible. No advisory is ignored here.
+yanked = "warn"
+unmaintained = "workspace"
+ignore = []
+
+[licenses]
+# "OpenSSL" below is the license text used by ring, not an OpenSSL crate or backend.
+# GPL, AGPL, LGPL, and BSL are deliberately absent and therefore denied by default.
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BlueOak-1.0.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "MPL-2.0",
+    "OpenSSL",
+    "Unicode-3.0",
+    "Unicode-DFS-2016",
+    "Unlicense",
+    "Zlib",
+]
+confidence-threshold = 0.8
+unused-allowed-license = "allow"
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Prohibited crates per hard constraints.
+deny = [
+    # CORE-HC-03: no third-party Telegram wrappers.
+    { name = "grammers-client", reason = "CORE-HC-03: must implement MTProto from scratch" },
+    { name = "grammers-session", reason = "CORE-HC-03" },
+    { name = "grammers-tl-types", reason = "CORE-HC-03" },
+    { name = "tdlib", reason = "CORE-HC-03" },
+    { name = "tdlib-rs", reason = "CORE-HC-03" },
+    { name = "tdlight", reason = "CORE-HC-03" },
+    { name = "ferogram", reason = "CORE-HC-03" },
+    { name = "gotd", reason = "CORE-HC-03" },
+    # CORE-HC-07: no OpenSSL backend or ambient platform verifier.
+    { name = "openssl", reason = "CORE-HC-07: rustls + webpki-roots only" },
+    { name = "openssl-sys", reason = "CORE-HC-07: rustls + webpki-roots only" },
+    { name = "native-tls", reason = "CORE-HC-07" },
+    { name = "rustls-platform-verifier", reason = "CORE-HC-07: explicit rustls + webpki-roots only" },
+    # crypto-hash 0.3.4 selects OpenSSL on Linux/Android; do not use it as a
+    # transitive SHA-1 backend while CORE-HC-07 is active.
+    { name = "crypto-hash", reason = "CORE-HC-07: OpenSSL backend on Linux/Android" },
+    # CORE-HC-05: no unsafe / unmaintained PQC crates.
+    { name = "pqcrypto-mlkem", reason = "CORE-HC-05: RUSTSEC-2026-0585" },
+    { name = "pqcrypto-traits", reason = "CORE-HC-05" },
+    { name = "pqcrypto-kyber", reason = "CORE-HC-05" },
+    # CORE-HC-09: no BSL-1.1 SurrealDB engine (surrealkv Apache-2.0 is permitted).
+    { name = "surrealdb", reason = "CORE-HC-09: use standalone surrealkv crate" },
+    { name = "surrealdb-core", reason = "CORE-HC-09" },
+]
+# surrealkv is intentionally permitted by not appearing in the explicit deny
+# list above. Do not add a non-empty [bans] allow list: cargo-deny treats that
+# list as deny-by-default for every other crate in the resolved graph.
+
+[sources]
+# Only crates.io and the explicitly pinned official Git revisions are allowed.
+# librqbit-utp is patched upstream to ringbuf 0.5.2 for RUSTSEC-2026-0293.
+unknown-registry = "deny"
+unknown-git = "deny"
+required-git-spec = "rev"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = [
+    "https://github.com/ikatson/rqbit",
+    "https://github.com/ikatson/librqbit-utp",
+]

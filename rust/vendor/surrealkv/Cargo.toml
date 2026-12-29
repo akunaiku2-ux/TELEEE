@@ -1,0 +1,87 @@
+[package]
+name = "surrealkv"
+publish = true
+version = "1.4.0"
+edition = "2021"
+license = "Apache-2.0"
+readme = "CARGO.md"
+description = "A low-level, versioned, embedded, ACID-compliant, key-value database for Rust"
+repository = "https://github.com/surrealdb/surrealkv"
+homepage = "https://github.com/surrealdb/surrealkv"
+documentation = "https://docs.rs/surrealkv/"
+keywords = ["lmdb", "rocksdb", "sled", "redb", "tikv"]
+categories = ["database-implementations", "concurrency", "data-structures"]
+rust-version = "1.86"
+
+[features]
+default = ["encryption"]
+# Encryption at rest is disabled by TELEEE in G0.
+encryption = []
+
+[dependencies]
+surrealkv-compat-rocksdb = { path = "crates/surrealkv-compat-rocksdb", version = "0.2.4" }
+surrealkv-compat-v1 = { version = "0.2.4" }
+surrealkv-compat-indxdb = { version = "0.2.4" }
+artmap = "0.6.0"
+byteslice = "0.2.0"
+affinitypool = "0.8.0"
+snap = "1.0.0"
+zstd = { version = "0.13", default-features = false }
+crc32fast = "1.2.1"
+quick_cache = "0.6.16"
+parking_lot = "0.12.1"
+bytes = "1.11.1"
+rand = "0.9.2"
+tokio = { version = "1.36", features = ["rt", "sync", "macros"] }
+tracing = "0.1"
+lz4_flex = "0.12.1"
+# TELEEE patch: replace BSL-1.0 xxhash-rust with MIT twox-hash.
+twox-hash = { version = "=2.1.5", default-features = false, features = ["alloc", "xxhash3_64"] }
+aes-gcm = { version = "0.11", default-features = false, features = ["aes", "alloc", "zeroize"] }
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "zeroize"] }
+hkdf = { version = "0.13", default-features = false }
+sha2 = { version = "0.11", default-features = false, features = ["zeroize"] }
+zeroize = { version = "1.8", default-features = false, features = ["alloc"] }
+# The OS random number generator, which draws the per-file salt and the database id.
+getrandom_04 = { package = "getrandom", version = "0.4" }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tokio = { version = "1.36", features = ["rt-multi-thread"] }
+
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies]
+tokio = { version = "1.36", features = ["time"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.0", features = ["fs"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+] }
+
+[target.'cfg(target_os = "wasi")'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+getrandom = { version = "0.3.4", features = ["wasm_js"] }
+getrandom_04 = { package = "getrandom", version = "0.4", features = ["wasm_js"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = [
+    "DomException",
+    "FileSystemDirectoryHandle",
+    "FileSystemFileHandle",
+    "FileSystemGetDirectoryOptions",
+    "FileSystemGetFileOptions",
+    "FileSystemRemoveOptions",
+    "FileSystemSyncAccessHandle",
+    "FileSystemReadWriteOptions",
+    "StorageManager",
+    "Navigator",
+    "WorkerNavigator",
+    "WorkerGlobalScope",
+    "Window",
+] }

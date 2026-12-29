@@ -1,0 +1,50 @@
+name: ci-testdc-manual
+
+on:
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: Local diagnostic or an explicitly authorized future Test DC probe
+        required: true
+        default: self-check
+        type: choice
+        options:
+          - self-check
+          - pqc-bench
+          - handshake-testdc
+          - config-testdc
+          - login-smoke-testdc
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-testdc-manual-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+  CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
+
+jobs:
+  testdc:
+    name: stg-probe (${{ github.event.inputs.probe }})
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+      - name: Install pinned Rust toolchain
+        run: rustup toolchain install 1.89.0 --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust
+      - name: Build stg-probe
+        working-directory: rust
+        run: cargo build -p stg-probe --locked
+      - name: Run probe with Test DC isolation guard
+        working-directory: rust
+        env:
+          STG_TEST_DC_ONLY: ${{ contains(github.event.inputs.probe, 'testdc') && '1' || '0' }}
+        run: cargo run -p stg-probe --locked -- "${{ github.event.inputs.probe }}"

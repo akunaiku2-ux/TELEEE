@@ -1,0 +1,25 @@
+[package]
+name = "stg-ffi"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+stg-core = { workspace = true }
+uniffi = { workspace = true }
+thiserror = { workspace = true }
+
+[features]
+default = []
+ffi-trace = ["uniffi/ffi-trace"]
+
+[lints.rust]
+# UniFFI's pinned macros emit the C ABI boundary. Keep unsafe operations inside
+# those unsafe functions explicit; all business crates still forbid unsafe code.
+unsafe_op_in_unsafe_fn = "deny"

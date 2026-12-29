@@ -1,0 +1,19 @@
+[package]
+name = "surrealkv-compat-rocksdb"
+version = "0.2.4"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/surrealdb/surrealkv"
+description = "Pure-Rust reader of RocksDB databases written by SurrealDB, for migration to SurrealKV"
+readme = "README.md"
+
+[dependencies]
+snap = "1.0"
+zstd = { version = "0.13", default-features = false }
+lz4_flex = "0.12"
+# TELEEE patch: replace BSL-1.0 xxhash-rust with MIT twox-hash.
+twox-hash = { version = "=2.1.5", default-features = false, features = ["alloc", "xxhash32", "xxhash64", "xxhash3_64"] }
+thiserror = "2"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.0", features = ["fs"] }

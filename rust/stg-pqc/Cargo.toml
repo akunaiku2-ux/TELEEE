@@ -1,0 +1,20 @@
+[package]
+name = "stg-pqc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description.workspace = true
+
+[lib]
+
+[dependencies]
+ml-kem = { workspace = true }
+ml-dsa = { workspace = true }
+x25519-dalek = { workspace = true }
+zeroize = { workspace = true }
+subtle = { workspace = true }
+
+[lints.rust]
+unsafe_code = "forbid"

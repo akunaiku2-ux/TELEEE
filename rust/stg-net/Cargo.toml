@@ -1,0 +1,18 @@
+[package]
+name = "stg-net"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description.workspace = true
+
+[lib]
+
+[dependencies]
+rustls = { workspace = true }
+webpki-roots = { workspace = true }
+thiserror = { workspace = true }
+
+[lints.rust]
+unsafe_code = "forbid"
