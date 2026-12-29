@@ -23,6 +23,7 @@ struct ExpectedVersion {
 struct Dump {
     versions: Vec<ExpectedVersion>,
     latest: BTreeMap<Vec<u8>, Digest>,
+    truncated: Option<String>,
 }
 
 fn fixture(name: &str) -> PathBuf {
@@ -56,7 +57,19 @@ fn load_dump(name: &str) -> Dump {
     let mut dump = Dump::default();
     for line in text.lines() {
         let fields: Vec<&str> = line.split('\t').collect();
-        match fields[0] {
+        let row = fields[0];
+        let expected_fields = match row {
+            "V" => 9,
+            "S" => 4,
+            "L" | "E" => 2,
+            other => panic!("unknown RocksDB oracle row {other:?} in {name}"),
+        };
+        assert_eq!(
+            fields.len(),
+            expected_fields,
+            "malformed {row} row in {name}: {line:?}"
+        );
+        match row {
             "V" => {
                 let key = unhex(fields[1]);
                 let timestamp = fields[2].parse().unwrap();
@@ -69,10 +82,13 @@ fn load_dump(name: &str) -> Dump {
                 }
                 let kind: u8 = fields[4].parse().unwrap();
                 let delete = kind == 0 || kind == 0x14;
+                // V key ts seq type vlen vfnv rlen rfnv. The migration
+                // oracle records the payload as stored in the table/blob;
+                // resolved fields are not a substitute for that payload.
                 let value = if delete {
                     None
                 } else {
-                    digest_field(fields[7], fields[8])
+                    digest_field(fields[5], fields[6])
                 };
                 dump.versions.push(ExpectedVersion {
                     key,
@@ -87,7 +103,9 @@ fn load_dump(name: &str) -> Dump {
                     digest_field(fields[2], fields[3]).unwrap(),
                 );
             }
-            _ => {}
+            "E" => dump.truncated = Some(fields[1].to_string()),
+            "L" => {}
+            _ => unreachable!(),
         }
     }
     dump
