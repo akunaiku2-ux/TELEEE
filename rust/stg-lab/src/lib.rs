@@ -59,13 +59,13 @@ impl Experiment {
 
     pub fn transition(&mut self, next: ExperimentStatus) -> Result<(), LabError> {
         use ExperimentStatus::{Blocked, Failed, Isolated, Passed};
-        let valid = match (self.status, next) {
-            (_, Blocked) => true,
-            (_, Failed) => true,
-            (ExperimentStatus::Planned, Isolated) => true,
-            (Isolated, Passed) => true,
-            _ => false,
-        };
+        let valid = matches!(
+            (self.status, next),
+            (_, Blocked)
+                | (_, Failed)
+                | (ExperimentStatus::Planned, Isolated)
+                | (Isolated, Passed)
+        );
         if valid {
             self.status = next;
             Ok(())

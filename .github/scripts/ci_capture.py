@@ -2,15 +2,17 @@
 """Run one CI command, preserve its status, and retain complete diagnostics.
 
 The command's output remains on stdout. When CI_CAPTURE_DIR is set, the complete
-output is also written there for an Actions artifact. Failure annotations are
-split into bounded chunks because a single long GitHub annotation can be
-truncated in the middle of a compiler error.
+output is also written there for an Actions artifact. Failure annotations contain
+all compact diagnostics from the full output, rather than only its last few
+kilobytes; long outputs are split into bounded chunks for GitHub.
 """
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -18,8 +20,15 @@ import tempfile
 import time
 
 
-TAIL_BYTES = 12_000
 ANNOTATION_CHARS = 3_000
+MAX_ANNOTATION_CHUNKS = 45
+ANSI_ESCAPE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+DIAGNOSTIC_LINE = re.compile(
+    r"(?:^|\s)(?:error|warning)(?:\[[^\]]+\])?\s*:"
+    r"|\bFAILED\b|\bExpected\b|\bcannot find\b|\bnot found\b"
+    r"|\badvisories\s|-->",
+    re.IGNORECASE,
+)
 
 
 def escaped(text: str) -> str:
@@ -46,6 +55,70 @@ def save_full_output(output, command: list[str]) -> None:
         print(f"warning: could not capture full command output: {error}", file=sys.stderr)
 
 
+def json_diagnostic(line: str) -> str | None:
+    """Turn cargo-deny's JSON diagnostics into a compact human-readable line."""
+    try:
+        value = json.loads(line)
+    except (json.JSONDecodeError, TypeError):
+        return None
+    if not isinstance(value, dict):
+        return None
+    kind = value.get("type")
+    fields = value.get("fields")
+    if not isinstance(fields, dict):
+        return None
+    if kind == "diagnostic":
+        severity = str(fields.get("severity", "diagnostic"))
+        code = fields.get("code")
+        prefix = severity + (f"[{code}]" if code else "")
+        message = str(fields.get("message", ""))
+        labels = fields.get("labels", [])
+        if isinstance(labels, list) and labels:
+            locations = []
+            for label in labels:
+                if not isinstance(label, dict):
+                    continue
+                location = ":".join(
+                    str(label[key])
+                    for key in ("line", "column")
+                    if label.get(key) is not None
+                )
+                label_message = str(label.get("message", "")).strip()
+                locations.append(
+                    " ".join(part for part in (location, label_message) if part)
+                )
+            if locations:
+                message += " (" + "; ".join(locations) + ")"
+        return f"{prefix}: {message}"
+    if kind == "summary":
+        return "summary " + json.dumps(fields, sort_keys=True, separators=(",", ":"))
+    if kind == "log" and str(fields.get("level", "")).upper() in {"ERROR", "WARN"}:
+        return f"{str(fields.get('level', '')).upper()}: {fields.get('message', '')}"
+    return None
+
+
+def diagnostic_excerpt(raw: bytes) -> str:
+    """Extract diagnostics without dropping errors before the output tail."""
+    text = ANSI_ESCAPE.sub("", raw.decode("utf-8", errors="replace"))
+    selected: list[str] = []
+    for line in text.splitlines():
+        clean = line.rstrip()
+        if not clean.strip():
+            continue
+        compact = json_diagnostic(clean.strip())
+        if compact is not None:
+            selected.append(compact)
+        elif DIAGNOSTIC_LINE.search(clean):
+            selected.append(clean.strip())
+    if not selected:
+        # Preserve useful context for commands that fail without a standard
+        # error/warning line (for example, a missing file or a shell assertion).
+        selected = [line.strip() for line in text.splitlines() if line.strip()][-40:]
+    # Repeated graph/context lines add noise; retain the first occurrence while
+    # preserving the order in which the command emitted the diagnostics.
+    return "\n".join(dict.fromkeys(selected))
+
+
 def main() -> int:
     if len(sys.argv) < 2:
         print("usage: ci_capture.py COMMAND [ARG ...]", file=sys.stderr)
@@ -56,20 +129,27 @@ def main() -> int:
             command, stdout=output, stderr=subprocess.STDOUT, check=False
         )
         output.seek(0)
-        shutil.copyfileobj(output, sys.stdout.buffer)
+        raw = output.read()
+        sys.stdout.buffer.write(raw)
         sys.stdout.buffer.flush()
         save_full_output(output, command)
-        output.seek(0, 2)
-        size = output.tell()
-        output.seek(max(0, size - TAIL_BYTES))
-        detail = output.read().decode("utf-8", errors="replace")
     if result.returncode:
-        if not detail:
-            detail = f"command exited with status {result.returncode}"
-        for start in range(0, len(detail), ANNOTATION_CHARS):
-            chunk = escaped(detail[start : start + ANNOTATION_CHARS])
+        detail = diagnostic_excerpt(raw) or f"command exited with status {result.returncode}"
+        chunks = [
+            detail[start : start + ANNOTATION_CHARS]
+            for start in range(0, len(detail), ANNOTATION_CHARS)
+        ]
+        # GitHub displays at most 50 annotations for a check run. Leave room for
+        # the runner's own failure annotation and make any truncation explicit.
+        for chunk in chunks[:MAX_ANNOTATION_CHUNKS]:
             print(
-                f"::error title=command failed (exit {result.returncode})::{chunk}"
+                f"::error title=command failed (exit {result.returncode})::{escaped(chunk)}"
+            )
+        if len(chunks) > MAX_ANNOTATION_CHUNKS:
+            print(
+                "::error title=diagnostics truncated::"
+                f"{len(chunks) - MAX_ANNOTATION_CHUNKS} additional chunks; "
+                "see the complete command log artifact"
             )
     return result.returncode
 

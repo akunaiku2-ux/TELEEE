@@ -124,7 +124,7 @@ jobs:
       - id: deny_check
         continue-on-error: true
         working-directory: rust
-        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo deny check
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo deny --format json check
       - id: audit_check
         continue-on-error: true
         working-directory: rust

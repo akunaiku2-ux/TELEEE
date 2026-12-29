@@ -67,10 +67,9 @@ deny = [
     { name = "surrealdb", reason = "CORE-HC-09: use standalone surrealkv crate" },
     { name = "surrealdb-core", reason = "CORE-HC-09" },
 ]
-# Allow the Apache-2.0 standalone KV store.
-allow = [
-    { name = "surrealkv", reason = "CORE-HC-09: Apache-2.0 standalone KV (not full SurrealDB)" },
-]
+# surrealkv is intentionally permitted by not appearing in the explicit deny
+# list above. Do not add a non-empty [bans] allow list: cargo-deny treats that
+# list as deny-by-default for every other crate in the resolved graph.
 
 [sources]
 # Only crates.io and the explicitly pinned official Git revisions are allowed.
