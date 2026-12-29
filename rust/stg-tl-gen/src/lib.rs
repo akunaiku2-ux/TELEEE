@@ -1,6 +1,15 @@
 #![forbid(unsafe_code)]
 
-//! Host-side schema profile and validation types for the G1 generator.
+//! Host-side schema profile, parser, validator, and generator types for G1.
+
+mod schema;
+
+pub use schema::{
+    CrcException, CrcPolicy, CrcStatus, Category, Definition, DefinitionChange, DefinitionEntry,
+    Flag, LayerDiff, Parameter, ParameterKind, Schema, SchemaError, TypeRef, canonicalize_definition,
+    crc32_ieee, diff_schemas, generate_registry, parse_schema, MAX_SCHEMA_BYTES,
+    ValidationReport,
+};
 
 use core::fmt;
 use core::str::FromStr;

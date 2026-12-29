@@ -11,7 +11,7 @@ Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-r
 
 ## G0 — Contract and toolchain foundation
 
-**State: DRAFT — G0 CI and SurrealKV compatibility checks passed on code checkpoint `66a7f76`; G0 review and live/device gates remain.**
+**State: DRAFT — PR #1 is merged at `8806559571bff8807151c2a2d8f86b0cf8d343d6`; G0 CI and SurrealKV compatibility checks passed on code checkpoint `66a7f76`; contract tag, review closure, and live/device gates remain.**
 
 - Workspace draft lists 19 crates under `rust/`.
 - Target is Android `arm64-v8a` only (`aarch64-linux-android`), Rust 1.89, minimum Android API 26, with 16 KiB ELF page alignment checks.
@@ -25,7 +25,9 @@ Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-r
 
 ## G1 — Protocol specification
 
-Not started. Deliverables: complete TL serialization parser/generator with versioned schema, canonical encoding tests, MTProto 2.0 authorization-key derivation, SHA-1 RSA fingerprints, AES/CTR/IGE transport, session/container handling, and a documented clean-room provenance review.
+In progress, not complete. The first non-live increment adds a host-side TL schema parser, strict/pinned CRC32 validation, deterministic constructor-registry generation, profile-symbol checks, and layer diffs in `rust/stg-tl-gen`. It is implemented to parse all 2,718 active definitions in `schemas/api.tl` and 69 in `schemas/mtproto.tl`; five unique pinned legacy CRC mismatches (eight file occurrences) remain visible and are not silently accepted by strict validation. This is a registry generator, not yet the typed TL serializer or a completed MTProto implementation.
+
+Remaining G1 deliverables: typed serialization and canonical encoding tests, MTProto 2.0 authorization-key derivation, SHA-1 RSA fingerprints, AES/CTR/IGE transport, session/container handling, `stg-net`/`stg-lab`/`stg-probe` integration, and a documented clean-room provenance review. No live Test DC or physical-device result is claimed.
 
 ## G2 — Client, storage, and synchronization
 
@@ -73,17 +75,22 @@ workflow-dispatch runs report `success` for every required G0 gate:
 
 Compatibility is claimed only for the reviewed upstream vectors and fixtures,
 not for untested database versions or formats. Live Test DC and physical-device
-checks remain unrun. G0 therefore remains **DRAFT**; no merge, release tag, or
-READY/RELEASED status is implied. The evidence above applies to code checkpoint
-`66a7f76`; documentation-only checkpoints are identified separately and do not
-alter the verified Rust graph or fixtures.
+checks remain unrun. G0 therefore remains **DRAFT**; no release tag or
+READY/RELEASED status is implied. PR #1 was merged at `8806559571bff8807151c2a2d8f86b0cf8d343d6`
+after the user's full-continuation instruction. Its tree is identical to the
+proven-green head `7fcc9eb`; the merge commit itself has not been claimed as a
+separate CI execution. The evidence above applies to code checkpoint `66a7f76`;
+documentation-only checkpoints are identified separately and do not alter the
+verified Rust graph or fixtures.
 
 Remaining queue:
 
-1. Complete the G0 review and decide whether to publish `core-contract-v0.1.0`
-   only after the user's **Continue**; do not merge or tag in this checkpoint.
-2. Independently verify RSA fingerprints against primary documentation and a
+1. Complete the G0 contract review and decide whether to publish
+   `core-contract-v0.1.0`; do not tag a commit whose message contains `[skip ci]`.
+   No tag or release authorization is inferred from the PR merge.
+2. Verify the new G1 parser/registry increment with remote host, no_std, supply-chain,
+   and Android CI; record the exact commit and run IDs before claiming success.
+3. Independently verify RSA fingerprints against primary documentation and a
    controlled Test DC exchange before live use (G1/live gate).
-3. Verify Android API 26+ on a physical device separately before making a
+4. Verify Android API 26+ on a physical device separately before making a
    physical-device claim.
-4. Stop before merging and await the user's **Continue**.

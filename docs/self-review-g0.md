@@ -1,6 +1,6 @@
 # Self-review G0 — BAB 28
 
-Tanggal: 2026-12-29 UTC. Status: **DRAFT — code checkpoint `66a7f76` lulus CI dan compatibility test; review G0 serta live/device gate masih terbuka**.
+Tanggal: 2026-12-29 UTC. Status: **DRAFT — PR #1 telah di-merge pada `8806559571bff8807151c2a2d8f86b0cf8d343d6`; code checkpoint `66a7f76` lulus CI dan compatibility test; review G0, tag kontrak, serta live/device gate masih terbuka**.
 
 ## 28.1 Kompilasi (review statis)
 
@@ -81,3 +81,11 @@ Tanggal: 2026-12-29 UTC. Status: **DRAFT — code checkpoint `66a7f76` lulus CI 
 5. Edit paralel pada file yang sama ditemukan kehilangan sebagian perubahan; perbaikan zeroization PQC dan workflow Android diterapkan ulang secara serial dan diverifikasi.
 6. Run historis `52612810347`/`52612810430` menemukan MSRV transitif, quick-xml/Tokio advisory, konfigurasi cargo-deny usang, dan akar host/Android yang masih terpotong. Perbaikan berikutnya telah diverifikasi pada run final di atas.
 7. Audit fixture menemukan enam file WAL RocksDB terabaikan oleh aturan `*.log`; exception fixture dan keenam aset telah ditambahkan. Run final membuktikan replay WAL dan migrasi tanpa kehilangan data pada scenario yang diuji.
+
+## Pasca-merge dan review G1 parsial
+
+- PR #1 berstatus **MERGED** pada `2026-12-29T23:23:34Z`; merge commit `8806559571bff8807151c2a2d8f86b0cf8d343d6` mempunyai tree yang sama dengan HEAD hijau `7fcc9eb`. Tidak ada klaim run CI terpisah untuk merge commit tersebut.
+- `core-contract-v0.1.0` belum dibuat. Tag tidak boleh dibuat pada commit dengan pesan `[skip ci]`; tidak ada otorisasi tag/release yang disimpulkan dari merge.
+- Increment G1 non-live pada `rust/stg-tl-gen` menambahkan parser TL, validasi CRC32 strict/pinned, registry deterministik, pemeriksaan simbol profil, dan diff layer. Ini belum merupakan typed serializer, handshake MTProto, atau implementasi G1 lengkap.
+- Review statis parser mencakup seluruh baris aktif `api.tl` (2.718 definisi) dan `mtproto.tl` (69 definisi), termasuk vector, repeated type, generic reference, flags, dan layer marker. Lima ID legacy unik (delapan occurrence pada dua file) tetap dilaporkan; strict validation menolak mismatch. Fixture upstream tidak diubah.
+- Belum ada kompilasi lokal Rust untuk increment ini. Bukti eksekusi hanya dapat diklaim setelah run remote pada commit yang tepat selesai; live Test DC dan perangkat fisik tetap tidak dijalankan.
