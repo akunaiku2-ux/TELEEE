@@ -9,6 +9,8 @@ use surrealkv_compat_rocksdb::{Payload, RocksDb, VersionKind};
 use tempfile::TempDir;
 use twox_hash::{XxHash3_64, XxHash32, XxHash64};
 
+mod legacy;
+
 type Digest = (usize, String);
 
 #[derive(Debug, Eq, PartialEq)]
@@ -332,4 +334,9 @@ async fn rocksdb_fixture_migrates_and_reopens_without_data_loss() {
     let tree = open();
     assert_tree_oracle(&tree, &dump);
     tree.close().await.unwrap();
+}
+
+#[tokio::test]
+async fn legacy_fixtures_migrate_and_reopen_without_data_loss() {
+    legacy::run_all().await;
 }
