@@ -26,7 +26,10 @@ ANSI_ESCAPE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 DIAGNOSTIC_LINE = re.compile(
     r"(?:^|\s)(?:error|warning)(?:\[[^\]]+\])?\s*:"
     r"|\bFAILED\b|\bExpected\b|\bcannot find\b|\bnot found\b"
-    r"|\badvisories\s|-->",
+    r"|\badvisories\s|-->"
+    r"|^\s*(?:left|right):"
+    r"|^Diff in"
+    r"|^[-+]\s",
     re.IGNORECASE,
 )
 

@@ -15,6 +15,8 @@ struct HistoryRow {
     value: Option<Digest>,
 }
 
+type HistoryTuple = (Vec<u8>, u64, u64, String, Option<Digest>);
+
 #[derive(Default)]
 struct LegacyOracle {
     gets: Vec<(Vec<u8>, Option<Digest>)>,
@@ -47,7 +49,7 @@ fn json_value<'a>(text: &'a str, key: &str) -> &'a str {
         .unwrap_or_else(|| panic!("missing value for {key}"));
     tail[colon + 1..]
         .trim_start()
-        .split(|character| character == ',' || character == '}')
+        .split([',', '}'])
         .next()
         .unwrap()
         .trim()
@@ -170,7 +172,7 @@ fn assert_versioned(tree: &Tree, oracle: &LegacyOracle, what: &str) {
     }
     drop(iterator);
 
-    let mut expected: Vec<(Vec<u8>, u64, u64, String, Option<Digest>)> = oracle
+    let mut expected: Vec<HistoryTuple> = oracle
         .history
         .iter()
         .map(|row| {
