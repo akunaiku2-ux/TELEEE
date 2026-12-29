@@ -423,12 +423,14 @@ mod tests {
 
     #[test]
     fn vector_count_is_bounded_before_allocation() {
-        let mut reader = Reader::new(&(-1_i32).to_le_bytes());
+        let negative = (-1_i32).to_le_bytes();
+        let mut reader = Reader::new(&negative);
         assert_eq!(
             reader.read_vector_length(),
             Err(TlError::NegativeVectorLength)
         );
-        let mut reader = Reader::new(&i32::MAX.to_le_bytes());
+        let too_many = i32::MAX.to_le_bytes();
+        let mut reader = Reader::new(&too_many);
         assert_eq!(
             reader.read_vector_length(),
             Err(TlError::TooManyVectorElements)

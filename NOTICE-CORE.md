@@ -13,7 +13,9 @@ Daftar akhir dan kewajiban harus dihasilkan dari `Cargo.lock` serta
   dan jangan mengklaim roots sebagai kode buatan TELEEE.
 - rustls/ring/AWS-LC dan dependensi native lainnya: pertahankan lisensi dan
   attribution masing-masing; audit transitif menentukan notice tambahan.
-- SurrealKV 1.4.0: Apache-2.0 standalone, bukan full SurrealDB/BSL.
+- SurrealKV 1.4.0: Apache-2.0 standalone, bukan full SurrealDB/BSL. Vendor
+  `rust/vendor/surrealkv` mempertahankan `LICENSE` upstream dan `PATCH.md`;
+  patch hash memakai `twox-hash 2.1.5` (MIT), bukan `xxhash-rust` BSL-1.0.
 - rqbit package 9.0.0-rc.0 pada commit Git `4e5f94cbcf1d57ec500885c77cf1e24d70232d89`:
   Apache-2.0; pin diagnostik dan provenance dicatat pada ADR-0006.
 

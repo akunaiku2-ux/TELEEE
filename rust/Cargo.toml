@@ -24,6 +24,11 @@ members = [
     "stg-ffi",
     "stg-uniffi-bindgen",
 ]
+# Vendored upstream packages are path dependencies, not TELEEE workspace members.
+exclude = [
+    "vendor/surrealkv",
+    "vendor/surrealkv/crates/surrealkv-compat-rocksdb",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -75,7 +80,9 @@ webpki-roots = "=1.0.12"
 rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled"] }
 # G0 uses the standalone KV engine without its optional encryption feature. Secret
 # persistence is intentionally not claimed until the G2 encrypted-vault adapter exists.
-surrealkv = { version = "=1.4.0", default-features = false }
+# Vendored from surrealdb/surrealkv v1.4.0 (b0e974d5d2ca81cd3da3ab2f1f3de8646c2b4038).
+# The local patch replaces BSL-1.0 xxhash-rust with MIT twox-hash; see vendor/PATCH.md.
+surrealkv = { path = "vendor/surrealkv", version = "=1.4.0", default-features = false }
 
 # FIPS 203/204 and X25519. RNG features are deliberately off in the no_std spike;
 # deterministic test seeds are used instead. Production CSPRNG adapters come in G2.

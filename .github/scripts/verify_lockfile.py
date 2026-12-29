@@ -77,6 +77,19 @@ def main() -> None:
             fail(f"{name} {wanted} is missing from Cargo.lock; found {versions}")
         print(f"required {name}={wanted}")
 
+    # SurrealKV's reviewed local patch removes BSL-1.0 xxhash-rust in favor of
+    # MIT twox-hash. Do not silently fall back to the registry implementation.
+    for name in ("surrealkv", "surrealkv-compat-rocksdb"):
+        for item in by_name.get(name, []):
+            if str(item.get("source", "")).startswith("registry+"):
+                fail(f"{name} must use the reviewed vendored patch, not the registry")
+    if "xxhash-rust" in by_name:
+        fail("xxhash-rust is forbidden after the SurrealKV twox-hash patch")
+    twox_versions = [item.get("version") for item in by_name.get("twox-hash", [])]
+    if twox_versions != ["2.1.5"]:
+        fail(f"twox-hash must resolve only to 2.1.5; found {twox_versions}")
+    print("required vendored SurrealKV with twox-hash 2.1.5; xxhash-rust absent")
+
     # These pins are security/MSRV constraints, not merely presence checks. A
     # second vulnerable or MSRV-incompatible version must not hide in the graph.
     exact_pins = {

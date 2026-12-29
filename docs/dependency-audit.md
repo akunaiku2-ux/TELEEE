@@ -12,7 +12,8 @@ Metadata registry bukan bukti kompilasi.
 | `rustls` | 0.23.49 | default-features=false; ring, std, tls12 | 1.71 | Apache-2.0 OR ISC OR MIT | ring: C/assembly | provider ring; build target menunggu |
 | `webpki-roots` | 1.0.12 | default | 1.71 | CDLA-Permissive-2.0 | tidak | roots eksplisit; audit lisensi menunggu |
 | `rusqlite` | 0.43.0 | default-features=false; bundled | 1.89.0 | MIT | SQLite C bundled | FTS5/Android cross-link menunggu CI |
-| `surrealkv` | 1.4.0 | default-features=false | 1.86 | Apache-2.0 | transitif native | tulis/baca/baca-versi Android menunggu CI |
+| `surrealkv` | 1.4.0, vendor tag `v1.4.0` (`b0e974d…`) | default-features=false; patch hash lokal | 1.86 | Apache-2.0 | transitif native | tulis/baca/baca-versi Android menunggu CI |
+| `twox-hash` (patch transitif SurrealKV) | 2.1.5 | default-features=false; alloc, xxhash32, xxhash64, xxhash3_64 | 1.81 | MIT | murni Rust | menggantikan `xxhash-rust` BSL-1.0; verifikasi CI menunggu |
 | `ml-kem` | 0.3.8 | default-features=false; alloc, zeroize | 1.89 | Apache-2.0 OR MIT | murni Rust | diagnostic/no_std menunggu CI |
 | `ml-dsa` | 0.1.3 | default-features=false; alloc, zeroize | 1.87 | Apache-2.0 OR MIT | murni Rust | diagnostic/no_std menunggu CI |
 | `x25519-dalek` | 2.0.1 | default-features=false; alloc, precomputed-tables, static_secrets, zeroize | 1.60 | BSD-3-Clause | murni Rust | diagnostic/no_std menunggu CI |

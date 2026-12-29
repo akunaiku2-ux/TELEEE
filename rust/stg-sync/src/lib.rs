@@ -44,15 +44,15 @@ pub enum TrustError {
 impl DeviceTrust {
     pub const fn can_transition(self, next: Self) -> bool {
         use DeviceTrust::{Revoked, Trusted, Unknown, VerificationRequested, WaitingVerification};
-        match (self, next) {
-            (Unknown, VerificationRequested) => true,
-            (VerificationRequested, WaitingVerification) => true,
-            (WaitingVerification, Trusted) => true,
-            (WaitingVerification, Revoked) => true,
-            (Trusted, Revoked) => true,
-            (Revoked, Revoked) => true,
-            _ => false,
-        }
+        matches!(
+            (self, next),
+            (Unknown, VerificationRequested)
+                | (VerificationRequested, WaitingVerification)
+                | (WaitingVerification, Trusted)
+                | (WaitingVerification, Revoked)
+                | (Trusted, Revoked)
+                | (Revoked, Revoked)
+        )
     }
 
     pub const fn transition(self, next: Self) -> Result<Self, TrustError> {

@@ -10,6 +10,13 @@ non-secret, schema versioning, katalog, dan FTS5 trigram. `surrealkv 1.4.0`
 digunakan sebagai standalone KV dengan `default-features = false` untuk state
 transfer terbatas dan pembacaan versi. Full SurrealDB/BSL dan SQLCipher dilarang.
 
+SurrealKV di-vendor dari tag resmi `v1.4.0` (`b0e974d…`) karena graph upstream
+memasukkan `xxhash-rust 0.8.21` (`BSL-1.0`) yang ditolak policy. Patch lokal
+mengganti pemakaian hash dengan `twox-hash 2.1.5` (MIT), tanpa exception
+allowlist. Provenance dan pemetaan API terdapat pada
+`rust/vendor/surrealkv/PATCH.md`; kompatibilitas format dan Android masih wajib
+dibuktikan oleh CI sebelum status berubah.
+
 Secret sesi/kunci tidak boleh disimpan plaintext pada salah satu backend. Adapter
 enkripsi at-rest belum diimplementasikan pada G0; diagnostic hanya memakai data
 non-secret.
