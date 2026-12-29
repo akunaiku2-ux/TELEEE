@@ -18,7 +18,6 @@ REQUIRED = {
     "ml-kem": "0.3.8",
     "ml-dsa": "0.1.3",
     "rustls": "0.23.47",
-    "ringbuf": "0.5.2",
     "librqbit-utp": "0.7.0",
     "webpki-roots": "1.0.12",
     "uniffi": "0.32.2",
@@ -85,14 +84,26 @@ def main() -> None:
         "tokio": "1.53.5",
         "leaky-bucket": "1.1.2",
         "quick-xml": "0.41.0",
-        # RUSTSEC-2026-0293: vulnerable ringbuf 0.4.x must not remain in the
-        # resolved graph alongside the patched uTP source.
-        "ringbuf": "0.5.2",
     }
     for name, wanted in exact_pins.items():
         versions = [item.get("version") for item in by_name.get(name, [])]
         if versions != [wanted]:
             fail(f"{name} must resolve only to {wanted}; found {versions}")
+
+    # The upstream uTP requirement is ^0.5.2, so Cargo may select a later
+    # compatible patch release (the current graph selects 0.5.3). Enforce the
+    # advisory floor rather than incorrectly requiring exactly 0.5.2.
+    ringbuf_versions = [item.get("version", "") for item in by_name.get("ringbuf", [])]
+    try:
+        ringbuf_numbers = [
+            tuple(int(part) for part in version.split(".")[:3])
+            for version in ringbuf_versions
+        ]
+    except ValueError:
+        fail(f"cannot parse ringbuf versions: {ringbuf_versions}")
+    if not ringbuf_numbers or any(number < (0, 5, 2) for number in ringbuf_numbers):
+        fail(f"ringbuf must resolve only to versions >=0.5.2; found {ringbuf_versions}")
+    print(f"required ringbuf >=0.5.2; found {ringbuf_versions}")
 
     for name in sorted(by_name):
         if name in FORBIDDEN or name.startswith("pqcrypto-"):
