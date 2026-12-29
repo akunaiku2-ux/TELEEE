@@ -49,6 +49,26 @@ jobs:
         continue-on-error: true
         working-directory: rust
         run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo test --workspace --locked
+      - id: surrealkv_hash_compat
+        continue-on-error: true
+        working-directory: rust
+        env:
+          CARGO_TERM_COLOR: never
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/.ci-logs"
+          log="$GITHUB_WORKSPACE/.ci-logs/surrealkv-hash-compat.log"
+          python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" \
+            cargo test -p stg-store --test surrealkv_hash_compat --locked -- --nocapture \
+            2>&1 | tee "$log"
+          for test in \
+            xxhash_outputs_match_reference_c_vectors_and_streaming \
+            ribbon_filter_uses_the_same_xxh3_output \
+            rocksdb_fixture_matches_the_rocksdb_oracle \
+            rocksdb_fixture_migrates_and_reopens_without_data_loss; do
+            grep -F "$test ... ok" "$log"
+          done
+          grep -F "running 4 tests" "$log"
       - id: torrent_fetch
         continue-on-error: true
         working-directory: rust
@@ -86,6 +106,7 @@ jobs:
             "${{ steps.fmt_check.outcome }}" \
             "${{ steps.clippy_check.outcome }}" \
             "${{ steps.test_check.outcome }}" \
+            "${{ steps.surrealkv_hash_compat.outcome }}" \
             "${{ steps.torrent_fetch.outcome }}" \
             "${{ steps.torrent_test.outcome }}" \
             "${{ steps.host_logs.outcome }}"; do
