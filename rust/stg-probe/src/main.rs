@@ -44,7 +44,9 @@ fn self_check() -> Result<(), ProbeError> {
     engine.initialize()?;
     let report = engine.self_check()?;
     if !(report.storage && report.pqc && report.tls) {
-        return Err(ProbeError::DiagnosticFailed("one or more local diagnostics failed"));
+        return Err(ProbeError::DiagnosticFailed(
+            "one or more local diagnostics failed",
+        ));
     }
     println!("storage=ok pqc=ok tls=ok live_test_dc=not-run");
     Ok(())

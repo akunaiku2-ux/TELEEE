@@ -10,14 +10,22 @@ fn main() {
                 println!("{}", profile.as_str());
             }
         }
-        Some("layer") => match arguments.next().as_deref().and_then(|value| value.parse::<u32>().ok()) {
+        Some("layer") => match arguments
+            .next()
+            .as_deref()
+            .and_then(|value| value.parse::<u32>().ok())
+        {
             Some(layer) if validate_layer(layer).is_ok() => println!("{layer}"),
             _ => {
                 eprintln!("invalid or unsupported schema layer");
                 std::process::exit(2);
             }
         },
-        Some("profile") => match arguments.next().as_deref().and_then(|value| SchemaProfile::from_str(value).ok()) {
+        Some("profile") => match arguments
+            .next()
+            .as_deref()
+            .and_then(|value| SchemaProfile::from_str(value).ok())
+        {
             Some(profile) => {
                 for symbol in profile.required_symbols() {
                     println!("{symbol}");

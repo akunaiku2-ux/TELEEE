@@ -103,15 +103,15 @@ mod tests {
             SegmentRange::new(10, 5).map(|range| range.end_exclusive),
             Ok(15)
         );
-        assert_eq!(
-            SegmentRange::new(u64::MAX, 2),
-            Err(DownloadError::Overflow)
-        );
+        assert_eq!(SegmentRange::new(u64::MAX, 2), Err(DownloadError::Overflow));
     }
 
     #[test]
     fn torrent_is_explicitly_unsupported() {
-        assert_eq!(torrent_not_implemented(), Err(DownloadError::NotImplemented));
+        assert_eq!(
+            torrent_not_implemented(),
+            Err(DownloadError::NotImplemented)
+        );
     }
 
     #[cfg(feature = "torrent-rqbit")]

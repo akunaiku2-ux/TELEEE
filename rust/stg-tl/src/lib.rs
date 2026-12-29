@@ -81,7 +81,11 @@ impl<'a> Reader<'a> {
         Self {
             input,
             position: 0,
-            max_bytes: if max_bytes > MAX_TL_BYTES { MAX_TL_BYTES } else { max_bytes },
+            max_bytes: if max_bytes > MAX_TL_BYTES {
+                MAX_TL_BYTES
+            } else {
+                max_bytes
+            },
             depth: 0,
             max_depth: if max_depth > 64 { 64 } else { max_depth },
         }
@@ -96,8 +100,15 @@ impl<'a> Reader<'a> {
     }
 
     pub fn read_u8(&mut self) -> Result<u8, TlError> {
-        let byte = self.input.get(self.position).copied().ok_or(TlError::UnexpectedEof)?;
-        self.position = self.position.checked_add(1).ok_or(TlError::LengthOverflow)?;
+        let byte = self
+            .input
+            .get(self.position)
+            .copied()
+            .ok_or(TlError::UnexpectedEof)?;
+        self.position = self
+            .position
+            .checked_add(1)
+            .ok_or(TlError::LengthOverflow)?;
         Ok(byte)
     }
 
@@ -125,8 +136,14 @@ impl<'a> Reader<'a> {
     }
 
     fn take_array<const N: usize>(&mut self) -> Result<[u8; N], TlError> {
-        let end = self.position.checked_add(N).ok_or(TlError::LengthOverflow)?;
-        let slice = self.input.get(self.position..end).ok_or(TlError::UnexpectedEof)?;
+        let end = self
+            .position
+            .checked_add(N)
+            .ok_or(TlError::LengthOverflow)?;
+        let slice = self
+            .input
+            .get(self.position..end)
+            .ok_or(TlError::UnexpectedEof)?;
         let mut output = [0_u8; N];
         output.copy_from_slice(slice);
         self.position = end;
@@ -134,15 +151,24 @@ impl<'a> Reader<'a> {
     }
 
     fn length_prefix(&self) -> Result<(usize, usize), TlError> {
-        let first = *self.input.get(self.position).ok_or(TlError::UnexpectedEof)?;
+        let first = *self
+            .input
+            .get(self.position)
+            .ok_or(TlError::UnexpectedEof)?;
         if first == 0xff {
             return Err(TlError::InvalidLength);
         }
         if first != 0xfe {
             return Ok((1, usize::from(first)));
         }
-        let header_end = self.position.checked_add(4).ok_or(TlError::LengthOverflow)?;
-        let header = self.input.get(self.position..header_end).ok_or(TlError::UnexpectedEof)?;
+        let header_end = self
+            .position
+            .checked_add(4)
+            .ok_or(TlError::LengthOverflow)?;
+        let header = self
+            .input
+            .get(self.position..header_end)
+            .ok_or(TlError::UnexpectedEof)?;
         let length = usize::from(header[1])
             .checked_add(usize::from(header[2]) << 8)
             .and_then(|value| value.checked_add(usize::from(header[3]) << 16))
@@ -158,15 +184,34 @@ impl<'a> Reader<'a> {
         if length > self.max_bytes || length > MAX_THREE_BYTE_LENGTH {
             return Err(TlError::AllocationTooLarge);
         }
-        let data_start = self.position.checked_add(header_len).ok_or(TlError::LengthOverflow)?;
-        let data_end = data_start.checked_add(length).ok_or(TlError::LengthOverflow)?;
+        let data_start = self
+            .position
+            .checked_add(header_len)
+            .ok_or(TlError::LengthOverflow)?;
+        let data_end = data_start
+            .checked_add(length)
+            .ok_or(TlError::LengthOverflow)?;
         // TL padding is relative to the start of this bytes value, not to the
         // absolute position of the enclosing message.
-        let encoded_len = header_len.checked_add(length).ok_or(TlError::LengthOverflow)?;
-        let padded_len = encoded_len.checked_add(3).map(|value| value & !3).ok_or(TlError::LengthOverflow)?;
-        let padded_end = self.position.checked_add(padded_len).ok_or(TlError::LengthOverflow)?;
-        let data = self.input.get(data_start..data_end).ok_or(TlError::UnexpectedEof)?;
-        let padding = self.input.get(data_end..padded_end).ok_or(TlError::UnexpectedEof)?;
+        let encoded_len = header_len
+            .checked_add(length)
+            .ok_or(TlError::LengthOverflow)?;
+        let padded_len = encoded_len
+            .checked_add(3)
+            .map(|value| value & !3)
+            .ok_or(TlError::LengthOverflow)?;
+        let padded_end = self
+            .position
+            .checked_add(padded_len)
+            .ok_or(TlError::LengthOverflow)?;
+        let data = self
+            .input
+            .get(data_start..data_end)
+            .ok_or(TlError::UnexpectedEof)?;
+        let padding = self
+            .input
+            .get(data_end..padded_end)
+            .ok_or(TlError::UnexpectedEof)?;
         if padding.iter().any(|byte| *byte != 0) {
             return Err(TlError::NonZeroPadding);
         }
@@ -238,11 +283,17 @@ impl Writer {
     }
 
     fn reserve(&mut self, additional: usize) -> Result<(), TlError> {
-        let new_len = self.output.len().checked_add(additional).ok_or(TlError::LengthOverflow)?;
+        let new_len = self
+            .output
+            .len()
+            .checked_add(additional)
+            .ok_or(TlError::LengthOverflow)?;
         if new_len > self.max_bytes {
             return Err(TlError::AllocationTooLarge);
         }
-        self.output.try_reserve(additional).map_err(|_| TlError::AllocationFailed)?;
+        self.output
+            .try_reserve(additional)
+            .map_err(|_| TlError::AllocationFailed)?;
         Ok(())
     }
 
@@ -373,9 +424,15 @@ mod tests {
     #[test]
     fn vector_count_is_bounded_before_allocation() {
         let mut reader = Reader::new(&(-1_i32).to_le_bytes());
-        assert_eq!(reader.read_vector_length(), Err(TlError::NegativeVectorLength));
+        assert_eq!(
+            reader.read_vector_length(),
+            Err(TlError::NegativeVectorLength)
+        );
         let mut reader = Reader::new(&i32::MAX.to_le_bytes());
-        assert_eq!(reader.read_vector_length(), Err(TlError::TooManyVectorElements));
+        assert_eq!(
+            reader.read_vector_length(),
+            Err(TlError::TooManyVectorElements)
+        );
     }
 
     #[test]

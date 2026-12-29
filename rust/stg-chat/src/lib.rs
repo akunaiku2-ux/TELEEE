@@ -46,7 +46,9 @@ impl core::fmt::Display for ChatError {
             Self::InvalidArgument => f.write_str("invalid chat argument"),
             Self::ReadOnly => f.write_str("chat is in safe read-only mode"),
             Self::Integrity => f.write_str("chat integrity check failed"),
-            Self::NotImplemented(operation) => write!(f, "chat operation is not implemented: {operation:?}"),
+            Self::NotImplemented(operation) => {
+                write!(f, "chat operation is not implemented: {operation:?}")
+            }
             Self::Storage(error) => write!(f, "chat storage error: {error}"),
         }
     }
@@ -114,8 +116,14 @@ mod tests {
 
     #[test]
     fn chat_scope_contains_account_identity() {
-        let chat = ChatScope { account: scope(), chat_id: 99 };
+        let chat = ChatScope {
+            account: scope(),
+            chat_id: 99,
+        };
         assert_eq!(chat.account, scope());
-        assert_eq!(not_implemented(ChatOperation::SendMessage), ChatError::NotImplemented(ChatOperation::SendMessage));
+        assert_eq!(
+            not_implemented(ChatOperation::SendMessage),
+            ChatError::NotImplemented(ChatOperation::SendMessage)
+        );
     }
 }

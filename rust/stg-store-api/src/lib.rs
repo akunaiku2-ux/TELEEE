@@ -89,8 +89,17 @@ pub trait SessionStore {
 }
 
 pub trait PeerAccessStore {
-    fn get_access_hash(&self, scope: &AccountScope, peer_id: i64) -> Result<Option<i64>, StoreError>;
-    fn put_access_hash(&self, scope: &AccountScope, peer_id: i64, hash: i64) -> Result<(), StoreError>;
+    fn get_access_hash(
+        &self,
+        scope: &AccountScope,
+        peer_id: i64,
+    ) -> Result<Option<i64>, StoreError>;
+    fn put_access_hash(
+        &self,
+        scope: &AccountScope,
+        peer_id: i64,
+        hash: i64,
+    ) -> Result<(), StoreError>;
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -137,8 +146,17 @@ pub trait CatalogStore {
 }
 
 pub trait KvVaultStore {
-    fn get_encrypted(&self, scope: &AccountScope, key: &[u8]) -> Result<Option<Vec<u8>>, StoreError>;
-    fn put_encrypted(&self, scope: &AccountScope, key: &[u8], value: &[u8]) -> Result<(), StoreError>;
+    fn get_encrypted(
+        &self,
+        scope: &AccountScope,
+        key: &[u8],
+    ) -> Result<Option<Vec<u8>>, StoreError>;
+    fn put_encrypted(
+        &self,
+        scope: &AccountScope,
+        key: &[u8],
+        value: &[u8],
+    ) -> Result<(), StoreError>;
 }
 
 pub trait VersionStore {
@@ -157,8 +175,18 @@ pub trait VersionStore {
 }
 
 pub trait SyncLogStore {
-    fn append_delta(&self, scope: &AccountScope, sequence: u64, signed_delta: &[u8]) -> Result<(), StoreError>;
-    fn delta_after(&self, scope: &AccountScope, sequence: u64, limit: usize) -> Result<Vec<Vec<u8>>, StoreError>;
+    fn append_delta(
+        &self,
+        scope: &AccountScope,
+        sequence: u64,
+        signed_delta: &[u8],
+    ) -> Result<(), StoreError>;
+    fn delta_after(
+        &self,
+        scope: &AccountScope,
+        sequence: u64,
+        limit: usize,
+    ) -> Result<Vec<Vec<u8>>, StoreError>;
 }
 
 #[cfg(test)]
@@ -183,6 +211,14 @@ mod tests {
             seq: 2,
             date: 10,
         };
-        assert_eq!(state, UpdateState { pts: 4, qts: 8, seq: 2, date: 10 });
+        assert_eq!(
+            state,
+            UpdateState {
+                pts: 4,
+                qts: 8,
+                seq: 2,
+                date: 10
+            }
+        );
     }
 }

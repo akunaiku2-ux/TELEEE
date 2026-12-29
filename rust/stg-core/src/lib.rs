@@ -106,7 +106,9 @@ pub struct Engine {
 
 impl Engine {
     pub const fn new() -> Self {
-        Self { state: EngineState::New }
+        Self {
+            state: EngineState::New,
+        }
     }
 
     /// Initializes local state only; no network connection is attempted.

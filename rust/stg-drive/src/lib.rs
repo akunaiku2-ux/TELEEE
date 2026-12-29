@@ -27,7 +27,9 @@ impl ResumeSet {
             return Err(StoreError::InvalidArgument);
         }
         let mut completed = Vec::new();
-        completed.try_reserve(part_count).map_err(|_| StoreError::Backend)?;
+        completed
+            .try_reserve(part_count)
+            .map_err(|_| StoreError::Backend)?;
         completed.resize(part_count, false);
         Ok(Self { scope, completed })
     }
@@ -39,7 +41,10 @@ impl ResumeSet {
     }
 
     pub fn is_complete(&self, part: usize) -> Result<bool, StoreError> {
-        self.completed.get(part).copied().ok_or(StoreError::NotFound)
+        self.completed
+            .get(part)
+            .copied()
+            .ok_or(StoreError::NotFound)
     }
 
     pub fn completed_count(&self) -> usize {

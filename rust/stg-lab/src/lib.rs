@@ -42,7 +42,10 @@ pub enum LabError {
 }
 
 impl Experiment {
-    pub fn new(name: impl Into<alloc::string::String>, requires_test_dc: bool) -> Result<Self, LabError> {
+    pub fn new(
+        name: impl Into<alloc::string::String>,
+        requires_test_dc: bool,
+    ) -> Result<Self, LabError> {
         let name = name.into();
         if name.is_empty() || name.len() > 128 {
             return Err(LabError::InvalidExperimentName);
@@ -121,7 +124,10 @@ mod tests {
     #[test]
     fn live_experiment_requires_isolated_transition() -> Result<(), LabError> {
         let mut experiment = Experiment::new("test-dc-handshake", true)?;
-        assert_eq!(experiment.transition(ExperimentStatus::Passed), Err(LabError::InvalidTransition));
+        assert_eq!(
+            experiment.transition(ExperimentStatus::Passed),
+            Err(LabError::InvalidTransition)
+        );
         experiment.transition(ExperimentStatus::Isolated)?;
         experiment.transition(ExperimentStatus::Passed)?;
         assert!(experiment.requires_test_dc());
@@ -133,7 +139,10 @@ mod tests {
         let report = diagnostic_self_check()?;
         assert!(report.pqc && report.tls);
         assert!(!report.live_test_dc);
-        assert_eq!(live_test_dc_probe("handshake"), Err(LabError::NotImplemented("live Test DC exchange")));
+        assert_eq!(
+            live_test_dc_probe("handshake"),
+            Err(LabError::NotImplemented("live Test DC exchange"))
+        );
         Ok(())
     }
 }

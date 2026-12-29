@@ -12,7 +12,11 @@ impl LamportClock {
     }
 
     pub fn observe(&mut self, remote: u64) -> Result<u64, TrustError> {
-        self.0 = self.0.max(remote).checked_add(1).ok_or(TrustError::ClockOverflow)?;
+        self.0 = self
+            .0
+            .max(remote)
+            .checked_add(1)
+            .ok_or(TrustError::ClockOverflow)?;
         Ok(self.0)
     }
 
@@ -76,7 +80,10 @@ mod tests {
         let waiting = requested.transition(DeviceTrust::WaitingVerification)?;
         let trusted = waiting.transition(DeviceTrust::Trusted)?;
         let revoked = trusted.transition(DeviceTrust::Revoked)?;
-        assert_eq!(revoked.transition(DeviceTrust::Trusted), Err(TrustError::RevokedDeviceCannotReturn));
+        assert_eq!(
+            revoked.transition(DeviceTrust::Trusted),
+            Err(TrustError::RevokedDeviceCannotReturn)
+        );
         Ok(())
     }
 }

@@ -70,7 +70,9 @@ fn header(input: &[u8], transport: Transport) -> Result<Option<Header>, WireErro
                 }
                 return Ok(Some(Header {
                     header_len: 1,
-                    packet_len: payload_len.checked_add(1).ok_or(WireError::LengthOverflow)?,
+                    packet_len: payload_len
+                        .checked_add(1)
+                        .ok_or(WireError::LengthOverflow)?,
                 }));
             }
             if input.len() < 4 {
@@ -87,15 +89,18 @@ fn header(input: &[u8], transport: Transport) -> Result<Option<Header>, WireErro
             let payload_len = units.checked_mul(4).ok_or(WireError::LengthOverflow)?;
             Ok(Some(Header {
                 header_len: 4,
-                packet_len: payload_len.checked_add(4).ok_or(WireError::LengthOverflow)?,
+                packet_len: payload_len
+                    .checked_add(4)
+                    .ok_or(WireError::LengthOverflow)?,
             }))
         }
         Transport::Intermediate => {
             if input.len() < 4 {
                 return Ok(None);
             }
-            let packet_len = usize::try_from(i32::from_le_bytes([input[0], input[1], input[2], input[3]]))
-                .map_err(|_| WireError::InvalidLength)?;
+            let packet_len =
+                usize::try_from(i32::from_le_bytes([input[0], input[1], input[2], input[3]]))
+                    .map_err(|_| WireError::InvalidLength)?;
             if packet_len < 4 {
                 return Err(WireError::InvalidLength);
             }
@@ -138,7 +143,9 @@ impl Decoder {
         if new_len > MAX_DECODER_BUFFER_BYTES {
             return Err(WireError::BufferOverflow);
         }
-        self.buffer.try_reserve(bytes.len()).map_err(|_| WireError::BufferOverflow)?;
+        self.buffer
+            .try_reserve(bytes.len())
+            .map_err(|_| WireError::BufferOverflow)?;
         self.buffer.extend_from_slice(bytes);
         // Fail as soon as a complete header declares an oversized packet; do
         // not wait for the declared body to arrive.
@@ -168,7 +175,9 @@ impl Decoder {
             .ok_or(WireError::UnexpectedEof)?;
         let payload_len = payload_slice.len();
         let mut payload = Vec::new();
-        payload.try_reserve(payload_len).map_err(|_| WireError::BufferOverflow)?;
+        payload
+            .try_reserve(payload_len)
+            .map_err(|_| WireError::BufferOverflow)?;
         payload.extend_from_slice(payload_slice);
         self.buffer.drain(..parsed.packet_len);
         Ok(Some(payload))
@@ -197,7 +206,9 @@ pub fn encode_abridged(payload: &[u8]) -> Result<Vec<u8>, WireError> {
         return Err(WireError::PacketTooLarge);
     }
     let mut output = Vec::new();
-    output.try_reserve(packet_len).map_err(|_| WireError::BufferOverflow)?;
+    output
+        .try_reserve(packet_len)
+        .map_err(|_| WireError::BufferOverflow)?;
     if header_len == 1 {
         output.push(units as u8);
     } else {
@@ -211,12 +222,17 @@ pub fn encode_abridged(payload: &[u8]) -> Result<Vec<u8>, WireError> {
 }
 
 pub fn encode_intermediate(payload: &[u8]) -> Result<Vec<u8>, WireError> {
-    let packet_len = payload.len().checked_add(4).ok_or(WireError::LengthOverflow)?;
+    let packet_len = payload
+        .len()
+        .checked_add(4)
+        .ok_or(WireError::LengthOverflow)?;
     if packet_len > MAX_PACKET_BYTES || packet_len > i32::MAX as usize {
         return Err(WireError::PacketTooLarge);
     }
     let mut output = Vec::new();
-    output.try_reserve(packet_len).map_err(|_| WireError::BufferOverflow)?;
+    output
+        .try_reserve(packet_len)
+        .map_err(|_| WireError::BufferOverflow)?;
     output.extend_from_slice(&(packet_len as i32).to_le_bytes());
     output.extend_from_slice(payload);
     Ok(output)
@@ -284,7 +300,10 @@ mod tests {
     #[test]
     fn invalid_and_oversized_packets_fail_closed() -> Result<(), WireError> {
         let mut decoder = Decoder::with_limit(Transport::Intermediate, 16);
-        assert_eq!(decoder.push(&17_i32.to_le_bytes()), Err(WireError::PacketTooLarge));
+        assert_eq!(
+            decoder.push(&17_i32.to_le_bytes()),
+            Err(WireError::PacketTooLarge)
+        );
         let mut decoder = Decoder::new(Transport::PaddedIntermediate);
         assert_eq!(decoder.push(&[0; 4]), Err(WireError::UnsupportedTransport));
         Ok(())
@@ -294,7 +313,10 @@ mod tests {
     fn empty_and_non_canonical_abridged_packets_are_rejected() -> Result<(), WireError> {
         assert_eq!(encode_abridged(&[]), Err(WireError::InvalidLength));
         let mut decoder = Decoder::new(Transport::Abridged);
-        assert_eq!(decoder.push(&[0x7f, 1, 0, 0]), Err(WireError::InvalidLength));
+        assert_eq!(
+            decoder.push(&[0x7f, 1, 0, 0]),
+            Err(WireError::InvalidLength)
+        );
         Ok(())
     }
 }

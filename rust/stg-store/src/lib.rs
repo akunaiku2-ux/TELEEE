@@ -197,7 +197,8 @@ async fn kv_spike(root: &Path) -> Result<(), StoreError> {
         let second = transaction
             .get_at(b"transfer:part", second_timestamp)
             .map_err(kv_error)?;
-        if first.as_deref() != Some(b"v1".as_slice()) || second.as_deref() != Some(b"v2".as_slice()) {
+        if first.as_deref() != Some(b"v1".as_slice()) || second.as_deref() != Some(b"v2".as_slice())
+        {
             return Err(StoreError::Integrity);
         }
         Ok::<(), StoreError>(())

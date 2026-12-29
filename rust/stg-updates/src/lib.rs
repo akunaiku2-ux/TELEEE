@@ -23,7 +23,11 @@ pub enum UpdateError {
 }
 
 impl UpdatePolicy {
-    pub const fn difference_needed(self, previous: UpdateCursor, next: UpdateCursor) -> Result<bool, UpdateError> {
+    pub const fn difference_needed(
+        self,
+        previous: UpdateCursor,
+        next: UpdateCursor,
+    ) -> Result<bool, UpdateError> {
         if next.pts < previous.pts || next.qts < previous.qts || next.seq < previous.seq {
             return Err(UpdateError::OutOfOrder);
         }
@@ -43,12 +47,33 @@ mod tests {
 
     #[test]
     fn gap_and_regression_are_distinguished() -> Result<(), UpdateError> {
-        let previous = UpdateCursor { pts: 4, qts: 8, seq: 2, date: 10 };
-        let next = UpdateCursor { pts: 6, qts: 8, seq: 2, date: 11 };
+        let previous = UpdateCursor {
+            pts: 4,
+            qts: 8,
+            seq: 2,
+            date: 10,
+        };
+        let next = UpdateCursor {
+            pts: 6,
+            qts: 8,
+            seq: 2,
+            date: 11,
+        };
         assert!(UpdatePolicy::Adaptive.difference_needed(previous, next)?);
-        assert_eq!(UpdatePolicy::Strict.difference_needed(previous, next), Err(UpdateError::Gap));
-        let older = UpdateCursor { pts: 3, qts: 8, seq: 2, date: 9 };
-        assert_eq!(UpdatePolicy::Adaptive.difference_needed(previous, older), Err(UpdateError::OutOfOrder));
+        assert_eq!(
+            UpdatePolicy::Strict.difference_needed(previous, next),
+            Err(UpdateError::Gap)
+        );
+        let older = UpdateCursor {
+            pts: 3,
+            qts: 8,
+            seq: 2,
+            date: 9,
+        };
+        assert_eq!(
+            UpdatePolicy::Adaptive.difference_needed(previous, older),
+            Err(UpdateError::OutOfOrder)
+        );
         Ok(())
     }
 }

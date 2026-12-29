@@ -43,7 +43,9 @@ impl RangeSpec {
             return Err(StreamError::TooLarge);
         }
         let length_u64 = u64::try_from(length).map_err(|_| StreamError::Overflow)?;
-        offset.checked_add(length_u64).ok_or(StreamError::Overflow)?;
+        offset
+            .checked_add(length_u64)
+            .ok_or(StreamError::Overflow)?;
         Ok(Self { offset, length })
     }
 
@@ -112,7 +114,10 @@ mod tests {
         assert_eq!(range.end_exclusive(), 30);
         assert_eq!(RangeSpec::new(u64::MAX, 2), Err(StreamError::Overflow));
         assert_eq!(RangeSpec::new(0, 0), Err(StreamError::Empty));
-        assert_eq!(RangeSpec::new(0, RangeSpec::MAX_READ_AHEAD + 1), Err(StreamError::TooLarge));
+        assert_eq!(
+            RangeSpec::new(0, RangeSpec::MAX_READ_AHEAD + 1),
+            Err(StreamError::TooLarge)
+        );
         Ok(())
     }
 
