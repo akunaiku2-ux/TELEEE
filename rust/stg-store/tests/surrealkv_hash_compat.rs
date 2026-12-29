@@ -2,6 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::hash::Hasher as _;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use surrealkv::{FilterPolicy, HistoryOptions, LSMIterator, RibbonFilter, Tree, TreeBuilder};
 use surrealkv_compat_rocksdb::{Payload, RocksDb, VersionKind};
@@ -460,6 +461,7 @@ async fn rocksdb_fixture_migrates_and_reopens_without_data_loss() {
                 .with_path(directory.path().to_path_buf())
                 .with_versioning(versioned, 0)
                 .with_enable_vlog(true)
+                .with_filter_policy(Some(Arc::new(RibbonFilter::new(10))))
                 .build()
                 .unwrap()
         };
