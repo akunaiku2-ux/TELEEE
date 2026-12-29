@@ -220,14 +220,12 @@ impl fmt::Display for SchemaError {
             Self::DuplicateDefinition { name } => {
                 write!(f, "duplicate TL definition: {name}")
             }
-            Self::DuplicateConstructorId { id, name } => write!(
-                f,
-                "duplicate TL constructor ID #{id:08x} at {name}"
-            ),
-            Self::UnknownGeneric { definition, name } => write!(
-                f,
-                "undefined generic parameter {name} in {definition}"
-            ),
+            Self::DuplicateConstructorId { id, name } => {
+                write!(f, "duplicate TL constructor ID #{id:08x} at {name}")
+            }
+            Self::UnknownGeneric { definition, name } => {
+                write!(f, "undefined generic parameter {name} in {definition}")
+            }
             Self::UnknownFlag { definition, flag } => {
                 write!(f, "undefined flags field {flag} in {definition}")
             }
@@ -286,7 +284,20 @@ fn validate_type_syntax(text: &str) -> Result<(), &'static str> {
             || character.is_whitespace()
             || matches!(
                 character,
-                '_' | '.' | ':' | '!' | '%' | '*' | '?' | '[' | ']' | '<' | '>' | '{' | '}' | '(' | ')'
+                '_' | '.'
+                    | ':'
+                    | '!'
+                    | '%'
+                    | '*'
+                    | '?'
+                    | '['
+                    | ']'
+                    | '<'
+                    | '>'
+                    | '{'
+                    | '}'
+                    | '('
+                    | ')'
             ))
         {
             return Err("unsupported character in TL type expression");
@@ -391,10 +402,7 @@ fn split_conditional(text: &str, line: usize) -> Result<Option<(&str, &str)>, Sc
     Ok(None)
 }
 
-fn parse_parameters(
-    tokens: &[String],
-    line: usize,
-) -> Result<(Vec<Parameter>, bool), SchemaError> {
+fn parse_parameters(tokens: &[String], line: usize) -> Result<(Vec<Parameter>, bool), SchemaError> {
     let mut parameters = Vec::new();
     let mut base = false;
     for token in tokens {
@@ -511,23 +519,23 @@ pub fn canonicalize_definition(line: &str) -> String {
     let mut spaced = String::with_capacity(without_id.len() + 8);
     let mut index = 0;
     while index < bracketed.len() {
-        if bracketed[index] == '[' {
-            if let Some(relative_end) = bracketed[index + 1..]
+        let relative_end = if bracketed[index] == '[' {
+            bracketed[index + 1..]
                 .iter()
                 .position(|character| *character == ']')
-            {
-                if relative_end > 0 {
-                    spaced.push('[');
-                    spaced.push(' ');
-                    for character in &bracketed[index + 1..index + 1 + relative_end] {
-                        spaced.push(*character);
-                    }
-                    spaced.push(' ');
-                    spaced.push(']');
-                    index += relative_end + 2;
-                    continue;
-                }
+        } else {
+            None
+        };
+        if let Some(relative_end) = relative_end.filter(|end| *end > 0) {
+            spaced.push('[');
+            spaced.push(' ');
+            for character in &bracketed[index + 1..index + 1 + relative_end] {
+                spaced.push(*character);
             }
+            spaced.push(' ');
+            spaced.push(']');
+            index += relative_end + 2;
+            continue;
         }
         spaced.push(bracketed[index]);
         index += 1;
@@ -546,17 +554,13 @@ pub fn canonicalize_definition(line: &str) -> String {
         .join(" ")
 }
 
-/// CRC-32/ISO-HDLL (the IEEE polynomial used by Telegram constructor IDs).
+/// CRC-32/ISO-HDLC (the IEEE polynomial used by Telegram constructor IDs).
 pub fn crc32_ieee(bytes: &[u8]) -> u32 {
     let mut crc = 0xffff_ffff_u32;
     for byte in bytes {
         crc ^= u32::from(*byte);
         for _ in 0..8 {
-            let mask = if crc & 1 == 1 {
-                0xffff_ffff_u32
-            } else {
-                0
-            };
+            let mask = if crc & 1 == 1 { 0xffff_ffff_u32 } else { 0 };
             crc = (crc >> 1) ^ (0xedb8_8320 & mask);
         }
     }
@@ -572,7 +576,10 @@ fn parse_definition(
         return Err(invalid_line(line_number, "definition must end with ';'"));
     };
     if body.contains(';') {
-        return Err(invalid_line(line_number, "unexpected semicolon in definition"));
+        return Err(invalid_line(
+            line_number,
+            "unexpected semicolon in definition",
+        ));
     }
     let Some((left, right)) = body.split_once('=') else {
         return Err(invalid_line(line_number, "definition has no '='"));
@@ -601,10 +608,8 @@ fn parse_definition(
     let (params, base) = parse_parameters(&tokens[1..], line_number)?;
     let mut generic_params = Vec::new();
     for parameter in &params {
-        if matches!(&parameter.kind, ParameterKind::Generic) {
-            if let Some(name) = &parameter.name {
-                generic_params.push(name.clone());
-            }
+        if let (ParameterKind::Generic, Some(name)) = (&parameter.kind, &parameter.name) {
+            generic_params.push(name.clone());
         }
     }
     let result = TypeRef::parse(right.trim(), line_number)?;
@@ -687,39 +692,21 @@ pub fn parse_schema(input: &str) -> Result<Schema, SchemaError> {
 
 const PINNED_LEGACY_CRC_EXCEPTIONS: &[(Category, &str, u32, u32)] = &[
     (Category::Type, "ipPortSecret", 0x3798_2646, 0x402d_9b47),
-    (
-        Category::Type,
-        "accessPointRule",
-        0x4679_b65f,
-        0x0206_34ce,
-    ),
-    (
-        Category::Type,
-        "help.configSimple",
-        0x5a59_2a6c,
-        0x066d_2808,
-    ),
-    (
-        Category::Type,
-        "inputPeerPhotoFileLocationLegacy",
-        0x27d6_9997,
-        0xa8f0_f7a0,
-    ),
-    (
-        Category::Type,
-        "inputStickerSetThumbLegacy",
-        0x0dba_eae9,
-        0xb0ef_f77b,
-    ),
+    (Category::Type, "accessPointRule", 0x4679_b65f, 0x0206_34ce),
+    (Category::Type, "help.configSimple", 0x5a59_2a6c, 0x066d_2808),
+    (Category::Type, "inputPeerPhotoFileLocationLegacy", 0x27d6_9997, 0xa8f0_f7a0),
+    (Category::Type, "inputStickerSetThumbLegacy", 0x0dba_eae9, 0xb0ef_f77b),
 ];
 
 fn is_pinned_legacy_exception(definition: &Definition) -> bool {
-    PINNED_LEGACY_CRC_EXCEPTIONS.iter().any(|(category, name, id, computed)| {
-        *category == definition.category
-            && definition.name.as_str() == *name
-            && *id == definition.id
-            && *computed == definition.computed_id
-    })
+    PINNED_LEGACY_CRC_EXCEPTIONS
+        .iter()
+        .any(|(category, name, id, computed)| {
+            *category == definition.category
+                && definition.name.as_str() == *name
+                && *id == definition.id
+                && *computed == definition.computed_id
+        })
 }
 
 impl Schema {
@@ -748,28 +735,25 @@ impl Schema {
             let mut generic_names = BTreeSet::new();
             for name in &definition.generic_params {
                 if !generic_names.insert(name.clone()) {
-                    return Err(invalid_line(
-                        definition.line,
-                        "duplicate generic parameter",
-                    ));
+                    return Err(invalid_line(definition.line, "duplicate generic parameter"));
                 }
             }
             let mut flags = BTreeSet::new();
             for parameter in &definition.params {
-                if matches!(&parameter.kind, ParameterKind::Flags) {
-                    if let Some(name) = &parameter.name {
-                        flags.insert(name.clone());
-                    }
+                if let (ParameterKind::Flags, Some(name)) = (&parameter.kind, &parameter.name) {
+                    flags.insert(name.clone());
                 }
             }
             for parameter in &definition.params {
-                if let Some(flag) = &parameter.flag {
-                    if !flags.contains(&flag.name) {
-                        return Err(SchemaError::UnknownFlag {
-                            definition: definition.name.clone(),
-                            flag: flag.name.clone(),
-                        });
-                    }
+                if let Some(flag) = parameter
+                    .flag
+                    .as_ref()
+                    .filter(|flag| !flags.contains(&flag.name))
+                {
+                    return Err(SchemaError::UnknownFlag {
+                        definition: definition.name.clone(),
+                        flag: flag.name.clone(),
+                    });
                 }
                 if let ParameterKind::Value(type_ref) = &parameter.kind {
                     for name in type_ref.generic_references() {
@@ -889,7 +873,10 @@ pub fn generate_registry(schema: &Schema) -> Result<String, SchemaError> {
             "        computed_id: 0x{:08x},\n",
             definition.computed_id
         ));
-        output.push_str(&format!("        explicit_id: {},\n", definition.explicit_id));
+        output.push_str(&format!(
+            "        explicit_id: {},\n",
+            definition.explicit_id
+        ));
         output.push_str(&format!(
             "        canonical: \"{}\",\n",
             rust_string(&definition.canonical)
@@ -973,17 +960,11 @@ pub fn diff_schemas(old: &Schema, new: &Schema) -> Result<LayerDiff, SchemaError
     new.validate(CrcPolicy::Pinned)?;
     let mut old_definitions = BTreeMap::new();
     for definition in &old.definitions {
-        old_definitions.insert(
-            (definition.category, definition.name.clone()),
-            definition,
-        );
+        old_definitions.insert((definition.category, definition.name.clone()), definition);
     }
     let mut new_definitions = BTreeMap::new();
     for definition in &new.definitions {
-        new_definitions.insert(
-            (definition.category, definition.name.clone()),
-            definition,
-        );
+        new_definitions.insert((definition.category, definition.name.clone()), definition);
     }
     let mut diff = LayerDiff {
         old_layer: old.layer,
@@ -1073,13 +1054,16 @@ mod tests {
     fn pinned_mtproto_schema_includes_vector_and_repeated_types() -> Result<(), SchemaError> {
         let schema = parse_schema(MTPROTO_SCHEMA)?;
         assert_eq!(schema.definitions.len(), 69);
-        let vector = schema.find("vector").ok_or_else(|| {
-            invalid_line(0, "test could not find vector definition")
-        })?;
+        let vector = schema
+            .find("vector")
+            .ok_or_else(|| invalid_line(0, "test could not find vector definition"))?;
         assert_eq!(vector.computed_id, 0x1cb5_c415);
-        assert!(vector.params.iter().any(|parameter| {
-            matches!(&parameter.kind, ParameterKind::Generic)
-        }));
+        assert!(
+            vector
+                .params
+                .iter()
+                .any(|parameter| { matches!(&parameter.kind, ParameterKind::Generic) })
+        );
         let report = schema.validate(CrcPolicy::Pinned)?;
         assert_eq!(report.crc_matches, 47);
         assert_eq!(report.crc_computed, 19);

@@ -18,7 +18,9 @@ fn validate_path(path: &str) -> Result<(), String> {
         .map_err(|error| format!("{path}: {error}"))?;
     println!(
         "{path}: layer={} definitions={} crc_match={} crc_computed={} legacy_exceptions={}",
-        schema.layer.map_or_else(|| "none".to_string(), |layer| layer.to_string()),
+        schema
+            .layer
+            .map_or_else(|| "none".to_string(), |layer| layer.to_string()),
         report.definitions,
         report.crc_matches,
         report.crc_computed,
@@ -64,8 +66,8 @@ fn run() -> Result<(), String> {
             if rest.len() != 1 {
                 return Err(USAGE.to_string());
             }
-            let profile = SchemaProfile::from_str(&rest[0])
-                .map_err(|error| error.to_string())?;
+            let profile =
+                SchemaProfile::from_str(&rest[0]).map_err(|error| error.to_string())?;
             for symbol in profile.required_symbols() {
                 println!("{symbol}");
             }

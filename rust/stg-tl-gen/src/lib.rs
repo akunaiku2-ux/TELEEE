@@ -5,10 +5,10 @@
 mod schema;
 
 pub use schema::{
-    CrcException, CrcPolicy, CrcStatus, Category, Definition, DefinitionChange, DefinitionEntry,
-    Flag, LayerDiff, Parameter, ParameterKind, Schema, SchemaError, TypeRef, canonicalize_definition,
-    crc32_ieee, diff_schemas, generate_registry, parse_schema, MAX_SCHEMA_BYTES,
-    ValidationReport,
+    Category, CrcException, CrcPolicy, CrcStatus, Definition, DefinitionChange, DefinitionEntry,
+    Flag, LayerDiff, MAX_SCHEMA_BYTES, Parameter, ParameterKind, Schema, SchemaError, TypeRef,
+    ValidationReport, canonicalize_definition, crc32_ieee, diff_schemas, generate_registry,
+    parse_schema,
 };
 
 use core::fmt;
