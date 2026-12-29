@@ -38,9 +38,13 @@ fn fixture(version: &str, name: &str) -> PathBuf {
 
 fn json_value<'a>(text: &'a str, key: &str) -> &'a str {
     let needle = format!("\"{key}\"");
-    let start = text.find(&needle).unwrap_or_else(|| panic!("missing {key}"));
+    let start = text
+        .find(&needle)
+        .unwrap_or_else(|| panic!("missing {key}"));
     let tail = &text[start + needle.len()..];
-    let colon = tail.find(':').unwrap_or_else(|| panic!("missing value for {key}"));
+    let colon = tail
+        .find(':')
+        .unwrap_or_else(|| panic!("missing value for {key}"));
     tail[colon + 1..]
         .trim_start()
         .split(|character| character == ',' || character == '}')
@@ -80,8 +84,12 @@ fn load_oracle(directory: &Path) -> LegacyOracle {
             "malformed {row} row: {line:?}"
         );
         match row {
-            "G" => oracle.gets.push((unhex(fields[1]), digest_field(fields[2], fields[3]))),
-            "S" => oracle.scan.push((unhex(fields[1]), digest_field(fields[2], fields[3]))),
+            "G" => oracle
+                .gets
+                .push((unhex(fields[1]), digest_field(fields[2], fields[3]))),
+            "S" => oracle
+                .scan
+                .push((unhex(fields[1]), digest_field(fields[2], fields[3]))),
             "H" => oracle.history.push(HistoryRow {
                 key: unhex(fields[1]),
                 timestamp: fields[2].parse().unwrap(),
@@ -198,7 +206,10 @@ async fn run_case(version: &str, name: &str) {
     let source = fixture(version, name);
     let scenario = scenario(&source);
     let oracle = load_oracle(&source);
-    assert!(!oracle.gets.is_empty(), "{version}/{name}: empty get oracle");
+    assert!(
+        !oracle.gets.is_empty(),
+        "{version}/{name}: empty get oracle"
+    );
     assert_eq!(
         !oracle.history.is_empty(),
         scenario.versioned,

@@ -9,6 +9,7 @@ use surrealkv_compat_rocksdb::{Payload, RocksDb, VersionKind};
 use tempfile::TempDir;
 use twox_hash::{XxHash3_64, XxHash32, XxHash64};
 
+#[path = "surrealkv_hash_compat/legacy.rs"]
 mod legacy;
 
 type Digest = (usize, String);
@@ -26,6 +27,11 @@ struct Dump {
     versions: Vec<ExpectedVersion>,
     latest: BTreeMap<Vec<u8>, Digest>,
     truncated: Option<String>,
+}
+
+struct RocksRead {
+    versions: Vec<ExpectedVersion>,
+    error: Option<String>,
 }
 
 fn fixture(name: &str) -> PathBuf {
@@ -126,15 +132,45 @@ fn copy_dir(from: &Path, to: &Path) {
     }
 }
 
-fn rocksdb_versions(path: &Path) -> Vec<ExpectedVersion> {
-    let database = RocksDb::open(path).unwrap();
+fn rocksdb_versions(path: &Path) -> RocksRead {
+    let database = match RocksDb::open(path) {
+        Ok(database) => database,
+        Err(error) => {
+            return RocksRead {
+                versions: Vec::new(),
+                error: Some(error.to_string()),
+            }
+        }
+    };
     let mut blobs = database.blob_files();
     let mut versions = Vec::new();
-    for version in database.versions().unwrap() {
-        let version = version.unwrap();
+    let mut error = None;
+    let iterator = match database.versions() {
+        Ok(iterator) => iterator,
+        Err(open_error) => {
+            return RocksRead {
+                versions,
+                error: Some(open_error.to_string()),
+            }
+        }
+    };
+    for version in iterator {
+        let version = match version {
+            Ok(version) => version,
+            Err(read_error) => {
+                error = Some(read_error.to_string());
+                break;
+            }
+        };
         let value = match &version.payload {
             Payload::Inline(value) => Some(value.clone()),
-            Payload::Blob(reference) => Some(blobs.read(reference, &version.user_key).unwrap()),
+            Payload::Blob(reference) => match blobs.read(reference, &version.user_key) {
+                Ok(value) => Some(value),
+                Err(read_error) => {
+                    error = Some(read_error.to_string());
+                    break;
+                }
+            },
             Payload::None => None,
         };
         versions.push(ExpectedVersion {
@@ -144,7 +180,7 @@ fn rocksdb_versions(path: &Path) -> Vec<ExpectedVersion> {
             value: value.as_deref().map(digest),
         });
     }
-    versions
+    RocksRead { versions, error }
 }
 
 fn latest_versions(versions: &[ExpectedVersion]) -> BTreeMap<Vec<u8>, Digest> {
@@ -167,17 +203,34 @@ fn hlc_to_nanos(hlc: u64) -> u64 {
         .saturating_add(hlc & 0xffff)
 }
 
-fn assert_tree_oracle(tree: &Tree, dump: &Dump) {
+fn assert_latest_reads(tree: &Tree, dump: &Dump, what: &str) {
     let transaction = tree.begin().unwrap();
     for (key, expected) in &dump.latest {
         let actual = transaction.get(key.clone()).unwrap();
         assert_eq!(
             actual.as_deref().map(digest),
             Some(expected.clone()),
-            "latest value for {key:02x?}"
+            "{what}: latest value for {key:02x?}"
         );
     }
 
+    let mut iterator = transaction.range(vec![0_u8], vec![0xff_u8; 64]).unwrap();
+    let mut scanned = BTreeMap::new();
+    let mut valid = iterator.seek_first().unwrap();
+    while valid {
+        scanned.insert(
+            iterator.key().user_key().to_vec(),
+            digest(&iterator.value().unwrap()),
+        );
+        valid = iterator.next().unwrap();
+    }
+    assert_eq!(scanned, dump.latest, "{what}: live scan");
+}
+
+fn assert_tree_oracle(tree: &Tree, dump: &Dump, what: &str) {
+    assert_latest_reads(tree, dump, what);
+
+    let transaction = tree.begin().unwrap();
     let options = HistoryOptions::new().with_tombstones(true);
     let lower = [0_u8];
     let upper = [0xff_u8; 64];
@@ -213,7 +266,26 @@ fn assert_tree_oracle(tree: &Tree, dump: &Dump) {
             )
         })
         .collect();
-    assert_eq!(actual, expected, "version history after migration/reopen");
+    if dump.truncated.is_some() {
+        // RocksDB stopped at the damaged blob. The migration is allowed to
+        // recover later versions; every version RocksDB did return must still
+        // be present, in the same order, with the same payload.
+        assert!(
+            actual.len() >= expected.len(),
+            "{what}: RocksDB prefix is longer than the migrated history"
+        );
+        assert_eq!(
+            &actual[..expected.len()],
+            expected.as_slice(),
+            "{what}: RocksDB prefix after migration/reopen"
+        );
+        assert!(
+            actual.iter().any(|row| row.1 == 0),
+            "{what}: trimmed timestamp-zero history was lost"
+        );
+    } else {
+        assert_eq!(actual, expected, "{what}: version history");
+    }
 }
 
 fn sequence(length: usize) -> Vec<u8> {
@@ -304,36 +376,96 @@ fn ribbon_filter_uses_the_same_xxh3_output() {
 
 #[test]
 fn rocksdb_fixture_matches_the_rocksdb_oracle() {
-    let dump = load_dump("tiny-versioned");
-    let versions = rocksdb_versions(&fixture("tiny-versioned").join("db"));
-    assert_eq!(&versions, &dump.versions);
-    assert_eq!(latest_versions(&versions), dump.latest);
+    for name in [
+        "tiny-plain",
+        "tiny-plain-wal-only",
+        "tiny-versioned",
+        "tiny-versioned-gc",
+        "tiny-versioned-wal-only",
+        "tiny-versioned-wal-tail",
+    ] {
+        let dump = load_dump(name);
+        let read = rocksdb_versions(&fixture(name).join("db"));
+        println!(
+            "RocksDB oracle case {name}: {} versions, truncated={:?}, reader error={:?}",
+            read.versions.len(),
+            dump.truncated,
+            read.error
+        );
+        if dump.truncated.is_some() {
+            assert!(
+                read.versions.len() >= dump.versions.len(),
+                "{name}: reader stopped before the oracle prefix"
+            );
+            assert_eq!(
+                &read.versions[..dump.versions.len()],
+                dump.versions.as_slice(),
+                "{name}: RocksDB prefix"
+            );
+        } else {
+            assert!(read.error.is_none(), "{name}: {}", read.error.unwrap());
+            assert_eq!(&read.versions, &dump.versions, "{name}: versions");
+            assert_eq!(latest_versions(&read.versions), dump.latest, "{name}: latest");
+        }
+    }
 }
 
 #[tokio::test]
 async fn rocksdb_fixture_migrates_and_reopens_without_data_loss() {
-    let source = fixture("tiny-versioned");
-    let dump = load_dump("tiny-versioned");
-    let directory = TempDir::new().unwrap();
-    copy_dir(&source.join("db"), directory.path());
+    for name in [
+        "tiny-plain",
+        "tiny-plain-wal-only",
+        "tiny-versioned",
+        "tiny-versioned-gc",
+        "tiny-versioned-wal-only",
+        "tiny-versioned-wal-tail",
+    ] {
+        let versioned = name.contains("versioned");
+        let source = fixture(name);
+        let dump = load_dump(name);
+        let directory = TempDir::new().unwrap();
+        copy_dir(&source.join("db"), directory.path());
+        println!("RocksDB migration case: {name}");
 
-    let open = || {
-        TreeBuilder::new()
-            .with_path(directory.path().to_path_buf())
-            .with_versioning(true, 0)
-            .with_enable_vlog(true)
-            .with_filter_policy(Some(Arc::new(RibbonFilter::new(10))))
-            .build()
-            .unwrap()
-    };
+        let open = || {
+            TreeBuilder::new()
+                .with_path(directory.path().to_path_buf())
+                .with_versioning(versioned, 0)
+                .with_enable_vlog(true)
+                .with_filter_policy(Some(Arc::new(RibbonFilter::new(10))))
+                .build()
+                .unwrap()
+        };
 
-    let tree = open();
-    assert_tree_oracle(&tree, &dump);
-    tree.close().await.unwrap();
+        let tree = open();
+        if versioned {
+            assert_tree_oracle(&tree, &dump, name);
+        } else {
+            assert_latest_reads(&tree, &dump, name);
+        }
+        tree.close().await.unwrap();
 
-    let tree = open();
-    assert_tree_oracle(&tree, &dump);
-    tree.close().await.unwrap();
+        let backup = directory.path().join("_rocksdb_backup");
+        assert!(backup.join("CURRENT").is_file(), "{name}: backup CURRENT");
+        assert!(
+            fs::read_dir(&backup)
+                .unwrap()
+                .flatten()
+                .any(|entry| entry.file_name().to_string_lossy().starts_with("MANIFEST-")),
+            "{name}: backup manifest"
+        );
+        assert!(!directory.path().join("CURRENT").exists(), "{name}");
+        assert!(!directory.path().join("MIGRATING_ROCKSDB").exists(), "{name}");
+        assert!(!directory.path().join("_rocksdb_migration").exists(), "{name}");
+
+        let tree = open();
+        if versioned {
+            assert_tree_oracle(&tree, &dump, &format!("{name}, reopened"));
+        } else {
+            assert_latest_reads(&tree, &dump, &format!("{name}, reopened"));
+        }
+        tree.close().await.unwrap();
+    }
 }
 
 #[tokio::test]

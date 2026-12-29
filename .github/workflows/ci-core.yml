@@ -50,7 +50,6 @@ jobs:
         working-directory: rust
         run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo test --workspace --locked
       - id: surrealkv_hash_compat
-        continue-on-error: true
         working-directory: rust
         env:
           CARGO_TERM_COLOR: never
@@ -67,9 +66,16 @@ jobs:
             rocksdb_fixture_matches_the_rocksdb_oracle \
             rocksdb_fixture_migrates_and_reopens_without_data_loss \
             legacy_fixtures_migrate_and_reopen_without_data_loss; do
-            grep -F "$test ... ok" "$log"
+            if ! grep -F "$test ... ok" "$log"; then
+              printf '::error title=%s::missing success line in targeted test log\n' "$test"
+              exit 1
+            fi
+            printf '::notice title=%s::SurrealKV compatibility test passed\n' "$test"
           done
-          grep -F "running 5 tests" "$log"
+          if ! grep -F "running 5 tests" "$log"; then
+            echo '::error title=test count::targeted SurrealKV suite did not run five tests'
+            exit 1
+          fi
       - id: torrent_fetch
         continue-on-error: true
         working-directory: rust
