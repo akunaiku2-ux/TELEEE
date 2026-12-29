@@ -29,7 +29,7 @@ DIAGNOSTIC_LINE = re.compile(
     r"|\badvisories\s|-->"
     r"|^\s*(?:left|right):"
     r"|^Diff in"
-    r"|^[-+]\s",
+    r"|^[-+]",
     re.IGNORECASE,
 )
 

@@ -31,6 +31,9 @@ struct Dump {
 struct RocksRead {
     versions: Vec<ExpectedVersion>,
     error: Option<String>,
+    wal_files: Vec<PathBuf>,
+    log_number: u64,
+    wal_damaged: bool,
 }
 
 fn fixture(name: &str) -> PathBuf {
@@ -138,7 +141,10 @@ fn rocksdb_versions(path: &Path) -> RocksRead {
             return RocksRead {
                 versions: Vec::new(),
                 error: Some(error.to_string()),
-            }
+                wal_files: Vec::new(),
+                log_number: 0,
+                wal_damaged: false,
+            };
         }
     };
     let mut blobs = database.blob_files();
@@ -150,7 +156,10 @@ fn rocksdb_versions(path: &Path) -> RocksRead {
             return RocksRead {
                 versions,
                 error: Some(open_error.to_string()),
-            }
+                wal_files: database.wal_files.clone(),
+                log_number: database.manifest.log_number,
+                wal_damaged: database.wal_damaged,
+            };
         }
     };
     for version in iterator {
@@ -179,7 +188,13 @@ fn rocksdb_versions(path: &Path) -> RocksRead {
             value: value.as_deref().map(digest),
         });
     }
-    RocksRead { versions, error }
+    RocksRead {
+        versions,
+        error,
+        wal_files: database.wal_files.clone(),
+        log_number: database.manifest.log_number,
+        wal_damaged: database.wal_damaged,
+    }
 }
 
 fn latest_versions(versions: &[ExpectedVersion]) -> BTreeMap<Vec<u8>, Digest> {
@@ -389,6 +404,14 @@ fn rocksdb_fixture_matches_the_rocksdb_oracle() {
             "RocksDB oracle case {name}: {} versions, truncated={:?}, reader error={:?}",
             read.versions.len(),
             dump.truncated,
+            read.error.as_ref()
+        );
+        assert!(
+            !read.versions.is_empty(),
+            "{name}: no versions; wal_files={:?}, log_number={}, wal_damaged={}, error={:?}",
+            read.wal_files,
+            read.log_number,
+            read.wal_damaged,
             read.error
         );
         if dump.truncated.is_some() {
@@ -406,7 +429,11 @@ fn rocksdb_fixture_matches_the_rocksdb_oracle() {
             if name.contains("versioned") {
                 assert_eq!(&read.versions, &dump.versions, "{name}: versions");
             }
-            assert_eq!(latest_versions(&read.versions), dump.latest, "{name}: latest");
+            assert_eq!(
+                latest_versions(&read.versions),
+                dump.latest,
+                "{name}: latest"
+            );
         }
     }
 }
@@ -455,8 +482,14 @@ async fn rocksdb_fixture_migrates_and_reopens_without_data_loss() {
             "{name}: backup manifest"
         );
         assert!(!directory.path().join("CURRENT").exists(), "{name}");
-        assert!(!directory.path().join("MIGRATING_ROCKSDB").exists(), "{name}");
-        assert!(!directory.path().join("_rocksdb_migration").exists(), "{name}");
+        assert!(
+            !directory.path().join("MIGRATING_ROCKSDB").exists(),
+            "{name}"
+        );
+        assert!(
+            !directory.path().join("_rocksdb_migration").exists(),
+            "{name}"
+        );
 
         let tree = open();
         if versioned {
