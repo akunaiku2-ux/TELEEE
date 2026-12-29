@@ -66,8 +66,7 @@ fn run() -> Result<(), String> {
             if rest.len() != 1 {
                 return Err(USAGE.to_string());
             }
-            let profile =
-                SchemaProfile::from_str(&rest[0]).map_err(|error| error.to_string())?;
+            let profile = SchemaProfile::from_str(&rest[0]).map_err(|error| error.to_string())?;
             for symbol in profile.required_symbols() {
                 println!("{symbol}");
             }

@@ -693,9 +693,24 @@ pub fn parse_schema(input: &str) -> Result<Schema, SchemaError> {
 const PINNED_LEGACY_CRC_EXCEPTIONS: &[(Category, &str, u32, u32)] = &[
     (Category::Type, "ipPortSecret", 0x3798_2646, 0x402d_9b47),
     (Category::Type, "accessPointRule", 0x4679_b65f, 0x0206_34ce),
-    (Category::Type, "help.configSimple", 0x5a59_2a6c, 0x066d_2808),
-    (Category::Type, "inputPeerPhotoFileLocationLegacy", 0x27d6_9997, 0xa8f0_f7a0),
-    (Category::Type, "inputStickerSetThumbLegacy", 0x0dba_eae9, 0xb0ef_f77b),
+    (
+        Category::Type,
+        "help.configSimple",
+        0x5a59_2a6c,
+        0x066d_2808,
+    ),
+    (
+        Category::Type,
+        "inputPeerPhotoFileLocationLegacy",
+        0x27d6_9997,
+        0xa8f0_f7a0,
+    ),
+    (
+        Category::Type,
+        "inputStickerSetThumbLegacy",
+        0x0dba_eae9,
+        0xb0ef_f77b,
+    ),
 ];
 
 fn is_pinned_legacy_exception(definition: &Definition) -> bool {
