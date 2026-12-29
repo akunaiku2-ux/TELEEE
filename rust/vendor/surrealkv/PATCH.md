@@ -13,7 +13,9 @@
 This is a source patch, not a claim that the upstream release has changed. The
 workspace uses the local path `vendor/surrealkv` directly. The upstream
 workspace and dev-only manifest sections are intentionally omitted so TELEEE's
-lockfile contains only the runtime graph used by `stg-store`.
+lockfile contains only the runtime graph used by `stg-store`. The host fmt gate
+uses `cargo fmt -- --check` (without `--all`) so all TELEEE workspace members are
+checked without rewriting this pinned upstream vendor through path dependencies.
 
 ## Reason for the patch
 

@@ -38,7 +38,9 @@ jobs:
       - id: fmt_check
         continue-on-error: true
         working-directory: rust
-        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo fmt --all -- --check
+        # --all also visits local path dependencies; keep the pinned upstream
+        # vendor byte-for-byte while checking every TELEEE workspace member.
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo fmt -- --check
       - id: clippy_check
         continue-on-error: true
         working-directory: rust
