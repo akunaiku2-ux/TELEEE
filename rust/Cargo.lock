@@ -3546,8 +3546,6 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 [[package]]
 name = "surrealkv"
 version = "1.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c536a326d1ef3e1395fdd78fbcbc2bc788170138652aaed1bb288ac51bb06416"
 dependencies = [
  "aes-gcm",
  "affinitypool",
@@ -3573,11 +3571,11 @@ dependencies = [
  "surrealkv-compat-v1",
  "tokio",
  "tracing",
+ "twox-hash",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
  "windows-sys 0.59.0",
- "xxhash-rust",
  "zeroize",
  "zstd",
 ]
@@ -3598,14 +3596,12 @@ dependencies = [
 [[package]]
 name = "surrealkv-compat-rocksdb"
 version = "0.2.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e1f8e135c3f3bbb6ca72795259487bd874be608a9f972155b31aa2599c6792dd"
 dependencies = [
  "lz4_flex",
  "rustix",
  "snap",
  "thiserror 2.0.18",
- "xxhash-rust",
+ "twox-hash",
  "zstd",
 ]
 
@@ -4692,12 +4688,6 @@ dependencies = [
  "serde",
  "zeroize",
 ]
-
-[[package]]
-name = "xxhash-rust"
-version = "0.8.21"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "40de123dbb523ebcc00d61ec01840ad192578afc378d859f3429caa38308fad5"
 
 [[package]]
 name = "yoke"
