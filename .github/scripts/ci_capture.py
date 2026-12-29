@@ -29,6 +29,9 @@ DIAGNOSTIC_LINE = re.compile(
     r"|\badvisories\s|-->"
     r"|^\s*(?:left|right):"
     r"|^Diff in"
+    r"|^---- .* stdout ----"
+    r"|^RocksDB "
+    r"|no versions|wal_files"
     r"|^[-+]",
     re.IGNORECASE,
 )

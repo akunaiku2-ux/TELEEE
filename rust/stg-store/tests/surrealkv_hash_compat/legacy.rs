@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use surrealkv::{HistoryOptions, LSMIterator, Tree, TreeBuilder};
 use tempfile::TempDir;
 
-use super::{copy_dir, digest, digest_field, unhex, Digest};
+use super::{Digest, copy_dir, digest, digest_field, unhex};
 
 #[derive(Debug, Eq, PartialEq)]
 struct HistoryRow {
