@@ -18,8 +18,9 @@ vektor upstream, bukan hasil eksekusi live Test DC.
 ## Skema
 
 - Layer yang tertanam pada input pinned adalah 237.
-- Constructor yang tidak dikenal harus menghasilkan error bertipe; generator
-  belum dikompilasi atau dijalankan pada gelombang ini.
+- Constructor yang tidak dikenal harus menghasilkan error bertipe. Parser/registry
+  G1 telah lulus workspace test remote pada code checkpoint `7d35c36d4acfd1f61ec3204184c37af372504f3e`
+  (PR #3, core run `52638968475`); strict CRC validation tetap menolak mismatch legacy.
 
 ## Yang belum diverifikasi
 

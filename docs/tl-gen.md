@@ -83,8 +83,11 @@ added, removed, and changed definitions after validating both inputs.
 
 Local checks are static only: delimiter review, source inspection, and independent
 Python CRC/count calculations. No local `cargo`, `rustc`, or `rustfmt` execution is
-claimed. Remote host, no_std, supply-chain, and Android results must be recorded for
-the exact new commit before this increment is called CI-passed.
+claimed. Remote PR #3 verification for code checkpoint `7d35c36d4acfd1f61ec3204184c37af372504f3e`
+passed: core run `52638968475` (host `162895703226`, no_std `162895703553`,
+supply-chain `162895703724`) and Android run `52638968428` (job `162895702931`).
+These run IDs identify the Rust code checkpoint; subsequent documentation-only
+commits do not alter the tested Rust sources. PR #3 remains open pending G0 review.
 
 The registry generator is not yet a typed serializer. G1 still requires canonical
 encoding tests, MTProto 2.0 authorization-key derivation, RSA fingerprint verification,
