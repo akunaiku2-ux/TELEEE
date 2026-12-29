@@ -49,7 +49,8 @@ Tanggal: 2026-12-29 UTC. Status: **statis selesai, kompilasi remote belum dijala
 - 22+ manifest TOML berhasil di-parse dengan Python `tomllib`.
 - Tiga workflow YAML berhasil di-parse dengan `yaml@2.8.2` dari cache `/tmp/telee-yaml`.
 - Scanner delimiter untuk seluruh `rust/*/src/*.rs` lulus; ini bukan compiler.
-- `verify_lockfile.py` berhasil di-parse dengan `py_compile`; pemeriksaan graph menunggu lockfile.
+- `verify_lockfile.py` berhasil di-parse dengan `py_compile`; lockfile 465 package sudah diaudit statis untuk versi, pin Git, dan nama package terlarang.
+- Bootstrap remote berhasil pada run `52611090016`; commit bot `16b5f50` memuat lockfile dan formatting. Download artifact pertama gagal karena redirect blob, sehingga jalur commit bot dipakai.
 - Tidak ada `cargo build`, `cargo check`, `cargo test`, `rustc`, `cargo ndk`, atau `uniffi-bindgen` lokal.
 
 ## Temuan dan tindakan
@@ -59,4 +60,5 @@ Tanggal: 2026-12-29 UTC. Status: **statis selesai, kompilasi remote belum dijala
 2. Pemeriksaan graph awal tidak lengkap; skrip CI sekarang memeriksa fitur transitif dan pin.
 3. Android spike membutuhkan toolchain C untuk AWS-LC/ring; workflow menambahkan CMake,
    Perl, NASM, Clang, LLVM, dan Ninja, sementara `cargo-ndk` menyediakan compiler target.
-4. `Cargo.lock` belum ada. Bootstrap manual remote diperlukan sebelum job `--locked` dapat lulus.
+4. `Cargo.lock` sudah dihasilkan remote; job bootstrap sementara telah dihapus sebelum batch penuh.
+5. Edit paralel pada file yang sama ditemukan kehilangan sebagian perubahan; perbaikan zeroization PQC dan workflow Android diterapkan ulang secara serial dan diverifikasi.

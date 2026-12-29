@@ -5,6 +5,9 @@ on:
   push:
     branches: [main]
     tags: ['core-*']
+  pull_request:
+    branches: [main]
+    types: [opened, ready_for_review, synchronize, reopened]
 
 permissions:
   contents: read
@@ -42,7 +45,7 @@ jobs:
       - name: Set up Android SDK and NDK r27
         run: |
           sudo apt-get update
-          sudo apt-get install -y unzip
+          sudo apt-get install -y unzip cmake perl nasm clang llvm ninja-build
           export ANDROID_HOME="$HOME/android-sdk"
           mkdir -p "$ANDROID_HOME/cmdline-tools"
           curl -fsSL -o /tmp/android-commandline-tools.zip https://dl.google.com/android/repository/commandline-tools-linux-11076708_latest.zip
@@ -121,6 +124,8 @@ jobs:
           cargo run -p stg-uniffi-bindgen --locked -- generate --library --language kotlin --out-dir ../bindings --no-format "$SO_PATH"
           test -n "$(find ../bindings -name '*.kt' -print -quit)"
           grep -R -q 'StgEngine' ../bindings
+          mkdir -p ../bindings/native
+          cp "$SO_PATH" ../bindings/native/libstg_ffi.so
       - id: upload_artifact
         if: steps.generate_bindings.outcome == 'success'
         continue-on-error: true

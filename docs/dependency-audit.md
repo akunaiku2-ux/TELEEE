@@ -21,8 +21,8 @@ Metadata registry bukan bukti kompilasi.
 | `uniffi` | 0.32.2 | default-features=false; runtime; generator menambah cli | tidak dinyatakan | MPL-2.0 | transitif | binding/Android menunggu CI; kewajiban NOTICE |
 | `librqbit` | git 8.1.1, commit `00b97485160ff5b5aa2b379ea0815d568ec665f0` | default-features=false; rust-tls | tidak dinyatakan | Apache-2.0 | native transitif | isolated host/Android spike menunggu CI |
 | `reqwest` | 0.12.24 | default-features=false; rustls-tls-webpki-roots | 1.64.0 | MIT OR Apache-2.0 | rustls/ring transitif | preconfigured diagnostic menunggu CI |
-| `ring` (transitif TLS) | lockfile menentukan; metadata 0.17.14 | ring | 1.66.0 untuk metadata tersebut | Apache-2.0 AND ISC | C/assembly | harus cross-compile API 26 |
-| `aws-lc-rs` (transitif SHA-1 rqbit) | lockfile menentukan; rqbit meminta 1.12+ | default melalui sha1-ring | metadata terbaru 1.71 | ISC AND (Apache-2.0 OR ISC) | C/assembly | wajib diaudit dan cross-compile; bukan provider TLS |
+| `ring` (transitif TLS) | 0.17.14 pada lockfile G0 | ring | 1.66.0 | Apache-2.0 AND ISC | C/assembly | harus cross-compile API 26 |
+| `aws-lc-rs` (transitif SHA-1 rqbit) | 1.20.0 pada lockfile G0; rqbit meminta 1.12+ | default melalui sha1-ring | 1.71.0 | ISC AND (Apache-2.0 OR ISC) | C/assembly | wajib diaudit dan cross-compile; bukan provider TLS |
 
 ## Larangan dan pemeriksaan
 

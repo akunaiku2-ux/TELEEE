@@ -15,10 +15,13 @@ Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-r
 
 - Workspace draft lists 19 crates under `rust/`.
 - Target is Android `arm64-v8a` only (`aarch64-linux-android`), Rust 1.89, minimum Android API 26, with 16 KiB ELF page alignment checks.
-- No crate source, tests, ADRs, generated bindings, or compiled artifacts have been created. No local Rust compilation is permitted or performed.
+- The G0 draft now contains all 19 crate manifests/sources/tests, ADRs 0001–0020, contracts, required documents, and three workflows. No local Rust compilation is permitted or performed.
 - Pinned public protocol inputs are in `schemas/`; see `schemas/PROVENANCE.md` for source hashes and verification limits.
-- Dependency decisions are pending: SurrealKV version/features, matching UniFFI components, Rusqlite SQLite flavor, and TLS stack. No dependency has been proven Android-compatible by registry metadata alone.
-- GitHub Actions are pinned to full commit SHA values. CI will contain host formatting/lint/tests, dependency and license checks, protocol-vector checks, Android cross-build, 16 KiB checks, and binding consistency. Live Test DC and physical-device checks remain explicit/manual gates.
+- Dependency decisions are drafted: SurrealKV 1.4.0 without default encryption, matching UniFFI 0.32.2, Rusqlite 0.43.0 bundled, and rustls ring + explicit webpki-roots. Android compatibility is not proven by registry metadata alone.
+- GitHub Actions are pinned to full commit SHA values. CI contains host formatting/lint/tests, dependency/license checks, resolved-feature checks, Android cross-build, 16 KiB checks, and binding consistency. Live Test DC and physical-device checks remain explicit/manual gates.
+- `Cargo.lock` was generated remotely and committed in `16b5f50` (465 packages); the temporary bootstrap workflow and job have been removed.
+- Static lockfile review confirms the required versions and full rqbit revision, with no `crypto-hash`, OpenSSL, native-TLS, or platform-verifier package. AWS-LC 1.20.0 remains an explicit Android/audit gate through rqbit SHA-1.
+- Static BAB 28 review is recorded in `docs/self-review-g0.md`; it is not a substitute for CI.
 
 ## G1 — Protocol specification
 
@@ -42,8 +45,7 @@ Not started. Deliverables: fuzz targets, threat-model closure, license/dependenc
 
 ## Current verification queue
 
-1. Push the consolidated G0 `[skip ci]` checkpoint and bootstrap `Cargo.lock` remotely.
-2. Review the lockfile/graph, remove the temporary bootstrap path, and run one consolidated remote CI batch.
-3. Repair all classes of CI errors together within the allowed repair budget; do not weaken tests or advisories.
-4. Independently verify RSA fingerprints against primary documentation and a controlled Test DC exchange before live use (G1/live gate).
-5. Update this file and pinned Status Board #2 with actual results; stop before merging and await the user's **Continue**.
+1. Run the consolidated remote CI batch from the commit that removes the temporary bootstrap path and restores PR triggers.
+2. Review host, supply-chain, no_std, Android, and binding results together; repair all classes of errors within the allowed repair budget without weakening tests or advisories.
+3. Independently verify RSA fingerprints against primary documentation and a controlled Test DC exchange before live use (G1/live gate).
+4. Record actual run IDs and update this file plus pinned Status Board #2; stop before merging and await the user's **Continue**.

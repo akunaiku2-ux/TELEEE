@@ -12,6 +12,7 @@ use ml_dsa::{MlDsa65, Signer, SigningKey, Verifier};
 use ml_kem::{Decapsulate, MlKem768};
 use subtle::ConstantTimeEq;
 use x25519_dalek::{PublicKey, StaticSecret};
+use zeroize::Zeroize;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PqcError {
@@ -44,8 +45,11 @@ pub struct PqcReport {
 /// Runs non-networked primitive checks used by the G0 Android link spike.
 pub fn diagnostic_self_check() -> Result<PqcReport, PqcError> {
     // Fixed all-zero seeds are intentional test inputs, not production keys.
-    let kem_seed: ml_kem::Seed = Default::default();
+    // Zeroize the byte copies after constructing the deterministic test keys.
+    let mut kem_seed_bytes = [0_u8; 64];
+    let kem_seed = ml_kem::Seed::from(kem_seed_bytes);
     let decapsulation_key = ml_kem::DecapsulationKey::<MlKem768>::from_seed(kem_seed);
+    kem_seed_bytes.zeroize();
     let encapsulation_key = decapsulation_key.encapsulation_key();
     let message: ml_kem::B32 = Default::default();
     let (ciphertext, sent) = encapsulation_key.encapsulate_deterministic(&message);
