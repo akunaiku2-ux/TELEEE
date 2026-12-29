@@ -3492,8 +3492,11 @@ dependencies = [
  "rusqlite",
  "stg-store-api",
  "surrealkv",
+ "surrealkv-compat-rocksdb",
+ "tempfile",
  "thiserror 2.0.18",
  "tokio",
+ "twox-hash",
 ]
 
 [[package]]
