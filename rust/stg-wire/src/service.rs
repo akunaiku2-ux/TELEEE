@@ -1101,7 +1101,8 @@ mod tests {
                         validate_outgoing_seq_no(entry.constructor_id, 1),
                         Err(ServiceError::InvalidSeqNo)
                     );
-                    assert_eq!(numbers.next_for_constructor(entry.constructor_id), Ok(2));
+                    // A fresh non-content allocator reuses the initial even zero.
+                    assert_eq!(numbers.next_for_constructor(entry.constructor_id), Ok(0));
                     assert_eq!(numbers.content_message_count(), 0);
                 }
                 SeqNoPolicy::Either => {
