@@ -59,7 +59,8 @@ A local edit is never evidence of a passing build; only GitHub Actions runs coun
 | Wave | Batch | Run ID | Result |
 | :--- | :--- | :--- | :--- |
 | G0 | #1 | `52733124719` (PR #6) | substantive steps green incl. assemble+APK verify; gradle outcome failure hidden by continue-on-error, APK upload skipped — see repair #1 |
-| G0 | #2 (repair) | triggered after `394a73f` | split test/lint/assemble outcomes + evidence summary |
+| G0 | #2 (repair) | `52734376357` | test/lint/assemble conclusions success but assemble outcome != success (upload skipped); reports artifact empty — root cause not yet isolated |
+| G0 | #3 (repair) | triggered after `ea6cff4` | tee logs + annotations evidence + split assemble debug/release |
 
 Budget per wave: 1 full run + at most 2 repair runs (BAB 3.6). Report actuals here.
 
