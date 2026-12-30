@@ -313,3 +313,20 @@ workflow milik AGENT-UI yang diubah.
 - Hasil CI untuk commit koordinasi terbaru wajib dibaca dari Status Board #2 setelah
   batch exact-head. Run untuk head lain tidak digunakan sebagai pengganti, dan tidak
   ada klaim merge, live Test DC, perangkat fisik, R8/JNA release, atau GitHub Release.
+
+## Koreksi urutan handoff UI-first — review statis 2026-12-30 UTC
+
+Ruang lingkup perubahan ini hanya `docs/contracts/ui-handoff-map.md` dan catatan
+self-review ini. Tidak ada file `app-android/**`, `ci-android-apk.yml`, `release.yml`,
+atau workflow UI lain yang diubah.
+
+- [x] Peta handoff sekarang mengikuti keputusan pengguna **UI first**: AGENT-UI dapat
+  memperbaiki terhadap kontrak `0.3.0` / `a725dc8` tanpa menunggu merge PR #7.
+- [x] Temuan source ditambahkan untuk nullable `targetWave`, fallback
+  `NOT_IMPLEMENTED_NO_WAVE`, metadata `FfiErrorInfo`, dan hasil CI UI exact-head.
+- [x] Tindakan Gradle/AGP, rebase, batch exact-head, dan kriteria acknowledgment tetap
+  menjadi tanggung jawab AGENT-UI; CORE tidak mengarang konfirmasi tersebut.
+- [x] Review statis non-kompilasi dilakukan sebelum commit checkpoint `[skip ci]`; satu
+  batch CI konsolidasi akan diverifikasi pada SHA head baru melalui Status Board #2.
+- [ ] Exact-head CI untuk checkpoint ini belum diklaim sampai run final dibaca. Hasil
+  `c51ac3e` tetap bukti historis setelah checkpoint baru dibuat.

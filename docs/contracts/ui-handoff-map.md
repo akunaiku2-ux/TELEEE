@@ -8,8 +8,9 @@ sampai ada PR/UI SHA, hasil test, dan konfirmasi eksplisit dari pemilik UI.
 
 Head UI yang diaudit pada checkpoint ini adalah
 `3a58ce8b7940bd558b0730d51231415a9f7c901b` dengan test merge
-`a0b7928b3bbc1bc6047f73190c8601bb23855b19`. Pengamatan di bawah adalah bukti
-statis pada tree tersebut, bukan hasil CI atau persetujuan UI untuk head lain.
+`a0b7928b3bbc1bc6047f73190c8601bb23855b19`. Pengamatan source di bawah adalah bukti
+statis pada tree tersebut; hasil CI exact-head dicatat terpisah dan tidak merupakan
+persetujuan UI untuk head lain.
 
 ## 1. Actual UniFFI surface
 
@@ -92,6 +93,14 @@ ke head ini. Pada tree yang diaudit:
   `LoginChallenge`/`LoginResult` pada signature aktual.
 - `submitTwoFactorPassword(password)` tidak menerima challenge yang sama;
   `requestQrToken()` mengembalikan `String`, bukan `QrChallenge`.
+- `Gateway.kt` juga membuat `targetWave` nullable dan `ErrorLocalizer.kt` mempunyai
+  fallback `NOT_IMPLEMENTED_NO_WAVE`. Model error UI belum menyimpan metadata native
+  `FfiErrorInfo` (`code`, `retry`, `action`); mapping harus mempertahankannya melalui
+  property binding yang aktual, bukan menghapusnya.
+- Hasil CI exact-head UI pada head yang sama: `ci-core` `52744651496` **FAILURE**
+  (inventori workflow lama), `ci-android-ffi` `52744651420` **SUCCESS**, dan
+  `ci-android-apk` `52744651403` **FAILURE** karena Gradle 9.4.1 di bawah minimum
+  9.6.0. Hasil ini tidak memverifikasi CORE head mana pun.
 - Scan source `app-android/app/src` tidak menemukan implementasi ownership FD,
   listener/`Weak`, atau raw stream. `EngineStore.kt` hanya menyebut listener sebagai
   rencana; `restartEngine()` memanggil `AutoCloseable.close()` tetapi tidak menyediakan
@@ -114,9 +123,13 @@ Pemilik UI harus menyediakan perbaikan dan test exact-head; core tidak mengedit 
    menyimpan atau mencatat password, kode, token, atau secret lain.
 3. Sediakan bukti ownership untuk FD/listener/stream dan `AutoCloseable.close()`;
    pastikan `PreviewSovereignGateway` hanya berada di source set debug.
-4. Setelah CORE PR #7 digabung dan branch UI di-rebase, jalankan batch exact-head
+4. Sesuai keputusan **UI first**, AGENT-UI tidak perlu menunggu merge PR #7 untuk
+   memperbaiki terhadap kontrak `0.3.0` / `a725dc8`. Selaraskan Gradle/AGP pada area
+   milik UI (run APK mensyaratkan Gradle minimal 9.6.0). Setelah bukti UI lengkap dan
+   keputusan PR #7, rebase branch UI ke `main` yang benar lalu jalankan batch exact-head
    `ci-core`, `ci-android-ffi`, dan `ci-android-apk`. Sertakan tautan PR, full UI SHA,
-   Run ID, hasil setiap job, dan konfirmasi eksplisit pemetaan serta ownership.
+   informasi rebase/base, Run ID, hasil setiap job, dan konfirmasi eksplisit pemetaan
+   serta ownership.
 
 ## 5. Bukti yang diperlukan untuk menutup Issue #4
 
