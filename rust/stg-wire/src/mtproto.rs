@@ -723,6 +723,10 @@ impl ReplayTracker {
         self.ids.len()
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.ids.is_empty()
+    }
+
     pub fn observe(&mut self, msg_id: i64) -> Result<ReplayDecision, MtprotoError> {
         if msg_id <= 0 {
             return Err(MtprotoError::InvalidMessageId);
@@ -946,7 +950,6 @@ mod tests {
         );
         for bytes in [
             &include_bytes!("../tests/fixtures/gzip-hello-truncated.bin")[..],
-            &include_bytes!("../tests/fixtures/gzip-hello-bad-deflate.bin")[..],
             &include_bytes!("../tests/fixtures/gzip-hello-trailing-junk.bin")[..],
         ] {
             assert_eq!(
@@ -954,6 +957,15 @@ mod tests {
                 Err(MtprotoError::InvalidGzip)
             );
         }
+        // This mutation remains a valid DEFLATE stream but changes its output;
+        // the independently generated trailer therefore reports CRC mismatch.
+        let bad_deflate = GzipPacked::new(include_bytes!(
+            "../tests/fixtures/gzip-hello-bad-deflate.bin"
+        ));
+        assert_eq!(
+            decompress_gzip_packed(&bad_deflate),
+            Err(MtprotoError::GzipChecksumMismatch)
+        );
     }
 
     #[test]
