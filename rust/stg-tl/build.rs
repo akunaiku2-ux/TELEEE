@@ -20,6 +20,13 @@ const PRIMITIVE_CONSTRUCTORS: &[&str] = &[
     "rpc_error",
     "future_salt",
     "future_salts",
+    // Keep the MTProto namespace examples available in every profile. Their
+    // bare vector elements and boxed IpPort elements exercise different wire
+    // rules and must not disappear in a no-profile build.
+    "ipPort",
+    "ipPortSecret",
+    "accessPointRule",
+    "help.configSimple",
     "tlsClientHello",
     "tlsBlockString",
     "tlsBlockRandom",

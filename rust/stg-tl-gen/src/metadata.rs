@@ -6,6 +6,7 @@
 use std::collections::BTreeMap;
 
 use crate::profile_closure;
+use crate::schema::same_definition_wire;
 use crate::{
     Category, Definition, Parameter, ParameterKind, Schema, SchemaError, SchemaProfile,
 };
@@ -94,6 +95,44 @@ fn parse_type_node(
     parse_type_node_depth(text, generics, line, 0)
 }
 
+fn strip_outer_parentheses<'a>(
+    text: &'a str,
+    line: usize,
+) -> Result<Option<&'a str>, SchemaError> {
+    if !text.starts_with('(') {
+        return Ok(None);
+    }
+    let mut depth = 0_i32;
+    let mut closing = None;
+    for (index, character) in text.char_indices() {
+        match character {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth < 0 {
+                    return Err(invalid(line, "unbalanced TL type expression"));
+                }
+                if depth == 0 {
+                    if index + 1 != text.len() {
+                        return Err(invalid(
+                            line,
+                            "unexpected tokens after parenthesized type expression",
+                        ));
+                    }
+                    closing = Some(index);
+                    break;
+                }
+            }
+            _ => {}
+        }
+    }
+    if depth != 0 {
+        return Err(invalid(line, "unbalanced TL type expression"));
+    }
+    let closing = closing.ok_or_else(|| invalid(line, "unbalanced TL type expression"))?;
+    Ok(Some(&text[1..closing]))
+}
+
 fn parse_type_node_depth(
     text: &str,
     generics: &[String],
@@ -107,18 +146,41 @@ fn parse_type_node_depth(
     if text.is_empty() {
         return Err(invalid(line, "empty TL type expression"));
     }
-    if let Some(name) = text.strip_prefix('!') {
+
+    if let Some(inner) = strip_outer_parentheses(text, line)? {
+        return parse_type_node_depth(inner, generics, line, depth + 1);
+    }
+
+    if let Some(name) = text.strip_prefix('%') {
         let name = name.trim();
+        // The runtime represents an explicitly bare reference as `%Name`.
+        // Complex bare applications are rejected rather than silently
+        // dropping the percent marker or guessing their boxedness.
         if !valid_type_name(name) {
+            return Err(invalid(line, "invalid explicitly bare type reference"));
+        }
+        return Ok(TypeNode::Named(format!("%{name}")));
+    }
+
+    if let Some(reference) = text.strip_prefix('!') {
+        let reference = reference.trim();
+        let reference = if reference.starts_with('(') {
+            strip_outer_parentheses(reference, line)?
+                .ok_or_else(|| invalid(line, "invalid generic type reference"))?
+                .trim()
+        } else {
+            reference
+        };
+        if !valid_type_name(reference) {
             return Err(invalid(line, "invalid generic type reference"));
         }
-        if !generics.iter().any(|generic| generic == name) {
+        if !generics.iter().any(|generic| generic == reference) {
             return Err(SchemaError::UnknownGeneric {
                 definition: "type expression".to_string(),
-                name: name.to_string(),
+                name: reference.to_string(),
             });
         }
-        return Ok(TypeNode::Generic(name.to_string()));
+        return Ok(TypeNode::Generic(reference.to_string()));
     }
 
     if let Some(star) = text.find('*') {
@@ -146,6 +208,9 @@ fn parse_type_node_depth(
             return Err(invalid(line, "invalid generic vector expression"));
         }
         let inner = &text[angle + 1..text.len() - 1];
+        if inner.is_empty() {
+            return Err(invalid(line, "empty vector element type"));
+        }
         return Ok(TypeNode::Vector(
             Box::new(parse_type_node_depth(inner, generics, line, depth + 1)?),
             prefix == "Vector",
@@ -270,23 +335,13 @@ impl TypeTable {
     }
 }
 
-fn same_definition_semantics(left: &Definition, right: &Definition) -> bool {
-    left.id == right.id
-        && left.computed_id == right.computed_id
-        && left.params == right.params
-        && left.generic_params == right.generic_params
-        && left.result == right.result
-        && left.base == right.base
-        && left.canonical == right.canonical
-}
-
 fn insert_definition<'a>(
     definitions: &mut BTreeMap<(Category, String), &'a Definition>,
     definition: &'a Definition,
 ) -> Result<(), SchemaError> {
     let key = (definition.category, definition.name.clone());
     if let Some(previous) = definitions.get(&key) {
-        if !same_definition_semantics(previous, definition) {
+        if !same_definition_wire(previous, definition) {
             return Err(SchemaError::DuplicateDefinition {
                 name: definition.name.clone(),
             });
@@ -346,7 +401,9 @@ fn push_parameter(
 ) -> Result<(), SchemaError> {
     let (kind, type_index, flag_name, flag_index) = match &parameter.kind {
         ParameterKind::Generic => ("Generic", NO_INDEX, "", u8::MAX),
-        ParameterKind::Flags if parameter.name.is_none() => {
+        ParameterKind::Flags
+            if parameter.name.is_none() && definition.name == "vector" =>
+        {
             // The vector constructor uses a bare `#` as its constructor-ID
             // marker. It is not a flags word.
             (
@@ -355,6 +412,12 @@ fn push_parameter(
                 "",
                 u8::MAX,
             )
+        }
+        ParameterKind::Flags if parameter.name.is_none() => {
+            return Err(invalid(
+                definition.line,
+                "unnamed flags field outside the vector constructor",
+            ));
         }
         ParameterKind::Flags => (
             "Flags",
@@ -432,11 +495,21 @@ pub fn generate_typed_metadata(
 
     let mut ids: BTreeMap<u32, &Definition> = BTreeMap::new();
     for &definition in selected.values() {
-        if ids.insert(definition.id, definition).is_some() {
-            return Err(SchemaError::DuplicateConstructorId {
-                id: definition.id,
-                name: definition.name.clone(),
-            });
+        if let Some(previous) = ids.get(&definition.id).copied() {
+            // Companion schemas may repeat the same declaration. A repeated
+            // ID is harmless only when it is the very same named, wire-
+            // equivalent definition; every other collision is ambiguous.
+            if previous.category != definition.category
+                || previous.name != definition.name
+                || !same_definition_wire(previous, definition)
+            {
+                return Err(SchemaError::DuplicateConstructorId {
+                    id: definition.id,
+                    name: definition.name.clone(),
+                });
+            }
+        } else {
+            ids.insert(definition.id, definition);
         }
     }
 

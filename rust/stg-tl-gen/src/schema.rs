@@ -928,7 +928,7 @@ pub fn transitive_closure<'a>(
         for definition in &schema.definitions {
             let key = (definition.category, definition.name.clone());
             if let Some(previous) = definitions.get(&key) {
-                if !same_definition_semantics(previous, definition) {
+                if !same_definition_wire(previous, definition) {
                     return Err(SchemaError::DuplicateDefinition {
                         name: definition.name.clone(),
                     });
@@ -1192,6 +1192,20 @@ fn same_definition_semantics(left: &Definition, right: &Definition) -> bool {
         && left.result == right.result
         && left.base == right.base
         && left.canonical == right.canonical
+}
+
+/// Compares the wire-visible parts of two definitions when merging companion
+/// schemas. Source spelling and whether an ID was written explicitly do not
+/// make two otherwise identical declarations conflicting duplicates. The
+/// stricter comparison above remains in use for layer diffs, where canonical
+/// spelling changes are reportable even when their CRC is unchanged.
+pub(crate) fn same_definition_wire(left: &Definition, right: &Definition) -> bool {
+    left.id == right.id
+        && left.computed_id == right.computed_id
+        && left.params == right.params
+        && left.generic_params == right.generic_params
+        && left.result == right.result
+        && left.base == right.base
 }
 
 /// Computes a deterministic layer/definition diff after validating both inputs.

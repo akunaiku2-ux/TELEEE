@@ -256,14 +256,14 @@ impl<'a> Reader<'a> {
     }
 
     pub fn read_u8(&mut self) -> Result<u8, TlError> {
+        if self.position >= self.max_bytes {
+            return Err(TlError::AllocationTooLarge);
+        }
         let byte = self
             .input
             .get(self.position)
             .copied()
             .ok_or(TlError::UnexpectedEof)?;
-        if self.position >= self.max_bytes {
-            return Err(TlError::AllocationTooLarge);
-        }
         self.position = self
             .position
             .checked_add(1)
@@ -311,13 +311,13 @@ impl<'a> Reader<'a> {
             .position
             .checked_add(N)
             .ok_or(TlError::LengthOverflow)?;
+        if end > self.max_bytes {
+            return Err(TlError::AllocationTooLarge);
+        }
         let slice = self
             .input
             .get(self.position..end)
             .ok_or(TlError::UnexpectedEof)?;
-        if end > self.max_bytes {
-            return Err(TlError::AllocationTooLarge);
-        }
         let mut output = [0_u8; N];
         output.copy_from_slice(slice);
         self.position = end;
@@ -325,13 +325,13 @@ impl<'a> Reader<'a> {
     }
 
     fn length_prefix(&self) -> Result<(usize, usize), TlError> {
+        if self.position >= self.max_bytes {
+            return Err(TlError::AllocationTooLarge);
+        }
         let first = *self
             .input
             .get(self.position)
             .ok_or(TlError::UnexpectedEof)?;
-        if self.position >= self.max_bytes {
-            return Err(TlError::AllocationTooLarge);
-        }
         if first == 0xff {
             return Err(TlError::InvalidLength);
         }
@@ -342,13 +342,13 @@ impl<'a> Reader<'a> {
             .position
             .checked_add(4)
             .ok_or(TlError::LengthOverflow)?;
+        if header_end > self.max_bytes {
+            return Err(TlError::AllocationTooLarge);
+        }
         let header = self
             .input
             .get(self.position..header_end)
             .ok_or(TlError::UnexpectedEof)?;
-        if header_end > self.max_bytes {
-            return Err(TlError::AllocationTooLarge);
-        }
         let length = usize::from(header[1])
             .checked_add(usize::from(header[2]) << 8)
             .and_then(|value| value.checked_add(usize::from(header[3]) << 16))
@@ -384,6 +384,9 @@ impl<'a> Reader<'a> {
             .position
             .checked_add(padded_len)
             .ok_or(TlError::LengthOverflow)?;
+        if padded_end > self.max_bytes {
+            return Err(TlError::AllocationTooLarge);
+        }
         let data = self
             .input
             .get(data_start..data_end)
@@ -392,9 +395,6 @@ impl<'a> Reader<'a> {
             .input
             .get(data_end..padded_end)
             .ok_or(TlError::UnexpectedEof)?;
-        if padded_end > self.max_bytes {
-            return Err(TlError::AllocationTooLarge);
-        }
         if padding.iter().any(|byte| *byte != 0) {
             return Err(TlError::NonZeroPadding);
         }
