@@ -292,3 +292,24 @@ workflow milik AGENT-UI yang diubah.
   setelah batch konsolidasi. Hasil run PR #6 lama tidak dipakai sebagai bukti head ini.
 - [ ] Issue #4, live Test DC, perangkat fisik, R8/JNA release, dan GitHub Release
   tetap terbuka/belum diverifikasi; tidak ada klaim penutupan oleh batch ini.
+
+## Koordinasi PR #7 — audit handoff UI dan bukti exact-head
+
+Ruang lingkup review ini adalah pembaruan `docs/contracts/ui-handoff-map.md` dan
+catatan status; tidak ada kompilasi lokal dan tidak ada file `app-android/**` atau
+workflow milik AGENT-UI yang diubah.
+
+- Head CORE sebelum checkpoint koordinasi ini, `9e5b744cd770e3a72df881c475bfe682cbdc3ea7`,
+  mempunyai bukti dispatch `ci-core` `52740426730` **SUCCESS** dan `ci-android-ffi`
+  `52740426713` **SUCCESS**. Setelah commit koordinasi baru dibuat, run tersebut
+  menjadi bukti historis dan tidak dipindahkan ke head baru.
+- PR #6 head `3a58ce8b7940bd558b0730d51231415a9f7c901b` diperiksa melalui test merge
+  `a0b7928b3bbc1bc6047f73190c8601bb23855b19`. Audit statis `verify_g0_contract.py`
+  dan `app-android/tools/check_gates.py --self-test` lulus pada tree tersebut. Ini
+  bukan hasil CI exact-head UI dan bukan acknowledgment pemetaan.
+- Temuan source yang masih terbuka dicatat eksplisit pada peta handoff: native
+  `NotImplemented` masih dipetakan dengan `targetWave = null`, signature auth/QR masih
+  lama, dan bukti ownership resource belum lengkap. Issue #4 tetap **OPEN-G4**.
+- Hasil CI untuk commit koordinasi terbaru wajib dibaca dari Status Board #2 setelah
+  batch exact-head. Run untuk head lain tidak digunakan sebagai pengganti, dan tidak
+  ada klaim merge, live Test DC, perangkat fisik, R8/JNA release, atau GitHub Release.
