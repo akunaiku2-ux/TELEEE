@@ -31,7 +31,7 @@ A local edit is never evidence of a passing build; only GitHub Actions runs coun
 | Wave | State | Evidence |
 | :--- | :--- | :--- |
 | G0 Audit/Design/Scaffold | CI GREEN (PR #6, run `52774837695`) | all steps success incl. aggregate; artifacts `teleee-android-31`/`teleee-reports-31`; physical-device verification pending (see checklist) |
-| G0.5b Auth challenge + no-wave removal | IN BATCH | CORE G4 actions 1–3 (Issue #4 checklist): non-null targetWave everywhere, challenge-typed auth signatures w/ NI-G1 stubs, engine ownership exactly-once (ADR 0106 addendum) |
+| G0.5b Auth challenge + no-wave removal | GREEN run `52791405327` head `d0bdeb9` (artifacts `teleee-android-35`/`teleee-reports-35`) | CORE G4 actions 1–3 (Issue #4 checklist): non-null targetWave everywhere, challenge-typed auth signatures w/ NI-G1 stubs, engine ownership exactly-once (ADR 0106 addendum) |
 | G0.5 Contract 0.3.0 migration | CI GREEN (run `52778730273`, exact head `9137e5b`) | targetWave + FfiErrorInfo preserved & tested (ADR 0106); Issue #4 items 1/2/5 confirmed w/ evidence, item 4 via handoff #8, item 3 pending G1 FFI surface |
 | G1 Shell/Auth/Lab live | BLOCKED on `core-wave1-ready` | Auth/Lab UI exists over G0 contract; live ops return explicit NotImplemented(G1) |
 | G2 Drive/Viewers/Downloads | BLOCKED on `core-wave2-ready` | screens show honest unavailable states; no fake data in release |
