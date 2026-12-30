@@ -71,7 +71,11 @@ pub struct ErrorInfo {
 }
 
 const fn error_info(code: ErrorCode, retry: &'static str, action: &'static str) -> ErrorInfo {
-    ErrorInfo { code, retry, action }
+    ErrorInfo {
+        code,
+        retry,
+        action,
+    }
 }
 
 fn api_store_info(error: &ApiStoreError) -> ErrorInfo {
@@ -81,15 +85,9 @@ fn api_store_info(error: &ApiStoreError) -> ErrorInfo {
         ApiStoreError::Integrity => {
             error_info(ErrorCode::Integrity, "no", "recover_from_last_known_good")
         }
-        ApiStoreError::ReadOnly => {
-            error_info(ErrorCode::ReadOnly, "no", "explicit_mode_change")
-        }
-        ApiStoreError::Cancelled => {
-            error_info(ErrorCode::Cancelled, "yes", "start_new_operation")
-        }
-        ApiStoreError::InvalidArgument => {
-            error_info(ErrorCode::InvalidArgument, "no", "fix_input")
-        }
+        ApiStoreError::ReadOnly => error_info(ErrorCode::ReadOnly, "no", "explicit_mode_change"),
+        ApiStoreError::Cancelled => error_info(ErrorCode::Cancelled, "yes", "start_new_operation"),
+        ApiStoreError::InvalidArgument => error_info(ErrorCode::InvalidArgument, "no", "fix_input"),
         ApiStoreError::Backend => {
             error_info(ErrorCode::Database, "conditional", "inspect_redacted_cause")
         }
@@ -165,39 +163,31 @@ impl CoreError {
             Self::RateLimit { .. } => {
                 error_info(ErrorCode::RateLimit, "after_delay", "wait_seconds")
             }
-            Self::Authentication => {
-                error_info(ErrorCode::Authentication, "no", "relogin")
-            }
+            Self::Authentication => error_info(ErrorCode::Authentication, "no", "relogin"),
             Self::Permission => error_info(ErrorCode::Permission, "no", "check_permission"),
             Self::NotFound => error_info(ErrorCode::NotFound, "no", "check_identity"),
             Self::Conflict => error_info(ErrorCode::Conflict, "yes", "reload_and_retry"),
             Self::Integrity => {
                 error_info(ErrorCode::Integrity, "no", "recover_from_last_known_good")
             }
-            Self::Crypto(_) => {
-                error_info(ErrorCode::Crypto, "no", "do_not_fallback_plaintext")
-            }
-            Self::StorageFull => {
-                error_info(ErrorCode::StorageFull, "conditional", "free_space")
-            }
+            Self::Crypto(_) => error_info(ErrorCode::Crypto, "no", "do_not_fallback_plaintext"),
+            Self::StorageFull => error_info(ErrorCode::StorageFull, "conditional", "free_space"),
             Self::Database => {
                 error_info(ErrorCode::Database, "conditional", "inspect_redacted_cause")
             }
             Self::ReadOnly => error_info(ErrorCode::ReadOnly, "no", "explicit_mode_change"),
             Self::Cancelled => error_info(ErrorCode::Cancelled, "yes", "start_new_operation"),
-            Self::InvalidArgument => {
-                error_info(ErrorCode::InvalidArgument, "no", "fix_input")
-            }
-            Self::Unsupported => {
-                error_info(ErrorCode::Unsupported, "no", "use_another_feature")
-            }
+            Self::InvalidArgument => error_info(ErrorCode::InvalidArgument, "no", "fix_input"),
+            Self::Unsupported => error_info(ErrorCode::Unsupported, "no", "use_another_feature"),
             Self::NotImplemented { .. } => {
                 error_info(ErrorCode::NotImplemented, "no", "do_not_assume_success")
             }
             Self::InvalidState => error_info(ErrorCode::InvalidState, "no", "check_lifecycle"),
-            Self::Internal => {
-                error_info(ErrorCode::Internal, "conditional", "report_redacted_diagnostic")
-            }
+            Self::Internal => error_info(
+                ErrorCode::Internal,
+                "conditional",
+                "report_redacted_diagnostic",
+            ),
             Self::Storage(error) => api_store_info(error),
             Self::Backend(error) => backend_store_info(error),
         }

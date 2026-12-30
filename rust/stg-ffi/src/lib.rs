@@ -10,7 +10,9 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex};
 
-use stg_core::{CoreError, Engine, EngineState, ErrorCode, ErrorInfo, SelfCheckReport, VersionInfo};
+use stg_core::{
+    CoreError, Engine, EngineState, ErrorCode, ErrorInfo, SelfCheckReport, VersionInfo,
+};
 
 /// Stable error metadata exposed as an owned UniFFI record. Backend error
 /// strings are deliberately not copied into this record.
@@ -72,7 +74,10 @@ pub enum StgError {
     #[error("unsupported operation")]
     Unsupported { info: FfiErrorInfo },
     #[error("operation is not implemented: {operation}")]
-    NotImplemented { operation: String, info: FfiErrorInfo },
+    NotImplemented {
+        operation: String,
+        info: FfiErrorInfo,
+    },
     #[error("invalid engine state")]
     InvalidState { info: FfiErrorInfo },
     #[error("internal FFI error")]
@@ -132,9 +137,7 @@ impl From<CoreError> for StgError {
         let info = FfiErrorInfo::from(error.info());
         match error {
             CoreError::RateLimit { seconds } => Self::RateLimit { seconds, info },
-            CoreError::NotImplemented { operation } => {
-                Self::NotImplemented { operation, info }
-            }
+            CoreError::NotImplemented { operation } => Self::NotImplemented { operation, info },
             _ => match Self::from_code(code, info) {
                 Some(mapped) => mapped,
                 None => Self::Internal {
@@ -300,24 +303,24 @@ mod tests {
 
     #[test]
     fn stable_errors_have_metadata_without_backend_details() {
-        let errors = [
-            CoreError::Authentication,
-            CoreError::Permission,
-            CoreError::NotFound,
-            CoreError::Conflict,
-            CoreError::Integrity,
-            CoreError::StorageFull,
-            CoreError::Database,
-            CoreError::ReadOnly,
-            CoreError::Cancelled,
-            CoreError::InvalidArgument,
-            CoreError::Unsupported,
-            CoreError::InvalidState,
-            CoreError::Internal,
+        let cases = [
+            (CoreError::Authentication, ErrorCode::Authentication),
+            (CoreError::Permission, ErrorCode::Permission),
+            (CoreError::NotFound, ErrorCode::NotFound),
+            (CoreError::Conflict, ErrorCode::Conflict),
+            (CoreError::Integrity, ErrorCode::Integrity),
+            (CoreError::StorageFull, ErrorCode::StorageFull),
+            (CoreError::Database, ErrorCode::Database),
+            (CoreError::ReadOnly, ErrorCode::ReadOnly),
+            (CoreError::Cancelled, ErrorCode::Cancelled),
+            (CoreError::InvalidArgument, ErrorCode::InvalidArgument),
+            (CoreError::Unsupported, ErrorCode::Unsupported),
+            (CoreError::InvalidState, ErrorCode::InvalidState),
+            (CoreError::Internal, ErrorCode::Internal),
         ];
-        for core in errors {
+        for (core, expected) in cases {
             let error = StgError::from(core);
-            assert_ne!(error.info().code.as_str(), ErrorCode::Internal.as_str());
+            assert_eq!(error.info().code.as_str(), expected.as_str());
             assert!(!error.info().retry.is_empty());
             assert!(!error.info().action.is_empty());
         }
