@@ -29,6 +29,11 @@ MATERIAL2_IMPORT = re.compile(r"import\s+androidx\.compose\.material\.(?!3\b|ico
 STRING_REF = re.compile(r"R\.string\.([A-Za-z0-9_]+)")
 PLURAL_REF = re.compile(r"R\.plurals\.([A-Za-z0-9_]+)")
 PLACEHOLDER = re.compile(r"%(\d+)\$")
+LEGACY_AUTH_CALL = re.compile(
+    r"\b(?:requestLoginCode|submitTwoFactorPassword|requestQrToken)\s*\("
+)
+NULL_TARGET_WAVE = re.compile(r"targetWave\s*=\s*null")
+NULLABLE_TARGET_WAVE = re.compile(r"targetWave\s*:\s*String\?")
 
 ALLOWED_PERMISSIONS = {
     "android.permission.INTERNET",
@@ -92,6 +97,10 @@ def scan_sources(root: Path) -> list[str]:
         if rel.startswith("main/java/uniffi/"):
             continue
         is_debug_only = rel.startswith("debug/")
+        # UniFFI output is generated and verified by ci-android-apk; it is not
+        # hand-written UI and must not trigger source-style rules.
+        if rel.startswith("main/java/uniffi/"):
+            continue
         source = kt.read_text(encoding="utf-8")
         if EMPTY_CLICK.search(source):
             violations.append(f"{rel}: empty onClick lambda")
@@ -108,6 +117,12 @@ def scan_sources(root: Path) -> list[str]:
             violations.append(f"{rel}: hardcoded Text literal")
         if not is_debug_only and "PreviewSovereignGateway" in source:
             violations.append(f"{rel}: PreviewSovereignGateway outside debug source set")
+        if LEGACY_AUTH_CALL.search(source):
+            violations.append(f"{rel}: legacy phone/code/2FA/QR auth API")
+        if NULL_TARGET_WAVE.search(source) or NULLABLE_TARGET_WAVE.search(source):
+            violations.append(f"{rel}: targetWave must be non-null and explicit")
+        if "NOT_IMPLEMENTED_NO_WAVE" in source or "err_not_implemented_no_wave" in source:
+            violations.append(f"{rel}: no-wave error fallback is forbidden")
         string_refs.update(STRING_REF.findall(source))
         plural_refs.update(PLURAL_REF.findall(source))
 
@@ -155,6 +170,8 @@ def self_test() -> int:
             TODO("later")
             val w = WebView
             val t = Text("hardcoded")
+            val oldError = UiError.NotImplemented(operation = "op", targetWave = null)
+            fun oldAuth() { requestQrToken() }
         }
     """
     with tempfile.TemporaryDirectory() as tmp:
@@ -182,6 +199,8 @@ def self_test() -> int:
             "WebView",
             "hardcoded Text",
             "cleartext",
+            "targetWave must be non-null",
+            "legacy phone/code/2FA/QR auth API",
         ]
         missing = [fragment for fragment in expected_fragments if fragment not in joined]
         if missing:

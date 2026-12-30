@@ -359,6 +359,25 @@ impl<'a> Reader<'a> {
         Ok((4, length))
     }
 
+    /// Reads exactly `length` bytes without interpreting a TL string/bytes
+    /// length prefix. This is for already length-delimited protocol fields such
+    /// as `message.bytes`; it does not add padding or copy the input.
+    pub fn read_raw(&mut self, length: usize) -> Result<&'a [u8], TlError> {
+        let end = self
+            .position
+            .checked_add(length)
+            .ok_or(TlError::LengthOverflow)?;
+        if end > self.max_bytes {
+            return Err(TlError::AllocationTooLarge);
+        }
+        let slice = self
+            .input
+            .get(self.position..end)
+            .ok_or(TlError::UnexpectedEof)?;
+        self.position = end;
+        Ok(slice)
+    }
+
     pub fn read_bytes(&mut self) -> Result<&'a [u8], TlError> {
         let (header_len, length) = self.length_prefix()?;
         if length > self.max_bytes || length > MAX_THREE_BYTE_LENGTH {
@@ -548,6 +567,14 @@ impl Writer {
         Ok(())
     }
 
+    /// Appends already encoded bytes without adding a TL length prefix or
+    /// padding. The writer's aggregate byte limit still applies.
+    pub fn write_raw(&mut self, value: &[u8]) -> Result<(), TlError> {
+        self.reserve(value.len())?;
+        self.output.extend_from_slice(value);
+        Ok(())
+    }
+
     pub fn write_bytes(&mut self, value: &[u8]) -> Result<(), TlError> {
         if value.len() > MAX_THREE_BYTE_LENGTH {
             return Err(TlError::LengthOverflow);
@@ -628,6 +655,22 @@ mod tests {
         assert_eq!(reader.read_i32()?, -42);
         assert_eq!(reader.read_i64()?, 0x0102_0304_0506_0708);
         assert_eq!(reader.read_string()?.to_string_lossy(), "Telegram");
+        reader.finish()
+    }
+
+    #[test]
+    fn raw_slices_are_bounded_and_do_not_add_a_length_prefix() -> Result<(), TlError> {
+        let mut writer = Writer::with_limit(8);
+        writer.write_u32(0x1122_3344)?;
+        writer.write_raw(&[0xaa, 0xbb])?;
+        assert_eq!(writer.as_slice(), &[0x44, 0x33, 0x22, 0x11, 0xaa, 0xbb]);
+        assert_eq!(writer.write_raw(&[0; 3]), Err(TlError::AllocationTooLarge));
+
+        let bytes = writer.into_inner();
+        let mut reader = Reader::new(&bytes);
+        assert_eq!(reader.read_u32()?, 0x1122_3344);
+        assert_eq!(reader.read_raw(2)?, &[0xaa, 0xbb]);
+        assert_eq!(reader.read_raw(1), Err(TlError::UnexpectedEof));
         reader.finish()
     }
 

@@ -23,12 +23,17 @@ ML-DSA-65 dipilih untuk tanda tangan delta/sync setelah audit; ML-KEM-768 untuk 
 
 Semua crate harus melewati `cargo-audit`/`cargo-deny`. Status “teraudit” tidak boleh
 diinfer dari nama RustCrypto; audit independen, CVE/errata, dan dukungan target harus
-dicatat dari evidence aktual. Halaman final NIST FIPS 203/204 mempunyai catatan
-errata potensial (`https://csrc.nist.gov/pubs/fips/203/final` dan
-`https://csrc.nist.gov/pubs/fips/204/final`), tetapi isi spreadsheet errata belum diverifikasi pada akses ini;
-status tersebut tetap **belum diketahui** dan harus diperiksa sebelum klaim kepatuhan
-errata. Cadangan aman adalah tidak mengklaim errata selesai dan menahan fitur PQC
-produksi sampai tinjauan sumber primer selesai.
+dicatat dari evidence aktual. Spreadsheet primer NIST telah diperiksa pada
+**2026-12-30 UTC**: FIPS 203 mempunyai **2 potential updates** (Appendix A zeta
+note dan komentar Algorithm 15), sedangkan FIPS 204 mempunyai **12 potential-update
+rows**, terakhir diperbarui **2026-07-31** (termasuk notasi/link, NTT, variabel M',
+batas Algorithm 40, dan angka repetisi/loop signing). NIST menyebut koreksi tersebut
+sebagai **potential corrections**, bukan perubahan resmi yang memperkenalkan
+persyaratan teknis baru. Sumber: `https://csrc.nist.gov/files/pubs/fips/203/final/docs/fips-203-potential-updates.xlsx`
+dan `https://csrc.nist.gov/files/pubs/fips/204/final/docs/fips-204-potential-updates.xlsx`.
+Pemeriksaan daftar errata pada G0 tidak berarti implementasi crate telah diaudit atau
+memenuhi revisi masa depan; klaim kepatuhan implementasi tetap **belum diketahui** dan
+PQC produksi tetap ditahan sampai tinjauan sumber primer selesai.
 
 ## Format dan keamanan
 

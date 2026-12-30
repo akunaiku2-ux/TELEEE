@@ -1,17 +1,19 @@
 # Kontrak `stg-core` — G0 0.3.0
 
-Status: **G0 contract `0.3.0` candidate — source/static review; exact-head CI and
-tag evidence are recorded separately in Status Board #2. This is not a GitHub
-Release or a claim of live/device verification.** AGENT-UI has started; the explicit
-core-to-UI handoff map is in `ui-handoff-map.md`, while UI acknowledgment remains
-an Issue #4/G4 item rather than being invented here.
-Tanggal: 2026-12-29 UTC. Versi kontrak: `0.3.0`; brand: `TELEEE`;
+Status: **G0 contract `0.3.0` — source/contract review; exact-head CI and tag
+evidence are recorded separately in Status Board #2. This is not a GitHub Release or
+a claim of live/device verification.** AGENT-UI has started; the explicit core-to-UI
+handoff map is in `ui-handoff-map.md`, while UI acknowledgment remains an Issue #4/G4
+item rather than being invented here. `core-contract-v0.3.0` is published at `a725dc8`;
+later non-contract coordination commits do not move it.
+Tanggal: 2026-12-30 UTC. Versi kontrak: `0.3.0`; brand: `TELEEE`;
 applicationId: `io.github.akunaiku2ux.teleee`; Rust: `1.89.0`; TL pin: `237`;
 target: `aarch64-linux-android`, API minimum 26.
 
-Dokumen ini mendokumentasikan kandidat permukaan Android yang dapat dijelaskan tanpa
-membaca kode Rust; ia belum dibekukan sebagai tag. Permukaan internal 19 crate
-diinventaris di bagian akhir; internal API bukan API Android yang sudah tersedia.
+Dokumen ini mendokumentasikan permukaan Android kontrak `0.3.0` yang dapat dijelaskan
+tanpa membaca kode Rust; pembekuan kontrak tercatat pada tag `core-contract-v0.3.0`.
+Permukaan internal 19 crate diinventaris di bagian akhir; internal API bukan API Android
+yang sudah tersedia.
 Operasi yang belum diekspos ditandai `NotImplemented { operation, target_wave }`
 dengan target `Gx` dan tidak boleh dilaporkan sebagai sukses.
 
@@ -321,9 +323,10 @@ katalog operasi BAB 32. Ini adalah perubahan breaking terhadap kandidat `0.2.0`;
 Issue #4 memuat diff, alasan, dan migrasi untuk handoff; `ui-handoff-map.md` adalah
 peta core yang wajib disetujui pemilik UI sebelum Issue #4 ditutup. Tag
 `core-contract-v0.1.0` pada `7fcc9eb` tetap **non-compliant dan tidak boleh dipakai**,
-dan tag `core-contract-v0.2.0` adalah kandidat sebelumnya. Keputusan nama tag baru
-dicatat pada ADR-0023; tag target/hasil publikasi hanya sah bila tercatat di Status
-Board #2. Perubahan signature/record/enum/error/event berikutnya wajib
-didahului issue `handoff:core-to-ui` + `contract-change`, diff, alasan, migrasi, dan
-kenaikan versi kontrak. Status tag dan run exact-head dicatat di Status Board #2;
-tidak ada tag atau klaim GitHub Release yang dibuat oleh dokumen ini.
+dan tag `core-contract-v0.2.0` adalah kandidat sebelumnya. Keputusan nama dan batas G0
+dicatat pada ADR-0023. Tag `core-contract-v0.3.0` telah diterbitkan pada target
+`a725dc8` dan tidak dipindahkan oleh commit koordinasi berikutnya. Perubahan
+signature/record/enum/error/event berikutnya wajib didahului issue
+`handoff:core-to-ui` + `contract-change`, diff, alasan, migrasi, dan kenaikan versi
+kontrak. Run exact-head dicatat di Status Board #2; dokumen ini tidak membuat tag atau
+klaim GitHub Release.

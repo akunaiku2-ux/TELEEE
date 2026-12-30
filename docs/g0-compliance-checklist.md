@@ -1,7 +1,7 @@
 # Checklist kepatuhan G0 — kontrak `0.3.0`
 
-Status: **G0 0.3.0 candidate — source/static review; exact-head CI and tag evidence
-are recorded separately in Status Board #2.** Tanggal: 2026-12-29 UTC.
+Status: **G0 contract `0.3.0` — source/static review; exact-head CI and tag evidence
+are recorded separately in Status Board #2.** Tanggal: 2026-12-30 UTC.
 
 Checklist ini mendefinisikan gerbang dan lokasi bukti. `REVIEWED` hanya berarti
 pemeriksaan source/configuration non-kompilasi; `CI-EVIDENCE: Status Board #2` berarti
@@ -15,8 +15,8 @@ Keputusan interpretasi BAB 22/26 dan versi tag terdapat di ADR-0023.
 | ID | Kriteria | Bukti/lokasi | Status saat penulisan |
 | :--- | :--- | :--- | :--- |
 | G0-A01 | Exact 19 crate, `stg-core`, `stg-ffi`, dan binding sebagai boundary | `rust/Cargo.toml`; `rust/stg-core`; `rust/stg-ffi`; CI Android | REVIEWED; CI-EVIDENCE: Status Board #2 |
-| G0-A02 | Exact tiga workflow core: core, Android FFI, manual Test DC | `.github/workflows/`; `ci-bootstrap.yml` dihapus | REVIEWED; CI-EVIDENCE: Status Board #2 |
-| G0-A03 | Setiap job berbatas waktu | `timeout-minutes` pada semua job; YAML parse audit | REVIEWED; CI-EVIDENCE: Status Board #2 |
+| G0-A02 | Exact tiga workflow core: core, Android FFI, manual Test DC; workflow UI diakui terpisah | `.github/workflows/`; `ci-bootstrap.yml` dihapus; audit mengakui hanya `ci-android-apk.yml`/`release.yml` sebagai tambahan UI | REVIEWED; CI-EVIDENCE: Status Board #2 |
+| G0-A03 | Setiap job workflow core berbatas waktu; workflow UI tetap milik AGENT-UI | `timeout-minutes` pada workflow core; YAML parse audit | REVIEWED; CI-EVIDENCE: Status Board #2 |
 | G0-A04 | Brand, applicationId, Rust 1.89.0, layer 237 sebagai pin lokal | ADR-0001; `stg-core::CORE_VERSION` dan `version_info()` | REVIEWED; layer bukan klaim resmi terbaru |
 | G0-A05 | Kontrak cocok dengan API aktual; katalog operasi BAB 32 | `docs/contracts/*`; audit statis 124/124 baris `NI-`, 19/19 crate terinventori | REVIEWED static; CI-EVIDENCE: Status Board #2 |
 | G0-A06 | Primitive/scaffold/future dibedakan | Kolom status setiap tabel API | REVIEWED |
@@ -73,7 +73,7 @@ Keputusan interpretasi BAB 22/26 dan versi tag terdapat di ADR-0023.
 | G0-E02 | README/CHANGELOG/progress tidak memuat status usang atau klaim palsu | Dokumen status; referensi historis diberi label | REVIEWED |
 | G0-E03 | Commit tanpa hook/co-author AI; checkpoint `[skip ci]`, lalu satu batch CI pada exact head | Commit final/PR #5; CI exact head | See PR #5 and Status Board #2 |
 | G0-E04 | Core, supply-chain, no_std, Android exact-head sukses | API GitHub Actions berdasarkan SHA | CI-EVIDENCE: Status Board #2 |
-| G0-E05 | Tag kontrak baru hanya setelah CI dan review; tag lama tidak dipindahkan | ADR-0023; tag target/hasil di Status Board #2 | TAG-EVIDENCE: Status Board #2 |
+| G0-E05 | Tag `core-contract-v0.3.0` telah diterbitkan pada `a725dc8`; tag lama tidak dipindahkan; CI exact-head commit koordinasi dicatat terpisah | ADR-0023; tag target; Status Board #2 | TAG-EVIDENCE: published at `a725dc8`; CI-EVIDENCE: Status Board #2 |
 | G0-E06 | GitHub Release | Belum dibuat; bukan klaim G0 tanpa tindakan eksplisit | OPEN-EXTERNAL |
 | G0-E07 | Live Test DC dan perangkat fisik | Belum dijalankan; `NotImplemented { operation, target_wave = G1 }` | OPEN-FUTURE/EXTERNAL; bukan klaim G0 |
 

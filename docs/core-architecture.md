@@ -1,7 +1,7 @@
 # Arsitektur core TELEEE — G0
 
-Status: **G0 contract `0.3.0` candidate — static-review checkpoint; exact-head CI and
-tag evidence are recorded separately in Status Board #2.** AGENT-UI telah menjalankan
+Status: **G0 contract `0.3.0` scaffold — exact-head CI and tag evidence are recorded
+separately in Status Board #2.** AGENT-UI telah menjalankan
 scaffold; pemetaan core terdapat di `contracts/ui-handoff-map.md`, sedangkan konfirmasi
 UI tetap Issue #4/G4. Keputusan gerbang dan versi tag dicatat di ADR-0023. Dokumen ini
 menjelaskan batas tanggung jawab, bukan menyatakan seluruh fitur Master Prompt selesai.

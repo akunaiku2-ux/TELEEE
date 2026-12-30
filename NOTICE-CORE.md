@@ -1,9 +1,11 @@
 # NOTICE core TELEEE
 
 Scaffold ini menggunakan dependensi dengan lisensi Apache-2.0, MIT, BSD, ISC,
-MPL-2.0, CDLA-Permissive-2.0, dan lisensi lain yang disetujui setelah audit.
-Daftar akhir dan kewajiban harus dihasilkan dari `Cargo.lock` serta
-`cargo deny check licenses`; daftar ini belum merupakan audit final.
+MPL-2.0, CDLA-Permissive-2.0, dan lisensi lain yang disetujui dalam `rust/deny.toml`.
+Hasil `cargo deny check licenses` dan `cargo audit` pada exact head dicatat di
+Status Board #2; ringkasan di bawah bukan pengganti salinan lisensi upstream atau
+audit kewajiban transitif. Jangan menganggap daftar ringkasan sebagai bukti bahwa
+setiap dependensi telah diaudit independen.
 
 ## Kewajiban khusus
 
