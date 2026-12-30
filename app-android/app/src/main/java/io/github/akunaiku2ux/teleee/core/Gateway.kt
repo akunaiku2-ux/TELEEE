@@ -60,8 +60,21 @@ interface SovereignGateway {
     suspend fun submitLoginPassword(challenge: LoginChallenge, password: SecretInput): GatewayResult<LoginResultUi>
     suspend fun startQrLogin(): GatewayResult<QrChallenge>
     suspend fun dialogs(): GatewayResult<List<DialogUi>>
-    suspend fun driveSummary(): GatewayResult<DriveSummaryUi>
-    suspend fun galleryItems(): GatewayResult<List<GalleryItemUi>>
+    /**
+     * One bounded catalog page (target G2). The Drive summary and the
+     * gallery are composed locally from these pages (Issue #8 CORE
+     * decision, ADR 0107); there is deliberately no one-to-one
+     * `drive_summary` / `gallery_items` operation in the UI contract.
+     */
+    suspend fun catalogPage(cursor: String?, limit: Int): GatewayResult<CatalogPageUi>
+
+    /**
+     * Clear the CORE engine cache only (target G2). This is SEPARATE from
+     * the UI app cache handled by CacheScanner — neither action claims to
+     * perform the other. The category taxonomy arrives with the G2
+     * contract and is not invented here.
+     */
+    suspend fun clearEngineCache(): GatewayResult<Unit>
     suspend fun jobs(): GatewayResult<List<JobUi>>
     suspend fun checkDownloadUrl(url: String): GatewayResult<Unit>
 
@@ -89,11 +102,32 @@ data class DialogUi(
     val ghost: Boolean,
 )
 
+enum class CatalogKind { FILE, FOLDER, PHOTO, VIDEO, AUDIO, DOCUMENT, OTHER }
+
+data class CatalogItemUi(
+    val id: String,
+    val name: String,
+    val kind: CatalogKind,
+    /** Null when the catalog page carries no size for this item. */
+    val sizeBytes: Long?,
+)
+
+data class CatalogPageUi(
+    val items: List<CatalogItemUi>,
+    /** Null when this is the last page. */
+    val nextCursor: String?,
+)
+
+/**
+ * Drive summary composed LOCALLY from bounded catalog pages (Issue #8):
+ * counts cover only the scanned items; [truncated] marks a partial scan
+ * so the UI never presents a partial aggregate as a total.
+ */
 data class DriveSummaryUi(
-    val totalBytes: Long?,
-    val fileCount: Int?,
-    val syncLabel: String,
-    val readOnly: Boolean,
+    val itemsScanned: Int,
+    val fileCount: Int,
+    val totalBytes: Long,
+    val truncated: Boolean,
 )
 
 data class GalleryItemUi(val id: String, val label: String, val durationLabel: String?)

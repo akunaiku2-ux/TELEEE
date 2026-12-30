@@ -69,6 +69,7 @@ import io.github.akunaiku2ux.teleee.ui.components.SectionTitle
 import io.github.akunaiku2ux.teleee.ui.components.SettingRow
 import io.github.akunaiku2ux.teleee.ui.components.StatusPill
 import io.github.akunaiku2ux.teleee.ui.components.PillKind
+import io.github.akunaiku2ux.teleee.ui.components.errorMessage
 import io.github.akunaiku2ux.teleee.ui.navigation.Routes
 import io.github.akunaiku2ux.teleee.viewmodel.TeleeeViewModel
 import kotlinx.coroutines.delay
@@ -244,6 +245,23 @@ fun StorageScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { vm.refreshStorage() }) { Text(stringResource(R.string.storage_scan)) }
             Button(onClick = { vm.clearCache() }) { Text(stringResource(R.string.storage_clear_cache)) }
+        }
+        Spacer(Modifier.height(8.dp))
+        SectionTitle(stringResource(R.string.storage_engine_cache_title))
+        Text(
+            stringResource(R.string.storage_engine_cache_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(onClick = { vm.clearEngineCache() }) {
+            Text(stringResource(R.string.storage_engine_cache_clear))
+        }
+        storage.engineCacheError?.let { engineError ->
+            Text(
+                errorMessage(engineError),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
         }
         Spacer(Modifier.height(8.dp))
         SectionTitle(stringResource(R.string.storage_quota_label))

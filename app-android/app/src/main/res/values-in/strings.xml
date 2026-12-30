@@ -198,9 +198,13 @@
     <string name="storage_cache_dir">Cache</string>
     <string name="storage_files_dir">Berkas aplikasi</string>
     <string name="storage_code_cache_dir">Code cache</string>
-    <string name="storage_clear_cache">Bersihkan cache</string>
+    <string name="storage_clear_cache">Bersihkan cache aplikasi</string>
     <string name="storage_cleared">Dibebaskan %1$s</string>
     <string name="storage_pins_note">Offline Pins berada di luar cache dan tidak pernah dibersihkan tombol ini.</string>
+        <string name="storage_engine_cache_title">Cache engine</string>
+    <string name="storage_engine_cache_body">Cache milik engine inti, terpisah dari cache aplikasi di atas. Pembersihannya tiba bersama drive engine (wave G2).</string>
+    <string name="storage_engine_cache_clear">Bersihkan cache engine</string>
+    <string name="drive_summary_truncated">Menampilkan %1$d item pertama (batas pemindaian tercapai)</string>
     <string name="storage_quota_label">Kuota cache total</string>
     <string name="quota_256">256 MiB</string>
     <string name="quota_512">512 MiB</string>

@@ -91,19 +91,20 @@ fun DriveScreen(vm: TeleeeViewModel, onOpenLab: () -> Unit) {
                             .padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        if (summary.fileCount != null) {
+                        Text(
+                            pluralStringResource(R.plurals.files_count, summary.fileCount, summary.fileCount),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            Formatters.formatBytes(summary.totalBytes),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        if (summary.truncated) {
                             Text(
-                                pluralStringResource(R.plurals.files_count, summary.fileCount, summary.fileCount),
-                                style = MaterialTheme.typography.titleMedium,
+                                stringResource(R.string.drive_summary_truncated, summary.itemsScanned),
+                                style = MaterialTheme.typography.bodyMedium,
                             )
                         }
-                        if (summary.totalBytes != null) {
-                            Text(
-                                Formatters.formatBytes(summary.totalBytes),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                        }
-                        Text(summary.syncLabel, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 is UiState.Failed -> ErrorState(error = state.error, onRetry = { vm.loadDrive() })

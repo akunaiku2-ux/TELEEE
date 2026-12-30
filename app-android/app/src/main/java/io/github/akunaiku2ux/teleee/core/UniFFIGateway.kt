@@ -137,11 +137,15 @@ class UniFFIGateway : SovereignGateway {
     override suspend fun dialogs(): GatewayResult<List<DialogUi>> =
         GatewayResult.Failure(UiError.NotImplemented("dialogs", "G3"))
 
-    override suspend fun driveSummary(): GatewayResult<DriveSummaryUi> =
-        GatewayResult.Failure(UiError.NotImplemented("drive_summary", "G2"))
+    // No such G2 catalog FFI methods exist in the 0.3.0 surface yet:
+    // typed NotImplemented(G2) is the honest result (ADR 0107).
+    override suspend fun catalogPage(cursor: String?, limit: Int): GatewayResult<CatalogPageUi> =
+        GatewayResult.Failure(UiError.NotImplemented("catalog_page_list", "G2"))
 
-    override suspend fun galleryItems(): GatewayResult<List<GalleryItemUi>> =
-        GatewayResult.Failure(UiError.NotImplemented("gallery_items", "G2"))
+    override suspend fun clearEngineCache(): GatewayResult<Unit> =
+        // Engine cache is CORE-owned; the UI app-cache scanner never
+        // claims to clear it. Category taxonomy arrives with G2.
+        GatewayResult.Failure(UiError.NotImplemented("clear_engine_cache", "G2"))
 
     override suspend fun jobs(): GatewayResult<List<JobUi>> =
         GatewayResult.Failure(UiError.NotImplemented("jobs", "G2"))

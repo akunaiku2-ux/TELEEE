@@ -83,20 +83,33 @@ class PreviewSovereignGateway : SovereignGateway {
         ),
     )
 
-    override suspend fun driveSummary(): GatewayResult<DriveSummaryUi> = GatewayResult.Success(
-        DriveSummaryUi(
-            totalBytes = 1_234_567_890L,
-            fileCount = 42,
-            syncLabel = "Preview catalog",
-            readOnly = false,
-        ),
-    )
+    override suspend fun catalogPage(cursor: String?, limit: Int): GatewayResult<CatalogPageUi> {
+        delay(200)
+        val all = previewCatalog
+        val start = (cursor?.toIntOrNull() ?: 0).coerceIn(0, all.size)
+        val end = minOf(start + limit.coerceAtLeast(1), all.size)
+        return GatewayResult.Success(
+            CatalogPageUi(
+                items = all.subList(start, end),
+                nextCursor = if (end < all.size) end.toString() else null,
+            ),
+        )
+    }
 
-    override suspend fun galleryItems(): GatewayResult<List<GalleryItemUi>> = GatewayResult.Success(
-        listOf(
-            GalleryItemUi("g1", "IMG_preview_001.jpg", null),
-            GalleryItemUi("g2", "VID_preview_002.mp4", "0:42"),
-        ),
+    override suspend fun clearEngineCache(): GatewayResult<Unit> {
+        delay(150)
+        // Even in preview there is no engine cache to clear: the honest
+        // typed result (ADR 0107). App-cache clearing stays separate.
+        return GatewayResult.Failure(UiError.NotImplemented("clear_engine_cache", "G2"))
+    }
+
+    private val previewCatalog: List<CatalogItemUi> = listOf(
+        CatalogItemUi("d1", "Camera", CatalogKind.FOLDER, null),
+        CatalogItemUi("p1", "IMG_preview_001.jpg", CatalogKind.PHOTO, 2_400_000L),
+        CatalogItemUi("v1", "VID_preview_002.mp4", CatalogKind.VIDEO, 18_900_000L),
+        CatalogItemUi("a1", "AUDIO_preview_003.m4a", CatalogKind.AUDIO, 3_100_000L),
+        CatalogItemUi("doc1", "Preview_notes.pdf", CatalogKind.DOCUMENT, 240_000L),
+        CatalogItemUi("f1", "archive_preview.zip", CatalogKind.FILE, 9_800_000L),
     )
 
     override suspend fun jobs(): GatewayResult<List<JobUi>> = GatewayResult.Success(

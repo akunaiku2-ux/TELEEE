@@ -9,6 +9,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.akunaiku2ux.teleee.TeleeeApplication
 import io.github.akunaiku2ux.teleee.core.ErrorLocalizer
+import io.github.akunaiku2ux.teleee.core.CatalogPager
+import io.github.akunaiku2ux.teleee.core.DriveSummaryComposer
+import io.github.akunaiku2ux.teleee.core.GalleryComposer
 import io.github.akunaiku2ux.teleee.core.SecretInput
 import io.github.akunaiku2ux.teleee.core.QrChallenge
 import io.github.akunaiku2ux.teleee.core.PhoneInput
@@ -66,6 +69,8 @@ data class StorageUi(
     val sizes: List<DirSize> = emptyList(),
     val scanning: Boolean = false,
     val lastFreedBytes: Long? = null,
+    /** Failure of the separate engine-cache action (ADR 0107), if any. */
+    val engineCacheError: UiError? = null,
 )
 
 /**
@@ -343,9 +348,13 @@ class TeleeeViewModel(
     fun loadDrive() {
         viewModelScope.launch {
             _drive.value = UiState.Loading
-            _drive.value = gateway.driveSummary().fold(
-                onSuccess = { UiState.Populated(it) },
-                onFailure = { UiState.Failed(it as UiError) },
+            // Composed locally from bounded catalog pages (Issue #8);
+            // there is no server-side drive_summary operation.
+            _drive.value = CatalogPager.collect(fetch = { cursor, limit ->
+                gateway.catalogPage(cursor, limit)
+            }).fold(
+                onSuccess = { UiState.Populated(DriveSummaryComposer.compose(it)) },
+                onFailure = { UiState.Failed(it) },
             )
         }
     }
@@ -353,9 +362,14 @@ class TeleeeViewModel(
     fun loadGallery() {
         viewModelScope.launch {
             _gallery.value = UiState.Loading
-            _gallery.value = gateway.galleryItems().fold(
-                onSuccess = { if (it.isEmpty()) UiState.Empty else UiState.Populated(it) },
-                onFailure = { UiState.Failed(it as UiError) },
+            _gallery.value = CatalogPager.collect(fetch = { cursor, limit ->
+                gateway.catalogPage(cursor, limit)
+            }).fold(
+                onSuccess = { collection ->
+                    val media = GalleryComposer.mediaItems(collection.items)
+                    if (media.isEmpty()) UiState.Empty else UiState.Populated(media)
+                },
+                onFailure = { UiState.Failed(it) },
             )
         }
     }
@@ -389,11 +403,26 @@ class TeleeeViewModel(
         }
     }
 
+    /**
+     * Clears ONLY the UI app cache (CacheScanner-owned dirs). The CORE
+     * engine cache is a separate action ([clearEngineCache]); neither
+     * claims to perform the other (Issue #8, ADR 0107).
+     */
     fun clearCache() {
         viewModelScope.launch {
             val freed = app.cacheScanner.clearCache()
             _storage.value = _storage.value.copy(lastFreedBytes = freed)
             refreshStorage()
+        }
+    }
+
+    /** Engine-cache clearing is its own gateway operation (target G2). */
+    fun clearEngineCache() {
+        viewModelScope.launch {
+            _storage.value = _storage.value.copy(engineCacheError = null)
+            gateway.clearEngineCache().onFailure {
+                _storage.value = _storage.value.copy(engineCacheError = it)
+            }
         }
     }
 
