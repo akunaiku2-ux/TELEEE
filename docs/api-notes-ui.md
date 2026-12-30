@@ -8,8 +8,8 @@ CI-proven projects. **Confidence: confirmed** = official release notes;
 
 | Component | Pinned | Why | Confidence |
 | :--- | :--- | :--- | :--- |
-| AGP | 9.4.1 | material3 1.5.0 AARs require AGP ≥ 9.1.0; 9.4.1 paired with Gradle 9.4.1 in a merged Dec-2026 upgrade | implied (AAR metadata quoted in projects) |
-| Gradle | 9.4.1 | AGP 9.4 minimum/default line; wrapper generated in CI (no binary in repo) | implied |
+| AGP | 9.4.1 | material3 1.5.0 AARs require AGP ≥ 9.1.0 | implied (AAR metadata quoted in projects) |
+| Gradle | 9.6.0 | **CI-proven**: AGP 9.4.1 version-check fails on Gradle 9.4.1 with `Minimum supported Gradle version is 9.6.0` (run 52744651403). Pinned via setup-gradle; no wrapper binary in repo. | verified-in-CI |
 | Kotlin | 2.2.10 (AGP built-in) | AGP 9 supplies built-in KGP 2.2.10; applying `org.jetbrains.kotlin.android` fails on AGP 9; Compose compiler plugin 2.2.10 aligns KGP | confirmed (migration guides/projects) |
 | JDK | 17 (Temurin) | AGP 9.4 requirement | confirmed |
 | compileSdk / targetSdk | 37.1 / 37, minorApiLevel DSL | Compose 1.13 UI/foundation AARs require 37.1; DSL available since AGP 8.13; sdkmanager package `platforms;android-37.1` | confirmed (AndroidX notes + projects) |

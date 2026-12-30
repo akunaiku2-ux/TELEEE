@@ -42,3 +42,13 @@ produced on a developer machine inside this workflow.
   printed wrapper checksum; `libs.versions.toml` has no dynamic versions.
 - The first CI batch is the compatibility proof for this ADR; failures are
   fixed as one collected batch (BAB 18.1), never by downgrading gates.
+
+## Addendum (2026-12-30, CI run 52744651403)
+
+The original pin (Gradle 9.4.1) was wrong: AGP 9.4.1's version-check
+plugin rejects it (`Minimum supported Gradle version is 9.6.0`).
+Gradle is pinned to **9.6.0** via setup-gradle and invoked directly
+(no wrapper generation step — wrapper generation in CI proved fragile
+and is unnecessary because setup-gradle provides the exact pinned
+distribution). JDK is 21 for the runner (bytecode target remains 17);
+the Kotlin catalog tracks Gradle's embedded Kotlin (2.3.0).
