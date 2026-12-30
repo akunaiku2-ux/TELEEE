@@ -467,10 +467,7 @@ mod tests {
         let mut decoder = Decoder::with_limits(Transport::Intermediate, 16, 20);
         decoder.push(&frame)?;
         assert_eq!(decoder.buffered_len(), frame.len());
-        assert_eq!(
-            decoder.push(&[0_u8; 13]),
-            Err(WireError::BufferOverflow)
-        );
+        assert_eq!(decoder.push(&[0_u8; 13]), Err(WireError::BufferOverflow));
         assert_eq!(decoder.buffered_len(), frame.len());
         assert_eq!(decoder.next_frame()?.as_deref(), Some(payload.as_slice()));
         Ok(())
