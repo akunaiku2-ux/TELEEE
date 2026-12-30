@@ -19,9 +19,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import android.content.ClipData
+import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -239,7 +240,7 @@ private fun SharedTextDialog() {
             confirmButton = {
                 TextButton(
                     onClick = {
-                        clipboard.setText(AnnotatedString(text))
+                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("TELEEE", text)))
                         app.consumeSharedText()
                     },
                 ) { Text(stringResource(R.string.common_copy)) }

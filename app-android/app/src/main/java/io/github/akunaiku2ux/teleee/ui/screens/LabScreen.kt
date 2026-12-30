@@ -29,9 +29,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.content.ClipData
+import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import io.github.akunaiku2ux.teleee.R
 import io.github.akunaiku2ux.teleee.core.EngineUiState
@@ -148,7 +149,7 @@ fun LabScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
             item {
                 Button(
                     onClick = {
-                        clipboard.setText(AnnotatedString(vm.buildLabReport()))
+                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("TELEEE", vm.buildLabReport())))
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(R.string.lab_copy_report)) }

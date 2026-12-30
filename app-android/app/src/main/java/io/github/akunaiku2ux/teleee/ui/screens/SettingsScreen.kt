@@ -47,10 +47,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.content.ClipData
+import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -300,7 +301,7 @@ fun SecurityScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
         )
         Button(
             onClick = {
-                clipboard.setText(AnnotatedString(vm.buildRedactedConfig()))
+                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("TELEEE", vm.buildRedactedConfig())))
                 exported = true
             },
             modifier = Modifier.fillMaxWidth(),
