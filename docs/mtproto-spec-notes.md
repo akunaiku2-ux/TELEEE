@@ -45,6 +45,62 @@ Hasil compile/test baru harus diverifikasi pada exact-head CI remote; dokumen in
 bukan bukti CI hijau. Canonicalizer saat ini tetap mempertahankan `%Name` agar
 varian yang tidak cocok tidak disamarkan.
 
+### Service-message Sans-I/O draft (belum compile)
+
+`rust/stg-wire/src/service.rs` adalah draft modul baru yang belum dikompilasi
+atau dijalankan. Isi draft mencakup 27 entri constructor dengan dua sumbu
+independen: policy outgoing (`ContentRelated`, `NonContentRelated`, `Either`,
+`Unverified`) dan aturan ACK incoming (`Parity`, `Always`, `Never`,
+`Unverified`). Unknown constructor dan policy yang belum terverifikasi gagal
+tertutup. API-level RPC memakai `OutgoingSeqNo::next_api_rpc`; alokasi otomatis
+constructor `Either` ditolak dan caller harus memilih parity secara eksplisit.
+
+Bukti primer yang digunakan adalah dokumentasi resmi MTProto serta gotd pin
+`fa000d40b71cadc554e5129ba2612ab11d46d9ea` dan tdesktop pin
+`ee5819bf3913f9e61cb4135c07bb37f58798711e`. Aturan resmi menyatakan API RPC
+wajib content-related, empat wrapper wajib non-content, dan constructor lain
+boleh dipilih content-related untuk reliabilitas. Pilihan master prompt untuk
+ping/ping_delay_disconnect/http_wait/msgs_state_req sebagai non-content tetap
+dicatat sebagai policy proyek, bukan klaim bahwa parity tersebut satu-satunya
+cara yang diizinkan server.
+
+Allocator `msg_id` client menggunakan yield bits `00`, fraksi detik dalam unit
+2^-32, XOR 22-bit jitter, low word nonzero, dan fallback monotonic. Vektor gotd
+`0x5bbe8e4e0000e428` (2018-10-10 23:42:06.000013600 UTC) serta vektor rollback,
+exact-second, dan high-jitter lokal dicatat dalam test draft. Fallback nonzero
+saat low word kosong mengikuti kewajiban dokumentasi resmi; gotd dan proyek
+perlu dibandingkan lagi pada integrasi untuk kasus yang memang menghasilkan
+low word kosong. Server-side msg_id/yield handling belum diimplementasikan.
+
+Codec service vector `msgs_ack`, `msgs_state_req`, dan `msg_resend_req` memakai
+boxed `Vector<long>` dengan batas 8.192 ID dan menolak ID nonpositif, count
+berlebih, truncated input, serta trailing bytes. `bad_msg_notification` dan
+`bad_server_salt` mempunyai codec fixed-size yang terbatas. ACK draft memakai
+batch default 16 ID/2.000 ms dengan interval dari ID pertama yang pending,
+session-tagged batch, dan pembuangan queue lama pada session change.
+Constructor-specific ACK exceptions tidak boleh dihapus
+oleh parity generik; integrasi pengiriman batch masih menjadi ownership
+session owner.
+
+Container tetap memakai batas lokal 1.020 pesan/1 MiB, bukan diam-diam mengubah
+batas resmi 1.024. Draft terbaru menolak `msg_id <= 0` (termasuk container kosong
+dengan ID nonpositif) dan memperbaiki perhitungan byte encoded container agar
+constructor dan vector count dihitung tepat satu kali.
+Test batas tepat 1 MiB dan satu byte lebih ditambahkan, tetapi belum memiliki
+hasil Rust test.
+
+Planner bad-message mencakup kode 16/17/18/19/20/32/33/34/35/48/64 sesuai master
+prompt dan resend budget caller-owned. `ResendBudget::for_bad_message` memberikan
+budget satu attempt konservatif untuk aksi resend (termasuk kode 64) dan menolak
+aksi reset/new-session sampai ownership session diselesaikan. `bad_server_salt`
+hanya merencanakan update+resend bila `was_sent_recently=true`; gotd yang
+memperbarui salt untuk
+notifikasi tidak terduga tetap menjadi perbedaan integrasi terbuka. Mapping
+kode 16/17 mengikuti master prompt, sedangkan `failSession` gotd untuk kode 17
+tetap memerlukan uji integrasi. Tidak ada live-DC, physical-device, release, atau
+wave-ready yang diklaim. Commit/push dan satu batch CI exact-head telah diotorisasi;
+hasil CI baru belum diklaim pada saat draft ini ditulis.
+
 ## Transport framing G1 (draft)
 
 - `stg-wire` menulis decoder Sans-I/O untuk Abridged, Intermediate, dan Padded

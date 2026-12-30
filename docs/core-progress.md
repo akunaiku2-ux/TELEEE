@@ -90,15 +90,22 @@ MTProto codec for `rpc_result`, bare/boxed `message`, `msg_container`, `msg_copy
 `gzip_packed`. The manual schema is `schemas/mtproto-manual.tl`; it is not merged into
 the pinned API registry because the API has a different `message` constructor. Bounded
 gzip inflation, checksum/header/trailing validation, compressed-container validation,
-and a bounded reordered-ID replay window are written with deterministic fixtures. The
-complete service `seq_no` table, authorization keys, PFS/SRP, encrypted transport, and
-complete `stg-net`/`stg-lab`/`stg-probe` integration remain. The verified code head is
-`83bba8480757720aeb47568890e289d71f089dd8`, with `ci-core`
+and a bounded reordered-ID replay window are written with deterministic fixtures.
+
+A local, uncompiled `stg-wire::service` draft now contains the 27-constructor policy
+table, explicit/API outgoing seq_no allocation, client msg_id allocation, bounded
+service vector and bad-message codecs, session-tagged ACK batching, and bad-salt/resend
+planners. The latest edits also tighten container msg_id validation and exact encoded
+byte accounting. These source changes have been statically formatted but have **no
+local Rust compile/test result and no new remote CI result**. The complete audited
+constructor/integration table, authorization keys, PFS/SRP, encrypted transport, and
+complete `stg-net`/`stg-lab`/`stg-probe` integration remain open. The last verified
+code head is `83bba8480757720aeb47568890e289d71f089dd8`, with `ci-core`
 `52780036136`, `ci-android-ffi` `52780036137`, and `ci-android-apk` `52780036241`
-all **SUCCESS**. That CI result does not make G1 complete. The remaining record-layer,
-session, network, Lab/probe, service-message, and live Test DC work is tracked in
-Issue #9. Live Test DC requires `STG_TEST_DC_ONLY=1` and explicit authorization and
-remains unverified. No `core-wave1-ready` claim is made.
+all **SUCCESS**; those runs verify that older head only and do not make G1 complete.
+The remaining record-layer, session, network, Lab/probe, service-message, and live Test
+DC work is tracked in Issue #9. Live Test DC requires `STG_TEST_DC_ONLY=1` and explicit
+authorization and remains unverified. No `core-wave1-ready` claim is made.
 
 ## G2 — Storage, PQC, cloud drive, and synchronization
 
@@ -157,9 +164,10 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   `ci-core` run `52780036136`, `ci-android-ffi` run `52780036137`, and
   `ci-android-apk` run `52780036241`, all **SUCCESS**. These runs verify that code
   head only; they do not verify a later documentation-only checkpoint.
-- This file update is a Core-owned `[skip ci]` coordination checkpoint. The subsequent
-  documentation SHA and its relationship to the green code head are recorded in
-  Status Board #2; no new CI result is inferred for it.
+- The latest `service.rs`/container/ADR/spec/progress edits are a source-and-documentation
+  draft authorized for a Core-owned `[skip ci]` commit, push, and one consolidated
+  exact-head CI batch. No commit/push/run result is inferred merely from this document;
+  Status Board #2 must record the actual full SHA and run results when they exist.
 - Issue #9 tracks the remaining G1 record-layer, session, network, Lab/probe, and live
   Test DC work. Issue #8 has a CORE decision: UI composes drive/gallery views from
   paginated contract operations, and UI application cache remains distinct from the

@@ -215,6 +215,9 @@ fn validate_body_length(length: usize) -> Result<(), MtprotoError> {
 }
 
 fn validate_message(message: &Message<'_>) -> Result<(), MtprotoError> {
+    if message.msg_id <= 0 {
+        return Err(MtprotoError::InvalidMessageId);
+    }
     if message.seqno < 0 {
         return Err(MtprotoError::InvalidSeqNo);
     }
@@ -363,9 +366,9 @@ pub fn read_message<'a>(reader: &mut Reader<'a>) -> Result<Message<'a>, MtprotoE
 }
 
 fn read_container_body<'a>(reader: &mut Reader<'a>) -> Result<MessageContainer<'a>, MtprotoError> {
-    // The caller has consumed the constructor ID. Include it in the local
-    // byte budget while keeping the start relative to this container.
-    let start = reader.position();
+    // The caller has consumed the constructor ID. Rewind the local start by
+    // four bytes so the byte budget includes the constructor exactly once.
+    let start = reader.position().saturating_sub(CONSTRUCTOR_BYTES);
     let count = reader.read_vector_length()?;
     if count > MAX_CONTAINER_MESSAGES {
         return Err(MtprotoError::TooManyMessages);
@@ -384,9 +387,10 @@ fn read_container_body<'a>(reader: &mut Reader<'a>) -> Result<MessageContainer<'
             .map_err(|_| TlError::AllocationFailed)?;
         messages.push(message);
         let used = reader.position().saturating_sub(start);
-        // `start` is after the constructor, so include both the constructor
-        // and the bare vector count in the container's encoded byte budget.
-        if used.saturating_add(CONSTRUCTOR_BYTES + 4) > MAX_CONTAINER_BYTES {
+        // `start` includes the constructor and the current position already
+        // includes the bare vector count, so `used` is the exact container
+        // length without an additional header adjustment.
+        if used > MAX_CONTAINER_BYTES {
             return Err(MtprotoError::ContainerTooLarge);
         }
     }
@@ -665,6 +669,9 @@ pub fn validate_container_message_ids(
     container_msg_id: i64,
     container: &MessageContainer<'_>,
 ) -> Result<(), MtprotoError> {
+    if container_msg_id <= 0 {
+        return Err(MtprotoError::InvalidMessageId);
+    }
     if container
         .messages
         .iter()
@@ -855,6 +862,28 @@ mod tests {
     }
 
     #[test]
+    fn container_byte_budget_counts_the_exact_encoded_length() -> Result<(), MtprotoError> {
+        let body_len = MAX_CONTAINER_BYTES - CONSTRUCTOR_BYTES - 4 - MESSAGE_HEADER_BYTES;
+        let body = vec![0x44; body_len];
+        let container = MessageContainer::new(vec![Message::new(1, 2, &body)]);
+        let encoded = encode_message_container(&container)?;
+        assert_eq!(encoded.len(), MAX_CONTAINER_BYTES);
+        assert_eq!(decode_message_container(&encoded)?.messages.len(), 1);
+
+        // Bypass the encoder to exercise the decoder's own byte budget with
+        // a body one byte larger than the exact-boundary container.
+        let mut over = encoded;
+        over.push(0);
+        over[20..24].copy_from_slice(&((body_len + 1) as i32).to_le_bytes());
+        let mut reader = Reader::new(&over);
+        assert_eq!(
+            read_message_container(&mut reader),
+            Err(MtprotoError::ContainerTooLarge)
+        );
+        Ok(())
+    }
+
+    #[test]
     fn msg_copy_is_preserved_without_claiming_recursive_validation() -> Result<(), MtprotoError> {
         let body = [0x33; 4];
         let copy = MessageCopy {
@@ -870,6 +899,13 @@ mod tests {
 
     #[test]
     fn container_header_order_and_seq_no_are_checked() -> Result<(), MtprotoError> {
+        let empty = MessageContainer::new(Vec::new());
+        assert_eq!(
+            validate_container_message_ids(0, &empty),
+            Err(MtprotoError::InvalidMessageId)
+        );
+        assert!(validate_container_message_ids(1, &empty).is_ok());
+
         let body = [0; 4];
         let container = MessageContainer::new(vec![Message::new(10, 3, &body)]);
         assert_eq!(
@@ -1015,6 +1051,17 @@ mod tests {
             Err(MtprotoError::InvalidMessageLength)
         );
 
+        let mut zero_id = Writer::new();
+        zero_id.write_i64(0)?;
+        zero_id.write_i32(2)?;
+        zero_id.write_i32(0x4444_4444)?;
+        let zero_id = zero_id.into_inner();
+        let mut reader = Reader::new(&zero_id);
+        assert_eq!(
+            read_message_body(&mut reader),
+            Err(MtprotoError::InvalidMessageId)
+        );
+
         let short_body = [0; 3];
         let short = Message::new(1, 2, &short_body);
         assert_eq!(
@@ -1023,6 +1070,10 @@ mod tests {
         );
 
         let body = [0x44; 4];
+        assert_eq!(
+            encode_message(&Message::new(0, 2, &body)),
+            Err(MtprotoError::InvalidMessageId)
+        );
         let message = Message::new(1, 2, &body);
         let mut encoded = encode_boxed_message(&message)?;
         encoded.push(0);
