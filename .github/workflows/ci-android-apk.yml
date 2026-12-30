@@ -160,6 +160,26 @@ jobs:
           set -o pipefail
           gradle :app:lintDebug --console=plain --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-lint.log"
 
+      - name: Lint failure diagnostics
+        if: always() && steps.gradle_lint.outcome == 'failure'
+        run: |
+          python3 - "$GITHUB_WORKSPACE/gradle-lint.log" <<'PY'
+          from pathlib import Path
+          import sys
+
+          path = Path(sys.argv[1])
+          if not path.is_file():
+              print("::error::lint-log-missing: gradle-lint.log was not created")
+          else:
+              lines = path.read_text(errors="replace").splitlines()
+              start = max(0, len(lines) - 240)
+              for offset in range(start, len(lines), 40):
+                  chunk = lines[offset:offset + 40]
+                  text = f"lint-log-tail lines {offset + 1}-{offset + len(chunk)} of {len(lines)}\n" + "\n".join(chunk)
+                  escaped = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+                  print(f"::error title=Lint diagnostic::{escaped}")
+          PY
+
       - name: Gradle assemble (debug)
         id: gradle_assemble_debug
         working-directory: app-android
