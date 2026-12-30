@@ -140,3 +140,17 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
    physical-device verification remain separate G1/release gates and are not hidden by
    CI success. Stop before merging the active session PR and ask the user to choose
    **Continue**.
+
+## Current Core coordination checkpoint
+
+- Verified code head `d763d2d09ca89b4ac580d764e20f9e3d8b3e4462` has exact-head
+  `ci-core` run `52768020858`, `ci-android-ffi` run `52768024863`, and
+  `ci-android-apk` run `52768029546`, all **SUCCESS**. These runs verify that code
+  head only; they do not verify a later documentation-only checkpoint.
+- This file update is a Core-owned `[skip ci]` coordination checkpoint. The subsequent
+  documentation SHA and its relationship to the green code head are recorded in
+  Status Board #2; no new CI result is inferred for it.
+- G0 CORE remains complete under ADR-0023. PR #6 and Issue #4 remain UI-owned/open;
+  this checkpoint does not edit `app-android/**` or claim UI acknowledgment.
+- G1 remains in progress. No `core-wave1-ready`, live Test DC, physical-device,
+  R8/JNA release, GitHub Release, or `core-ready-v1.0.0` claim is made.
