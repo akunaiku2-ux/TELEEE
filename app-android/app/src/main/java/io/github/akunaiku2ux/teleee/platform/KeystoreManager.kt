@@ -1,6 +1,7 @@
 package io.github.akunaiku2ux.teleee.platform
 
 import android.content.Context
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.io.File
@@ -68,7 +69,13 @@ class KeystoreManager(context: Context) {
         (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         try {
-            val spec = baseSpec().setIsStrongBoxBacked(true).build()
+            val builder = baseSpec()
+            // StrongBox requires API 28+; below that the TEE-backed fallback
+            // below applies directly (lint NewApi guard + runtime safety).
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                builder.setIsStrongBoxBacked(true)
+            }
+            val spec = builder.build()
             generator.init(spec)
             return generator.generateKey()
         } catch (t: Throwable) {

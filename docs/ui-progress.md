@@ -76,7 +76,8 @@ A local edit is never evidence of a passing build; only GitHub Actions runs coun
 | G0 | #16 (clipboard) | `52756510205` | sole remaining class: setClipEntry is suspend — called from onClick (x3). |
 | G0 | #17 (clipboard-scope) | `52758445488` | **test=success asmDebug=success asmRelease=success** — APK artifact `teleee-android-18` uploaded. Only lint=failure remains: 5 errors/32 warnings (1 identified: UseTomlInstead for direct JNA coordinate). |
 | G0 | #18 (lint-evidence+jna) | `52760525401` | REGRESSION: TOML shorthand treats `@aar` as part of version (`Could not find net.java.dev.jna:jna:5.17.0@aar`) — all steps failed at resolution. |
-| G0 | #19 (jna-direct) | triggered after `e65c122` | revert to direct `@aar` coordinate (proven in run #17) + scoped `disable UseTomlInstead` with documented rationale |
+| G0 | #19 (jna-direct) | `52762506244` | test/asmDebug/asmRelease success again; lint 4 errors left: KeystoreManager StrongBox NewApi(28), UniFFI-generated Cleaner NewApi(33) x3, SettingsScreen NonObservableLocale. |
+| G0 | #20 (lint-fixes) | triggered after `e34df6e` | SDK_INT guard for StrongBox; LocalConfiguration locale; app/lint.xml scoped NewApi ignore for generated uniffi path only |
 
 Root-cause note (run #5 evidence): the Gradle steps never executed —
 exit 127 (command not found) in all four, zero report files, no APK.

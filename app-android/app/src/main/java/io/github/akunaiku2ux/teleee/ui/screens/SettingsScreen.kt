@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import android.content.ClipData
 import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalClipboard
@@ -183,7 +184,7 @@ fun AppearanceScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
             Switch(checked = prefs.dynamicColor, onCheckedChange = { vm.setDynamicColor(it) })
         }
         Spacer(Modifier.height(8.dp))
-        SectionTitle(stringResource(R.string.appearance_language_current, java.util.Locale.getDefault().displayLanguage))
+        SectionTitle(stringResource(R.string.appearance_language_current, LocalConfiguration.current.locales.get(0).displayLanguage))
         TextButton(onClick = { PermissionsHelper.openPerAppLanguageSettings(context) }) {
             Text(stringResource(R.string.appearance_open_language_settings))
         }
