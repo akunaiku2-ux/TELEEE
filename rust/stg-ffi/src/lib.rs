@@ -73,9 +73,10 @@ pub enum StgError {
     InvalidArgument { info: FfiErrorInfo },
     #[error("unsupported operation")]
     Unsupported { info: FfiErrorInfo },
-    #[error("operation is not implemented: {operation}")]
+    #[error("operation is not implemented: {operation} (target {target_wave})")]
     NotImplemented {
         operation: String,
+        target_wave: String,
         info: FfiErrorInfo,
     },
     #[error("invalid engine state")]
@@ -137,7 +138,14 @@ impl From<CoreError> for StgError {
         let info = FfiErrorInfo::from(error.info());
         match error {
             CoreError::RateLimit { seconds } => Self::RateLimit { seconds, info },
-            CoreError::NotImplemented { operation } => Self::NotImplemented { operation, info },
+            CoreError::NotImplemented {
+                operation,
+                target_wave,
+            } => Self::NotImplemented {
+                operation,
+                target_wave: target_wave.to_owned(),
+                info,
+            },
             _ => match Self::from_code(code, info) {
                 Some(mapped) => mapped,
                 None => Self::Internal {
@@ -291,11 +299,22 @@ mod tests {
     fn not_implemented_preserves_operation_and_metadata() {
         let error = StgError::from(CoreError::NotImplemented {
             operation: "future drive operation".to_owned(),
+            target_wave: "G2",
         });
-        assert!(matches!(&error, StgError::NotImplemented { .. }));
+        match &error {
+            StgError::NotImplemented {
+                operation,
+                target_wave,
+                ..
+            } => {
+                assert_eq!(operation.as_str(), "future drive operation");
+                assert_eq!(target_wave.as_str(), "G2");
+            }
+            _ => panic!("expected NotImplemented"),
+        }
         assert_eq!(
             error.to_string(),
-            "operation is not implemented: future drive operation"
+            "operation is not implemented: future drive operation (target G2)"
         );
         assert_eq!(error.info().code.as_str(), "NOT_IMPLEMENTED");
         assert_eq!(error.info().action.as_str(), "do_not_assume_success");

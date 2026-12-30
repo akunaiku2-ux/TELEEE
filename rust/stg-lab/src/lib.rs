@@ -37,8 +37,11 @@ pub enum LabError {
     PqcFailed,
     #[error("TLS diagnostic failed")]
     TlsFailed,
-    #[error("operation is not implemented: {0}")]
-    NotImplemented(&'static str),
+    #[error("operation is not implemented: {operation} (target {target_wave})")]
+    NotImplemented {
+        operation: &'static str,
+        target_wave: &'static str,
+    },
 }
 
 impl Experiment {
@@ -110,8 +113,11 @@ pub fn diagnostic_self_check() -> Result<LabReport, LabError> {
 }
 
 /// Live probes are intentionally unavailable in G0; no network request is sent.
-pub fn live_test_dc_probe(_operation: &'static str) -> Result<(), LabError> {
-    Err(LabError::NotImplemented("live Test DC exchange"))
+pub fn live_test_dc_probe(operation: &'static str) -> Result<(), LabError> {
+    Err(LabError::NotImplemented {
+        operation,
+        target_wave: "G1",
+    })
 }
 
 #[cfg(test)]
@@ -138,7 +144,10 @@ mod tests {
         assert!(!report.live_test_dc);
         assert_eq!(
             live_test_dc_probe("handshake"),
-            Err(LabError::NotImplemented("live Test DC exchange"))
+            Err(LabError::NotImplemented {
+                operation: "handshake",
+                target_wave: "G1",
+            })
         );
         Ok(())
     }

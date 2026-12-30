@@ -1,6 +1,6 @@
 # ADR-0005: TLS, rusqlite, dan kebijakan dependensi
 
-- Status: **G0 REVIEW COMPLETE — policy/pin aktual ditinjau; CI final di Status Board #2**.
+- Status: **G0 REVIEW — policy/pin aktual ditinjau; exact-head evidence pending di Status Board #2**.
 - Tanggal: 2026-12-30 UTC.
 
 ## Keputusan

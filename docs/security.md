@@ -1,6 +1,6 @@
 # Model ancaman dan keamanan — G0
 
-Status: **G0 CONTRACT — review lengkap; CI/tag state di Status Board #2**. Tabel ini
+Status: **G0 contract 0.3.0 candidate — static-review checkpoint; exact-head CI/tag and AGENT-UI confirmation are PENDING in Status Board #2**. Tabel ini
 mencakup risiko scaffold dan gerbang sebelum fitur berikutnya diaktifkan; bukan sertifikasi keamanan produk.
 
 ## STRIDE

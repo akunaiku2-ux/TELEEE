@@ -1,6 +1,6 @@
 # ADR-0021: Padded Intermediate MTProxy
 
-- Status: **DRAFT — implementasi dan test ditulis; code head `1e2730f` lulus CI
+- Status: **G1 IMPLEMENTATION — implementasi dan test ditulis; code head `1e2730f` lulus CI
   remote; review provenance, merge, dan gerbang live tetap terbuka**.
 - Tanggal: 2026-12-29 UTC.
 

@@ -141,8 +141,11 @@ pub enum CoreError {
     InvalidArgument,
     #[error("unsupported operation")]
     Unsupported,
-    #[error("operation is not implemented: {operation}")]
-    NotImplemented { operation: String },
+    #[error("operation is not implemented: {operation} (target {target_wave})")]
+    NotImplemented {
+        operation: String,
+        target_wave: &'static str,
+    },
     #[error("invalid engine state")]
     InvalidState,
     #[error("internal error")]
@@ -337,6 +340,25 @@ mod tests {
         let report = engine.self_check()?;
         assert!(report.storage && report.pqc && report.tls);
         Ok(())
+    }
+
+    #[test]
+    fn not_implemented_retains_operation_and_target_wave() {
+        let error = CoreError::NotImplemented {
+            operation: "future drive operation".to_owned(),
+            target_wave: "G2",
+        };
+        match &error {
+            CoreError::NotImplemented {
+                operation,
+                target_wave,
+            } => {
+                assert_eq!(operation.as_str(), "future drive operation");
+                assert_eq!(*target_wave, "G2");
+            }
+            _ => panic!("expected NotImplemented"),
+        }
+        assert_eq!(error.info().code, ErrorCode::NotImplemented);
     }
 
     #[test]

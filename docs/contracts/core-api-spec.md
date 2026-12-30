@@ -1,14 +1,17 @@
-# Kontrak `stg-core` — kandidat G0 0.2.0
+# Kontrak `stg-core` — G0 0.3.0
 
-Status: **G0 CONTRACT — review lengkap; exact-head CI dan status tag koreksi dicatat di Status Board #2; bukan GitHub Release**.
-Tanggal: 2026-12-30 UTC. Versi scaffold: `0.2.0`; brand: `TELEEE`;
+Status: **G0 contract 0.3.0 candidate — source/static review; exact-head CI, Kotlin
+binding verification, AGENT-UI confirmation, and tag are PENDING in Status Board #2;
+bukan GitHub Release**.
+Tanggal: 2026-12-29 UTC. Versi kontrak: `0.3.0`; brand: `TELEEE`;
 applicationId: `io.github.akunaiku2ux.teleee`; Rust: `1.89.0`; TL pin: `237`;
 target: `aarch64-linux-android`, API minimum 26.
 
-Dokumen ini membekukan permukaan Android yang dapat dijelaskan tanpa membaca kode
-Rust. Permukaan internal 19 crate diinventaris di bagian akhir; internal API bukan
-API Android yang sudah tersedia. Operasi yang belum diekspos ditandai
-`NotImplemented (target Gx)` dan tidak boleh dilaporkan sebagai sukses.
+Dokumen ini mendokumentasikan kandidat permukaan Android yang dapat dijelaskan tanpa
+membaca kode Rust; ia belum dibekukan sebagai tag. Permukaan internal 19 crate
+diinventaris di bagian akhir; internal API bukan API Android yang sudah tersedia.
+Operasi yang belum diekspos ditandai `NotImplemented { operation, target_wave }`
+dengan target `Gx` dan tidak boleh dilaporkan sebagai sukses.
 
 ## 1. Notasi dan aturan bersama
 
@@ -21,7 +24,7 @@ API Android yang sudah tersedia. Operasi yang belum diekspos ditandai
 - **Future**: tanda tangan target, belum diekspos. Operasi panjang menggunakan job
   dan cancellation token; panggilan Kotlin berada pada coroutine/worker. Handle,
   FD, buffer, dan listener dimiliki sesuai baris operasi. `NI-Gx` berarti
-  `NotImplemented { operation }` dengan target gelombang `Gx`, bukan implementasi.
+  `NotImplemented { operation, target_wave }` dengan target gelombang `Gx`, bukan implementasi.
 - Secara default future operasi tidak idempoten kecuali baris menyatakan
   `idempotent`; retry hanya aman setelah identitas operasi dan state persisten
   direkonsiliasi. Event yang tidak disebut berarti tidak ada event saat ini.
@@ -65,7 +68,9 @@ memeriksa perangkat fisik.
 `INTEGRITY`, `CRYPTO`, `STORAGE_FULL`, `DATABASE`, `READ_ONLY`, `CANCELLED`,
 `INVALID_ARGUMENT`, `UNSUPPORTED`, `NOT_IMPLEMENTED`, `INVALID_STATE`, `INTERNAL`.
 `retry` bernilai `yes`, `no`, `conditional`, atau `after_delay`; `action` adalah token
-pemulihan stabil. Teks UI dilokalkan oleh AGENT-UI.
+pemulihan stabil. Teks UI dilokalkan oleh AGENT-UI. `CoreError::RateLimit` mempertahankan
+`seconds`; `CoreError::NotImplemented { operation, target_wave }` mempertahankan operation
+serta gelombang target. Konversi ke FFI tidak boleh membuang field tersebut.
 
 Cause aktual dipertahankan pada `CoreError::Network(NetError)`,
 `CoreError::Crypto(PqcError)`, `CoreError::Storage(ApiStoreError)`, dan
@@ -89,7 +94,7 @@ stabil, bukan string backend mentah.
 ## 4. Katalog operasi masa depan BAB 32
 
 Semua baris berikut adalah **target kontrak**, bukan simbol yang sudah tersedia.
-`NI-Gx` wajib menjadi `NotImplemented { operation }` ketika stub diekspos; setelah
+`NI-Gx` wajib menjadi `NotImplemented { operation, target_wave }` ketika stub diekspos; setelah
 implementasi, error yang mungkin adalah subset dari tabel error stabil ditambah
 error khusus yang ditulis pada baris. Kecuali dinyatakan lain, future operasi
 menggunakan worker/coroutine, cancellation token/job, ownership handle/job, dan
@@ -276,21 +281,23 @@ pembaruan tabel operasi di atas.
 | `stg-botpool` | `WorkerBudget::{new,acquire,refill,available}`, `BotHealth` | Bounded budget; orchestration G2/G3 |
 | `stg-drive` | `ResumeSet::{new,mark,is_complete,completed_count,is_complete_file,scope}`, `ScopedFileId` | Bounded resume primitive; drive features G2 |
 | `stg-sync` | `LamportClock::{tick,observe,get}`, `DeviceTrust::{can_transition,transition}` | Lamport/trust primitive; signed sync G2 |
-| `stg-stream` | `RangeSpec`, `ReadAheadBudget`, `RangeReader` trait | Range/budget primitive; loopback server G2 |
-| `stg-downloader` | `SegmentCount`, `SegmentRange`, `torrent_not_implemented`, isolated `diagnostic_torrent_version`/`diagnostic_tls_client` | Range/TLS spike; real transfer G2 |
-| `stg-chat` | `ChatScope`, `GhostEnvelopeHeader`, `ChatOperation`, `not_implemented` | Identity/envelope bounds; messaging G3 |
-| `stg-lab` | `Experiment`, `diagnostic_self_check`, `pqc_self_check`, `tls_self_check`, `live_test_dc_probe` | Local diagnostics; live probe `NotImplemented` G1 |
-| `stg-probe` | CLI `self-check`, `pqc-bench`, Test DC operations guarded by `STG_TEST_DC_ONLY=1` | Local CLI; live operations `NotImplemented` G1 |
+| `stg-stream` | `RangeSpec`, `ReadAheadBudget`, `RangeReader`, `stream_not_implemented` dengan operation/`target_wave = G2` | Range/budget primitive; loopback server G2 |
+| `stg-downloader` | `SegmentCount`, `SegmentRange`, `torrent_not_implemented` dengan operation/`target_wave = G2`, isolated `diagnostic_torrent_version`/`diagnostic_tls_client` | Range/TLS spike; real transfer G2 |
+| `stg-chat` | `ChatScope`, `GhostEnvelopeHeader`, `ChatOperation`, `not_implemented` dengan operation/`target_wave = G3` | Identity/envelope bounds; messaging G3 |
+| `stg-lab` | `Experiment`, `diagnostic_self_check`, `pqc_self_check`, `tls_self_check`, `live_test_dc_probe` dengan operation/`target_wave = G1` | Local diagnostics; live probe typed future |
+| `stg-probe` | CLI `self-check`, `pqc-bench`, Test DC operations guarded by `STG_TEST_DC_ONLY=1`; live errors membawa operation/`target_wave = G1` | Local CLI; live operations typed future |
 | `stg-core` | Engine lifecycle/version/self-check dan `ErrorInfo` | Aktual pada bagian 2 |
 | `stg-ffi` | `StgEngine` constructor/lifecycle/state/version/self-check | Aktual pada `uniffi-contract.md` |
 | `stg-uniffi-bindgen` | `uniffi::uniffi_bindgen_main()` host CLI | Generator tersedia; binding CI harus diverifikasi |
 
-## 6. Compatibility dan migrasi kandidat
+## 6. Compatibility dan migrasi kontrak 0.3.0
 
- Kandidat ini menambahkan `ErrorInfo`/`FfiErrorInfo` dan mempertahankan cause pada
-`CoreError`; varian `StgError` sekarang membawa record metadata. Tag
+Kontrak `0.3.0` menambahkan `target_wave` pada `NotImplemented` dan melengkapi
+katalog operasi BAB 32. Ini adalah perubahan breaking terhadap kandidat `0.2.0`;
+Issue #4 memuat diff, alasan, dan migrasi untuk handoff sebelum tag dan migrasi UI. Tag
 `core-contract-v0.1.0` pada `7fcc9eb` tetap **non-compliant dan tidak boleh dipakai**.
-Tidak ada migrasi dari tag yang sah karena tag tersebut belum merupakan kontrak beku.
-Setelah tag koreksi diterbitkan, perubahan signature/record/enum/error/event berikutnya
-wajib didahului issue `handoff:core-to-ui` + `contract-change`, dif, alasan, migrasi,
-dan kenaikan versi kontrak.
+Tag `core-contract-v0.2.0` adalah kandidat sebelumnya dan tidak menjadi baseline
+untuk migrasi `0.3.0`. Perubahan signature/record/enum/error/event berikutnya wajib
+didahului issue `handoff:core-to-ui` + `contract-change`, diff, alasan, migrasi, dan
+kenaikan versi kontrak. Status tag dan run exact-head akan dicatat di Status Board #2
+setelah verifikasi; saat ini keduanya pending. Tidak ada klaim GitHub Release.

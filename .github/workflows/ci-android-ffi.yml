@@ -26,9 +26,13 @@ jobs:
   android:
     name: Android arm64-v8a API 26 / 16 KiB / Kotlin bindings
     if: >-
-      github.event_name != 'push' ||
-      !contains(github.event.head_commit.message, '[skip ci]')
+      (github.event_name == 'workflow_dispatch') ||
+      (github.event_name == 'push' &&
+        !contains(github.event.head_commit.message, '[skip ci]')) ||
+      (github.event_name == 'pull_request' &&
+        github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -78,6 +82,28 @@ jobs:
         env:
           RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
         run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 -o "$GITHUB_WORKSPACE/bindings/native" build -p stg-ffi --locked
+      - id: storage_build
+        if: always()
+        continue-on-error: true
+        working-directory: rust
+        env:
+          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
+        # Real SQLite/FTS5 and SurrealKV code is compiled for the Android target.
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 build -p stg-store --lib --locked
+      - id: pqc_build
+        if: always()
+        continue-on-error: true
+        working-directory: rust
+        env:
+          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 build -p stg-pqc --lib --locked
+      - id: net_build
+        if: always()
+        continue-on-error: true
+        working-directory: rust
+        env:
+          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 build -p stg-net --lib --locked
       - id: downloader_build
         if: always()
         continue-on-error: true
@@ -85,7 +111,7 @@ jobs:
         env:
           RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
         # Isolated compile/link spike only; no torrent session is started.
-        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 build -p stg-downloader --features torrent-rqbit --locked
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 build -p stg-downloader --lib --features torrent-rqbit --locked
       - id: locate_so
         if: steps.ffi_build.outcome == 'success'
         run: |
@@ -113,10 +139,16 @@ jobs:
 
           readelf = sys.argv[1]
           root = Path(sys.argv[2])
+          max_ffi_bytes = 64 * 1024 * 1024
           libraries = sorted(path for path in root.rglob('*.so') if path.is_file())
           if not libraries:
               raise SystemExit('no Android shared libraries found')
+          if not any(path.name == 'libstg_ffi.so' for path in libraries):
+              raise SystemExit('libstg_ffi.so was not produced')
           for library in libraries:
+              header = subprocess.check_output([readelf, '-hW', str(library)], text=True)
+              if 'AArch64' not in header:
+                  raise SystemExit(f'{library}: expected an AArch64 ELF')
               output = subprocess.check_output([readelf, '-lW', str(library)], text=True)
               loads = [line for line in output.splitlines() if re.search(r'\bLOAD\b', line)]
               if not loads:
@@ -129,7 +161,23 @@ jobs:
                       raise SystemExit(f'cannot parse LOAD alignment for {library}: {line}') from error
                   if alignment < 0x4000:
                       raise SystemExit(f'{library}: LOAD alignment {alignment:#x} < 0x4000')
-              print(f'OK {library}: every LOAD alignment >= 0x4000')
+              if library.name == 'libstg_ffi.so':
+                  dynamic = subprocess.check_output(
+                      [readelf, '--dyn-syms', '-W', str(library)], text=True
+                  )
+                  if not any(
+                      'uniffi' in line.lower() or 'stg' in line.lower()
+                      for line in dynamic.splitlines()
+                  ):
+                      raise SystemExit(f'{library}: no exported UniFFI/core symbols')
+                  size = library.stat().st_size
+                  if size > max_ffi_bytes:
+                      raise SystemExit(
+                          f'{library}: size {size} exceeds G0 budget {max_ffi_bytes}'
+                      )
+                  print(f'OK {library}: exported symbols, size={size}, LOAD alignment >= 0x4000')
+              else:
+                  print(f'OK {library}: AArch64, every LOAD alignment >= 0x4000')
           PY
       - id: generate_bindings
         if: steps.align_elf.outcome == 'success'
@@ -140,9 +188,31 @@ jobs:
           mkdir -p ../bindings
           cargo run -p stg-uniffi-bindgen --locked -- generate --library --language kotlin --out-dir ../bindings --no-format "$SO_PATH"
           test -n "$(find ../bindings -name '*.kt' -print -quit)"
-          grep -R -q 'StgEngine' ../bindings
+          for symbol in StgEngine FfiVersionInfo FfiSelfCheckReport FfiErrorInfo StgError; do
+            if ! grep -R -q --include='*.kt' "$symbol" ../bindings; then
+              echo "Missing required Kotlin binding symbol: $symbol"
+              exit 1
+            fi
+          done
+          # UniFFI Kotlin uses lowerCamelCase; accepting the Rust spelling here
+          # would hide a broken Kotlin contract.
+          if ! grep -R -q --include='*.kt' -w 'targetWave' ../bindings; then
+            echo 'Missing required Kotlin targetWave field'
+            exit 1
+          fi
+          for symbol in operation seconds code retry action; do
+            if ! grep -R -q --include='*.kt' -w "$symbol" ../bindings; then
+              echo "Missing required Kotlin error metadata symbol: ${symbol}"
+              exit 1
+            fi
+          done
           mkdir -p ../bindings/native
           cp "$SO_PATH" ../bindings/native/libstg_ffi.so
+          (
+            cd ../bindings
+            find . -type f \( -name '*.so' -o -name '*.kt' \) -exec sha256sum {} + | sort > SHA256SUMS
+            test -s SHA256SUMS
+          )
       - id: upload_artifact
         if: steps.generate_bindings.outcome == 'success'
         continue-on-error: true
@@ -170,6 +240,9 @@ jobs:
             "${{ steps.android_setup.outcome }}" \
             "${{ steps.android_toolchain.outcome }}" \
             "${{ steps.ffi_build.outcome }}" \
+            "${{ steps.storage_build.outcome }}" \
+            "${{ steps.pqc_build.outcome }}" \
+            "${{ steps.net_build.outcome }}" \
             "${{ steps.downloader_build.outcome }}" \
             "${{ steps.android_logs.outcome }}"; do
             if [ "$outcome" != "success" ]; then

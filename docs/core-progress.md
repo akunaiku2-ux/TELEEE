@@ -2,43 +2,50 @@
 
 Source of truth for AGENT-CORE. Update at every wave boundary and record the related pull request or issue in the pinned Status Board (#2).
 
-Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-reviewed and pushed with `[skip ci]`; `CI PASSED` = required checks green; `RELEASED` = contract tag published after review. A local edit is never evidence of a passing build.
+Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-reviewed source checkpoint, not a release claim; `CI PASSED` = required checks green on the exact head; `RELEASED` = contract tag published after review. A local edit is never evidence of a passing build. The current checkpoint is not `READY`, `CI PASSED`, or `RELEASED`.
 
 ## Master Prompt
 
 - `docs/prompts/PROMPT-AGENT-CORE.md`: 159,000 bytes, SHA-256 `aa782da61338c1bbc6022098fcad93f9e5d6ee9affa2e07f48ebdeb0b3234d57`.
-- Checkpoint: `2d6cd46` `[skip ci]`; source copy matched byte-for-byte. `wc -l` reports 1998 because there is no final newline.
+- Historical checkpoint: `2d6cd46` `[skip ci]`; source copy matched byte-for-byte.
+  `wc -l` reports 1998 and the file has a final newline. This historical checkpoint
+  does not authorize the final 0.3.0 commit.
 
 ## G0 — Contract and toolchain foundation
 
-**State: G0 CONTRACT REVIEW COMPLETE — contract `0.2.0` and error-boundary tests are written. Exact-head CI and corrected-tag state are tracked in Status Board #2. Historical `core-contract-v0.1.0` at `7fcc9eb` was published prematurely and its target contains a forbidden AI co-author trailer. Do not use or move that tag.**
+**State: G0 contract `0.3.0` — source and static-review checkpoint; exact-head CI, Kotlin binding verification, AGENT-UI confirmation, and tag compliance are PENDING and will be recorded in Status Board #2. Historical `core-contract-v0.1.0` at `7fcc9eb` was published prematurely and its target contains a forbidden AI co-author trailer. Do not use or move that tag.**
 
-### G0 correction — 2026-12-30 UTC
+### G0 contract 0.3.0 — 2026-12-29 UTC
 
 - `docs/contracts/core-api-spec.md`, `uniffi-contract.md`, and `events-and-errors.md`
   now define the actual Android surface, future BAB 32 operations with typed
   `NotImplemented` targets, lifecycle/thread/cancellation/idempotency/resource
   ownership, all minimum events, stable error metadata, and redactor gates.
-- `stg-core` now retains network/PQC/storage causes and derives stable error
-  categories from them; `stg-ffi` carries `FfiErrorInfo` on every error variant.
-  Unit tests cover lifecycle, cause preservation, metadata, and rate-limit mapping.
+- `stg-core` retains network/PQC/storage causes and derives stable error categories
+  from them; `stg-ffi` carries `FfiErrorInfo` on every error variant. `NotImplemented`
+  now carries both `operation` and `target_wave`; the contract requires the generated
+  Kotlin property `targetWave`, but that artifact has not yet been verified on the
+  exact head. Unit tests cover lifecycle, cause preservation, metadata, and rate-limit
+  mapping; their execution is pending CI.
+- The three workflows now have job timeouts; the temporary bootstrap workflow is
+  removed. Android CI separately builds storage, PQC, TLS, and the isolated downloader
+  spike, executes host diagnostics, and checks binding, ELF, size, and checksums.
 - Review found and corrected the documentation pin mismatch: rustls is `0.23.47`
   in the actual manifest/lockfile, not `0.23.49`.
 - Event bus, persistent outbox, listener API, and allowlist redactor remain
   `NotImplemented` for their later waves. No live Test DC, physical-device,
   GitHub Release, or `READY`/`RELEASED` claim is made.
-- Code head `877c3d1b42ed1afeff54e74a3311bbcaa2d3fb58` passed `ci-core`
-  `52722135756` (host `163170291272`, no_std `163170291798`, supply-chain
-  `163170291957`) and `ci-android-ffi` `52722135748` (job `163170290690`).
-  The final documentation head and corrected-tag state are recorded in Status
-  Board #2; this file does not claim a GitHub Release.
+- Earlier code head `877c3d1b42ed1afeff54e74a3311bbcaa2d3fb58` and its runs are
+  historical only. They do not verify this 0.3.0 head; exact-head run IDs and tag
+  evidence will be recorded in Status Board #2 after verification. No 0.3.0 run or tag
+  exists yet.
 
 - Workspace lists 19 crates under `rust/`.
 - Target is Android `arm64-v8a` only (`aarch64-linux-android`), Rust 1.89, minimum Android API 26, with 16 KiB ELF page alignment checks.
-- The G0 scaffold contains all 19 crate manifests/sources/tests, ADRs 0001–0020, contracts, required documents, three verification workflows, and a manual lockfile-bootstrap workflow. No local Rust compilation is permitted or performed.
+- The G0 scaffold contains all 19 crate manifests/sources/tests, ADRs 0001–0022, contracts, required documents, and exactly three verification workflows. The temporary lockfile-bootstrap workflow is removed; no local Rust compilation is permitted or performed.
 - Pinned public protocol inputs are in `schemas/`; see `schemas/PROVENANCE.md` for source hashes and verification limits.
 - Dependency decisions are drafted: SurrealKV 1.4.0 without default encryption, matching UniFFI 0.32.2, Rusqlite 0.43.0 bundled, and rustls ring + explicit webpki-roots. Android compatibility is not proven by registry metadata alone.
-- GitHub Actions are pinned to full commit SHA values. CI contains host formatting/lint/tests, dependency/license checks, resolved-feature checks, Android cross-build, 16 KiB checks, and binding consistency. Live Test DC and physical-device checks remain explicit/manual gates.
+- GitHub Actions are pinned to full commit SHA values. CI contains host formatting/lint/tests and explicit G0 spike diagnostics, dependency/license checks, resolved-feature checks, Android cross-builds, 16 KiB/ELF/size checks, binding consistency, and checksums. Live Test DC and physical-device checks remain explicit/manual gates.
 - `Cargo.lock` was regenerated by CI bootstrap run `52623420302` and last changed at `4d5c5b658e6194f6bfd06c731bf9789c6b40d763` (480 packages). It contains the reviewed Tokio/leaky-bucket/rqbit pins, vendored SurrealKV with `twox-hash 2.1.5`, and no `xxhash-rust`; the compatibility commits through `66a7f76` did not change it.
 - The previous static lockfile review is historical only. The new graph must be checked for the full rqbit revision, Tokio 1.53.5, leaky-bucket 1.1.2, quick-xml 0.41.0, and the absence of `crypto-hash`, OpenSSL, native-TLS, and platform-verifier packages. AWS-LC remains an explicit Android/audit gate through rqbit SHA-1.
 - Static BAB 28 review is recorded in `docs/self-review-g0.md`; it is not a substitute for CI.
@@ -101,8 +108,8 @@ workflow-dispatch runs report `success` for every required G0 gate:
 
 Compatibility is claimed only for the reviewed upstream vectors and fixtures,
 not for untested database versions or formats. Live Test DC and physical-device
-checks remain unrun. At that checkpoint G0 was **DRAFT** and no release tag was
-implied. The later publication of `core-contract-v0.1.0` at `7fcc9eb` was premature
+checks remain unrun. That historical checkpoint was not approved as a frozen G0
+contract and no release tag was implied. The later publication of `core-contract-v0.1.0` at `7fcc9eb` was premature
 and is not a compliant G0 release; it does not imply live Test DC or physical-device
 verification. PR #1 was merged at `8806559571bff8807151c2a2d8f86b0cf8d343d6`
 after the user's full-continuation instruction. Its tree is identical to the
@@ -111,16 +118,15 @@ separate CI execution. The evidence above applies to code checkpoint `66a7f76`;
 documentation-only checkpoints are identified separately and do not alter the
 verified Rust graph or fixtures.
 
-Remaining queue:
+Current G0 verification queue:
 
-1. BLOCKED: `core-contract-v0.1.0` was published before the G0 contract freeze/review
-   was complete, and its target commit contains a forbidden AI co-author trailer.
-   Do not use or move the tag. Complete BAB 2.3 and BAB 28, prepare a clean commit,
-   run exact-head CI, and publish a new tag version.
-2. Keep remote host, no_std, supply-chain, and Android CI evidence for every subsequent
-   parser/registry code change; the current increment's exact commit and run IDs are
-   recorded in Status Board #2 and PR #3 before any success claim.
+1. `core-contract-v0.1.0` remains a historical non-compliant tag: do not use or move
+   it. The 0.3.0 contract requires a clean commit, exact-head core/Android CI, and a
+   new tag only after every available G0 gate passes.
+2. Status Board #2 is the authoritative record for exact-head Run IDs, job results,
+   tag target, and the number of CI runs. A tag or an older green run is not evidence
+   for a different commit.
 3. Independently verify RSA fingerprints against primary documentation and a
    controlled Test DC exchange before live use (G1/live gate).
 4. Verify Android API 26+ on a physical device separately before making a
-   physical-device claim.
+   physical-device claim. These external gates are not hidden by CI success.

@@ -1,6 +1,6 @@
 # ADR-0018: Anggaran sumber daya
 
-- Status: **G0 REVIEW COMPLETE — angka desain ditinjau; benchmark perangkat tetap gerbang terpisah**.
+- Status: **G0 REVIEW — angka desain ditinjau; benchmark perangkat tetap gerbang terpisah**.
 - Tanggal: 2026-12-30 UTC.
 
 ## Keputusan

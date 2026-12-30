@@ -1,6 +1,6 @@
 # ADR-0004: Hybrid Storage SQLite + SurrealKV
 
-- Status: **G0 REVIEW COMPLETE — spike ditinjau; CI/Android final di Status Board #2**.
+- Status: **G0 REVIEW — spike ditinjau; exact-head Android evidence pending di Status Board #2**.
 - Tanggal: 2026-12-30 UTC.
 
 ## Keputusan

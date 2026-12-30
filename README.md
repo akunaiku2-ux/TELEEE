@@ -1,15 +1,16 @@
 # TELEEE
 
-Proyek scaffold core MTProto/PQC untuk Android `arm64-v8a`. Status saat ini adalah
-**G0 DRAFT**: 19 crate, input skema publik, ADR, kontrak kandidat, dan workflow CI
-diteliti/ditulis; belum ada klaim fitur protokol lengkap, live Test DC, atau
-perangkat fisik.
+Proyek scaffold core MTProto/PQC untuk Android `arm64-v8a`. Kontrak G0 saat ini adalah
+**0.3.0 candidate**: 19 crate, input skema publik, ADR, kontrak, dan tiga workflow CI.
+Exact-head CI, binding Kotlin, konfirmasi AGENT-UI, dan kepatuhan tag masih pending;
+bukti aktual akan dicatat di Status Board #2. Tidak ada klaim fitur protokol lengkap,
+live Test DC, GitHub Release, atau perangkat fisik.
 
 - Aturan kerja: `AGENTS-CORE.md` dan indeks `AGENTS.md`.
 - Progres/gerbang: `docs/core-progress.md`.
 - Arsitektur: `docs/core-architecture.md`.
 - Keputusan: `docs/adr/0001` sampai `0007`.
-- Kontrak kandidat: `docs/contracts/`.
+- Kontrak G0 0.3.0: `docs/contracts/`; checklist: `docs/g0-compliance-checklist.md`.
 - Provenance skema/RSA: `schemas/PROVENANCE.md`.
 - Audit dependensi: `docs/dependency-audit.md`.
 
@@ -20,13 +21,17 @@ Brand/applicationId scaffold: TELEEE / `io.github.akunaiku2ux.teleee`.
 ## Menjalankan verifikasi
 
 Setelah lockfile tersedia, workflow `ci-core` dan `ci-android-ffi` dapat dipicu
-secara manual atau melalui commit tanpa `[skip ci]`. Workflow Test DC hanya
-`workflow_dispatch` dan memerlukan persetujuan eksplisit. Jangan membuat tag pada
-commit `[skip ci]`; tag `core-contract-v0.1.0` menunggu kedua batch hijau dan review.
+secara manual melalui `workflow_dispatch`, atau melalui push/PR yang memenuhi filter
+workflow. Verifikasi branch sesi memakai `workflow_dispatch` pada SHA head lengkap
+karena push filter hanya menargetkan `main`. Workflow Test DC hanya
+`workflow_dispatch` dan memerlukan persetujuan eksplisit serta `STG_TEST_DC_ONLY=1`.
+Jangan membuat tag pada commit `[skip ci]`; tag lama `core-contract-v0.1.0` tetap
+**non-compliant dan tidak boleh dipakai atau dipindahkan**. Tag kontrak baru hanya
+dibuat setelah seluruh gerbang G0 yang dapat diverifikasi lulus pada exact head.
 
 ## Lisensi dan risiko akun
 
-Lihat `NOTICE-CORE.md` untuk kewajiban dependensi dan `docs/security.md` untuk
-model ancaman. Jangan memasukkan API hash, token, private key, atau kredensial akun
-ke repositori. Test DC memerlukan akun test yang telah didaftarkan; jangan memakai
-akun produksi untuk probe.
+Kode scaffold core dilisensikan di bawah **Apache-2.0**; kewajiban dependensi dan notice
+tercatat di `NOTICE-CORE.md`. Lihat `docs/security.md` untuk model ancaman. Jangan
+memasukkan API hash, token, private key, atau kredensial akun ke repositori. Test DC
+memerlukan akun test yang telah didaftarkan; jangan memakai akun produksi untuk probe.

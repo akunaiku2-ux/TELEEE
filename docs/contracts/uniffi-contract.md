@@ -1,7 +1,9 @@
-# Kontrak UniFFI `stg-ffi` — kandidat G0 0.2.0
+# Kontrak UniFFI `stg-ffi` — G0 0.3.0
 
-Status: **G0 CONTRACT — review lengkap; binding/Android exact-head CI dan tag koreksi dicatat di Status Board #2; bukan GitHub Release**.
-Tanggal: 2026-12-30 UTC. UniFFI dikunci pada `0.32.2` untuk runtime `stg-ffi` dan
+Status: **G0 contract 0.3.0 candidate — source/static review; binding/Android
+exact-head CI, AGENT-UI confirmation, and tag are PENDING in Status Board #2; bukan
+GitHub Release**.
+Tanggal: 2026-12-29 UTC. UniFFI dikunci pada `0.32.2` untuk runtime `stg-ffi` dan
 generator `stg-uniffi-bindgen`. Target hanya `arm64-v8a` /
 `aarch64-linux-android`, API 26.
 
@@ -40,8 +42,8 @@ FfiErrorInfo {
 Varian: `Network`, `RateLimit { seconds }`, `Authentication`, `Permission`,
 `NotFound`, `Conflict`, `Integrity`, `Crypto`, `StorageFull`, `Database`,
 `ReadOnly`, `Cancelled`, `InvalidArgument`, `Unsupported`,
-`NotImplemented { operation }`, `InvalidState`, dan `Internal`; masing-masing juga
-membawa `info`. `seconds` dan `operation` dipertahankan. `StgError::info()` pada
+`NotImplemented { operation, target_wave }`, `InvalidState`, dan `Internal`; masing-masing juga
+membawa `info`. `seconds`, `operation`, dan `target_wave` dipertahankan. `StgError::info()` pada
 Rust mengembalikan record yang sama untuk pemeriksaan dan pengujian; field record
 adalah permukaan data yang dihasilkan UniFFI.
 
@@ -75,7 +77,7 @@ atau nama file drive terenkripsi.
 
 Katalog lengkap operasi target BAB 32 terdapat pada `core-api-spec.md` bagian 4.
 Semua baris dengan `NI-Gx` belum diekspos dan belum diimplementasikan. Ketika stub
-diekspos, stub harus mengembalikan `StgError::NotImplemented { operation, info }`
+diekspos, stub harus mengembalikan `StgError::NotImplemented { operation, target_wave, info }`
 dengan `info.code = NOT_IMPLEMENTED`; ia tidak boleh panic, mengembalikan data palsu,
 atau membuka jaringan. Target gelombang terdapat pada setiap baris.
 
@@ -87,9 +89,12 @@ redactor juga belum diimplementasikan. Kontraknya terdapat pada
 
 Binding Kotlin harus dihasilkan dari library yang sama yang di-upload, non-kosong,
 dan memuat simbol `StgEngine`, `FfiVersionInfo`, `FfiSelfCheckReport`,
-`FfiErrorInfo`, dan `StgError`. Target build adalah arm64-v8a API 26 dengan flag
-linker `-Wl,-z,max-page-size=16384`; setiap LOAD segment diperiksa minimal `0x4000`
-menggunakan `llvm-readelf`.
+`FfiErrorInfo`, `StgError`, serta field `target_wave` (property Kotlin `targetWave`).
+Workflow dirancang untuk menerbitkan `SHA256SUMS` untuk library dan file Kotlin;
+artifact tersebut belum diverifikasi pada exact head. Target build adalah
+arm64-v8a API 26 dengan flag linker `-Wl,-z,max-page-size=16384`; setiap LOAD segment
+diperiksa minimal `0x4000` menggunakan `llvm-readelf`, bersama arsitektur `AArch64`,
+simbol ekspor, dan batas ukuran scaffold 64 MiB pada ADR-0022.
 
 CI host/Android harus membuktikan compile, test, binding generation, dan alignment
 pada exact head. Binding Kotlin/JNA untuk rilis yang diperkecil serta perilaku pada
@@ -99,10 +104,11 @@ dokumen ini.
 
 ## 6. Compatibility dan migrasi
 
-Kandidat `0.2.0` menambahkan metadata error dan mengubah bentuk varian `StgError`
-menjadi rich error dengan field `info`; ini adalah perubahan kontrak relatif terhadap
-tag prematur `core-contract-v0.1.0`. Tag tersebut tetap **non-compliant, tidak boleh
-dipakai, dan tidak boleh dipindahkan**. Tidak ada migrasi dari kontrak yang sah
-sebelumnya. Setelah tag koreksi diterbitkan, perubahan breaking berikutnya wajib
-melalui issue `handoff:core-to-ui` + `contract-change` dengan diff, alasan, migrasi,
-dan kenaikan versi.
+Kontrak `0.3.0` menambahkan `target_wave` pada varian `NotImplemented` dan merupakan
+perubahan breaking terhadap kandidat `0.2.0`. Kotlin harus mematch field tersebut
+(sebagai `targetWave`); Issue #4 memuat diff, alasan, dan migrasi. Tag
+`core-contract-v0.1.0` tetap **non-compliant, tidak boleh dipakai, dan tidak boleh
+dipindahkan**. Tag `core-contract-v0.2.0` adalah kandidat sebelumnya, bukan baseline
+untuk migrasi baru. Perubahan breaking berikutnya wajib melalui issue
+`handoff:core-to-ui` + `contract-change` dengan diff, alasan, migrasi, dan kenaikan
+versi.

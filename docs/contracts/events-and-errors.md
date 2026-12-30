@@ -1,8 +1,8 @@
-# Event, error, log, dan diagnostik — kandidat G0 0.2.0
+# Event, error, log, dan diagnostik — G0 0.3.0
 
-Status: **G0 CONTRACT — review lengkap; event bus dan allowlist redactor
-`NotImplemented` (target G3/G5)**. Exact-head CI/tag state: Status Board #2.
-Tanggal: 2026-12-30 UTC.
+Status: **G0 contract 0.3.0 candidate — static review; event bus dan allowlist redactor
+`NotImplemented` (target G3/G5)**. Exact-head CI/tag dan konfirmasi AGENT-UI masih
+pending di Status Board #2. Tanggal: 2026-12-29 UTC.
 
 Tidak ada event yang dipancarkan, tidak ada persistent outbox/acknowledgement, dan
 tidak ada ring buffer/redaktor yang sudah berjalan pada scaffold aktual. Tabel di
@@ -31,7 +31,7 @@ mempunyai `FfiErrorInfo` dengan field owned yang sama. `retry` bernilai `yes`, `
 | `CANCELLED` | Operasi dibatalkan | `yes` sebagai operasi baru | `start_new_operation` | `ApiStoreError::Cancelled`; bukan kegagalan data |
 | `INVALID_ARGUMENT` | Masukan tidak valid | `no` | `fix_input` | `ApiStoreError::InvalidArgument` |
 | `UNSUPPORTED` | Fitur/target/schema tidak didukung | `no` | `use_another_feature` | `BackendStoreError::UnsupportedSchemaVersion` |
-| `NOT_IMPLEMENTED` | Operasi belum ada | `no` | `do_not_assume_success` | `CoreError::NotImplemented { operation }` |
+| `NOT_IMPLEMENTED` | Operasi belum ada | `no` | `do_not_assume_success` | `CoreError::NotImplemented { operation, target_wave }` |
 | `INVALID_STATE` | Transisi engine/objek ilegal | `no` | `check_lifecycle` | `CoreError::InvalidState` |
 | `INTERNAL` | Kesalahan boundary internal | `conditional` | `report_redacted_diagnostic` | Panic boundary/mutex poison/internal |
 
@@ -53,11 +53,20 @@ melintasi facade. Pemetaan minimum:
 | `stg-pqc::PqcError` | mismatch secret, non-contributory secret, sign/verify gagal | `CRYPTO` |
 | `stg-tl::TlError` | EOF, panjang/depth/vector/konstruktor/type invalid | `INVALID_ARGUMENT` atau `INTEGRITY`, tergantung konteks |
 | `stg-wire::WireError` | panjang/padding/packet/buffer/quick ACK tidak didukung | `INVALID_ARGUMENT`, `UNSUPPORTED`, atau `NETWORK` saat transport aktif |
-| `stg-lab::LabError` | eksperimen/transisi/diagnostic/live probe | `INVALID_ARGUMENT`, `INVALID_STATE`, `NETWORK`, atau `NOT_IMPLEMENTED` |
+| `stg-lab::LabError` | eksperimen/transisi/diagnostic/live probe | `INVALID_ARGUMENT`, `INVALID_STATE`, `NETWORK`, atau `NOT_IMPLEMENTED` dengan operation/`target_wave` |
+| `stg-chat::ChatError` | messaging/Ghost Chat belum tersedia | `NOT_IMPLEMENTED` dengan operation/`target_wave = G3` |
+| `stg-downloader::DownloadError` | torrent transfer belum tersedia | `NOT_IMPLEMENTED` dengan operation/`target_wave = G2` |
+| `stg-stream::StreamError` | loopback range server belum tersedia | `NOT_IMPLEMENTED` dengan operation/`target_wave = G2` |
+| `stg-probe::ProbeError` | live probe belum tersedia | `NOT_IMPLEMENTED` dengan operation/`target_wave = G1` |
 
 Konversi harus ekshaustif dan tidak boleh membuang detail yang diperlukan untuk
-retry (`RateLimit.seconds`, `NotImplemented.operation`). Detail yang berpotensi
-berisi rahasia tidak boleh ditulis ke event/log.
+retry (`RateLimit.seconds`, `NotImplemented.operation`, `NotImplemented.target_wave`).
+Detail yang berpotensi berisi rahasia tidak boleh ditulis ke event/log.
+
+Stub internal G0 mempunyai target eksplisit: chat `G3`, downloader/torrent `G2`,
+stream/loopback `G2`, dan live Test DC pada lab/probe `G1`. Setiap stub mengembalikan
+error bertipe dengan operation dan `target_wave`; tidak ada stub yang mengembalikan
+hasil sukses atau membuka jaringan.
 
 ## 2. Katalog event
 
@@ -146,12 +155,12 @@ database, atau payload jaringan.
 | :--- | :--- |
 | Lifecycle idempoten dan self-check hanya saat Ready | Unit test `stg-core` ada; eksekusi exact-head melalui CI |
 | Metadata error dan preservation cause | Unit test `stg-core` dan `stg-ffi` ditambahkan; eksekusi exact-head melalui CI |
-| RateLimit seconds dan NotImplemented operation dipertahankan | Unit test FFI; eksekusi exact-head melalui CI |
+| RateLimit seconds, NotImplemented operation, dan target_wave dipertahankan | Unit test FFI; eksekusi exact-head melalui CI |
 | Storage integrity tidak menjadi Database | Unit test core; eksekusi exact-head melalui CI |
 | Receiver lambat/restart/duplicate/ordering/outbox | `NotImplemented G3`; tes integrasi wajib sebelum event diekspos |
 | Secret canary di seluruh log/event/error | `NotImplemented G3/G5`; tes redaktor wajib sebelum ekspor |
 | Android binding dan 16 KiB LOAD alignment | CI `ci-android-ffi` exact head; perangkat fisik tetap terpisah |
-| Live Test DC | Belum dijalankan; `NotImplemented G1` |
+| Live Test DC | Belum dijalankan; `NotImplemented { operation, target_wave = G1 }` |
 
 ## 5. Aturan evolusi
 

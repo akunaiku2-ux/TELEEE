@@ -1,8 +1,8 @@
 # Catatan API dependensi yang diverifikasi
 
 Tanggal: 2026-12-30 UTC. Semua entri di bawah adalah inspeksi source/metadata,
-bukan bukti kompilasi. Pin dan feature harus cocok dengan `Cargo.lock` setelah
-bootstrap remote.
+bukan bukti kompilasi. Pin dan feature harus cocok dengan `Cargo.lock`; job bootstrap
+sementara yang pernah dipakai telah dihapus.
 
 ## PQC
 
@@ -70,6 +70,7 @@ bootstrap remote.
 ## Belum diverifikasi
 
 Code head `877c3d1` telah lulus host/Android, graph fitur transitif, advisory,
-lisensi, binding Kotlin, dan alignment pada run `52722135756`/`52722135748`.
-Handshake runtime, live Test DC, dan perangkat fisik tetap belum diverifikasi;
-run head dokumentasi final dicatat di Status Board #2.
+lisensi, binding Kotlin, dan alignment pada run `52722135756`/`52722135748`; hasil
+ini historis dan tidak memverifikasi kontrak 0.3.0. Exact-head 0.3.0, binding Kotlin
+baru, AGENT-UI confirmation, live Test DC, dan perangkat fisik masih pending atau
+belum dilakukan; bukti aktual akan dicatat di Status Board #2.

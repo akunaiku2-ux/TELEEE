@@ -22,6 +22,7 @@ Jangan memakai akun produksi, API hash, token, atau secret pada log/CI.
 5. Uji perangkat fisik Android API 26+ secara terpisah sebelum klaim Android.
 
 Saat scaffold ini, `handshake-testdc`, `config-testdc`, dan `login-smoke-testdc`
-mengembalikan `NotImplemented`; workflow tidak boleh diartikan sebagai bukti
-koneksi. Production dan Test DC tidak boleh dicampur, dan tidak ada merge/tag
-sebelum gerbang yang disyaratkan hijau dan ditinjau.
+mengembalikan `NotImplemented { operation, target_wave = G1 }`; workflow tidak boleh
+diartikan sebagai bukti koneksi. Production dan Test DC tidak boleh dicampur, dan
+tidak ada tag kontrak baru sebelum CI exact-head, binding Kotlin, dan konfirmasi
+AGENT-UI lulus. Test DC nyata dan perangkat fisik tetap diverifikasi terpisah.

@@ -1,6 +1,10 @@
 # Self-review G0 — BAB 28
 
-Tanggal: 2026-12-29 UTC. Status: **RELEASE COMPLIANCE BLOCKED — `core-contract-v0.1.0` diterbitkan terlalu cepat pada `7fcc9eb` sebelum kontrak G0 dibekukan dan review selesai; commit target juga memuat trailer AI co-author terlarang. Tag tidak boleh digunakan atau dipindahkan; perbaikan memerlukan tag versi baru setelah gerbang lengkap.**
+Tanggal: 2026-12-29 UTC; review kontrak 0.3.0: 2026-12-29 UTC. Status: **G0 0.3.0 static-review checkpoint; exact-head CI, Kotlin binding verification, AGENT-UI confirmation, and tag are PENDING in Status Board #2.** Historical `core-contract-v0.1.0` was published prematurely at `7fcc9eb` and its target contains a forbidden AI co-author trailer; it remains non-compliant and must not be used or moved.
+
+> Bagian riwayat di bawah mempertahankan bukti checkpoint sebelumnya. Checkbox pada
+> bagian tersebut tidak mengklaim bahwa head kontrak 0.3.0 telah lulus CI; hasil
+> exact-head hanya dibaca dari Status Board #2.
 
 ## 28.1 Kompilasi (review statis)
 
@@ -200,52 +204,44 @@ Review statis mencakup `rust/stg-wire/src/lib.rs`, test di modul yang sama,
   diagnostik formatting/clippy dan tetap tercatat sebagai histori. Tidak ada
   tag, merge, live Test DC, atau klaim device.
 
-## G0 contract correction self-review — 2026-12-30 UTC
+## G0 contract 0.3.0 self-review — 2026-12-29 UTC
 
-Ruang lingkup: tiga dokumen kontrak, ADR G0, `stg-core`, `stg-ffi`, dan catatan
-progres. Status: **review statis selesai; code head `877c3d1` CI passed; exact-head
-final document dan status tag koreksi dicatat di Status Board #2**.
+Ruang lingkup: tiga dokumen kontrak, ADR G0, `stg-core`, `stg-ffi`, stub chat,
+downloader/stream, live Test DC lab/probe, workflow, dan checklist. Status:
+**G0 IN PROGRESS — static review untuk perubahan ini; exact-head CI, artifact
+Kotlin, konfirmasi AGENT-UI, dan tag kontrak baru masih pending.** Run pada code
+head `877c3d1` dan `193bf8b` adalah bukti historis, bukan bukti head 0.3.0 sekarang.
 
-### 28.1 Kompilasi dan dependensi (review statis)
+### Source dan kontrak (review statis)
 
-- [x] `stg-core` dan `stg-ffi` diperiksa terhadap dependensi workspace yang sudah
-  ada; tidak ada dependensi baru atau perubahan lockfile.
 - [x] `ErrorCode`, `ErrorInfo`, wrapper cause, `FfiErrorInfo`, dan seluruh varian
   `StgError` diperiksa untuk kelengkapan `match` dan konversi.
-- [x] Pin dokumentasi rustls dikoreksi dari `0.23.49` menjadi `0.23.47`, sesuai
-  `rust/Cargo.toml` dan `rust/Cargo.lock`; source tag `v/0.23.47` diperiksa untuk
-  root store dan client builder.
-- [x] Tidak ada `cargo build`, `cargo check`, `cargo test`, `rustc`, `cargo ndk`,
-  atau `uniffi-bindgen` lokal yang diklaim. Delimiter scan dan `git diff --check`
-  lulus secara statis; ini bukan compiler.
-- [x] rustfmt, clippy, workspace tests, no_std, supply-chain, Android build,
-  binding generation, dan 16 KiB alignment lulus pada code head `877c3d1`:
-  core `52722135756` dan Android `52722135748`. Head dokumentasi final dan
-  status tag koreksi diverifikasi melalui Status Board #2.
+- [x] `CoreError::NotImplemented` dan `StgError::NotImplemented` mempunyai
+  `operation` serta `target_wave`; konversi FFI mempertahankan keduanya dan metadata
+  `code`, `retry`, `action`.
+- [x] `RateLimit.seconds` tetap ada pada core dan FFI; field payload tidak dibuang
+  saat pemetaan error.
+- [x] Stub chat memakai `target_wave = G3`; downloader dan stream memakai `G2`;
+  live Test DC pada lab/probe memakai `G1`. Tidak ada stub yang mengembalikan sukses
+  atau membuka jaringan.
+- [x] Kontrak, inventori API, checklist, dan panduan Test DC menyebut bentuk error
+  yang sama; property Kotlin yang wajib diverifikasi adalah `targetWave`.
+- [x] Tidak ada dependensi baru atau perubahan `Cargo.lock`; tidak ada kompilasi
+  Rust lokal yang diklaim.
 
-### 28.2 Kebenaran dan kontrak
+### Gerbang yang belum lulus / belum dilakukan
 
-- [x] Kontrak memuat operasi aktual, parameter/return/error, thread, pembatalan,
-  idempotensi, event, dan ownership; operasi future BAB 32 mempunyai target
-  `NotImplemented` dan gelombang.
-- [x] Lifecycle `New -> Ready -> Stopped`, initialize/shutdown idempoten di tempat
-  yang ditentukan, dan self-check hanya saat `Ready` tetap sesuai source/test.
-- [x] Cause storage tidak lagi dibuang; integrity dan unsupported schema tidak
-  lagi disamakan dengan database generic. RateLimit dan NotImplemented payload
-  tetap dipertahankan.
-- [x] Event minimum, delivery/outbox, redactor allowlist, dan uji canary didokumentasikan
-  sebagai kontrak future; tidak ada klaim event bus/redactor sudah berjalan.
-- [ ] Uji receiver lambat, restart, duplicate, ordering, redactor canary, live
-  Test DC, dan perangkat fisik tetap gerbang gelombangnya.
+- [ ] `cargo fmt`, clippy, workspace tests, no_std, supply-chain, dan Android
+  exact-head pada SHA commit 0.3.0; Run ID dan conclusion akan dicatat di Status
+  Board #2.
+- [ ] Binding Kotlin yang dihasilkan dari library exact-head memuat `targetWave`
+  serta metadata `operation`, `seconds`, `code`, `retry`, dan `action`.
+- [ ] AGENT-UI mengonfirmasi pemetaan rich error dan migrasi `targetWave`; Issue #4
+  tetap terbuka sampai tautan PR, bukti CI, dan konfirmasi tersebut tersedia.
+- [ ] Tag `core-contract-v0.3.0` baru hanya setelah seluruh gerbang di atas lulus;
+  tag `core-contract-v0.1.0` tetap non-compliant dan tidak dipindahkan.
 
-### 28.3–28.5 Keamanan, kebersihan, dan proses
-
-- [x] Tidak ada secret, dependensi baru, `unsafe` buatan tangan, `todo!`,
-  `unimplemented!`, atau file milik AGENT-UI yang diubah.
-- [x] Error FFI mengekspor metadata stabil, bukan string backend mentah; ownership
-  FD/ByteBuffer/listener future dinyatakan eksplisit.
-- [x] Tag `core-contract-v0.1.0` tetap ditandai non-compliant dan tidak boleh dipakai
-  atau dipindahkan. Tag koreksi hanya dapat dibuat setelah gerbang final di
-  Status Board #2 terpenuhi.
-- [x] Commit pemicu tanpa `[skip ci]` dan code-head CI hijau telah dicatat; run ID
-  head dokumentasi final serta status tag koreksi dicatat di Status Board #2.
+Catatan riwayat: checkbox dan kalimat `[skip ci]`/`tag koreksi` pada bagian sebelumnya
+adalah catatan checkpoint lama. Commit final harus memakai `--no-verify`, tanpa
+`[skip ci]` dan tanpa trailer AI co-author; tidak ada live Test DC, GitHub Release,
+perangkat fisik, atau klaim `READY`/`RELEASED` dari review ini.

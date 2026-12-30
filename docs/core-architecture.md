@@ -1,6 +1,6 @@
 # Arsitektur core TELEEE — G0
 
-Status: **G0 CONTRACT — review lengkap; exact-head CI/tag state di Status Board #2**.
+Status: **G0 contract 0.3.0 candidate — static-review checkpoint; exact-head CI, Kotlin binding, AGENT-UI confirmation, and tag are PENDING in Status Board #2**.
 Dokumen ini menjelaskan batas tanggung jawab, bukan menyatakan seluruh fitur master prompt selesai.
 
 ## DAG 19 crate
@@ -21,10 +21,10 @@ Dokumen ini menjelaskan batas tanggung jawab, bukan menyatakan seluruh fitur mas
 | Domain | `stg-stream` | range/read-ahead arithmetic | belum ada loopback server/FD |
 | Domain | `stg-downloader` | segment/range; isolated spike | bukan HTTP/torrent produksi |
 | Domain | `stg-chat` | identity/envelope bounds | bukan messaging/Ghost Chat |
-| Lab | `stg-lab` | experiment state/diagnostic | live probe `NotImplemented` |
+| Lab | `stg-lab` | experiment state/diagnostic | live probe `NotImplemented { operation, target_wave = G1 }` |
 | Host | `stg-probe` | CLI diagnostic | live Test DC belum dijalankan |
 | Facade | `stg-core` | lifecycle/version/self-check | bukan seluruh engine |
-| FFI | `stg-ffi` | UniFFI object/error boundary | binding CI code head `877c3d1` lulus; perangkat fisik belum diverifikasi |
+| FFI | `stg-ffi` | UniFFI object/error boundary | binding CI exact-head 0.3.0 pending; perangkat fisik belum diverifikasi |
 | Host | `stg-uniffi-bindgen` | generator entry point | harus memakai UniFFI yang sama |
 
 ## Anggaran performa dan memori
@@ -55,8 +55,9 @@ Invarian Telegram/PQC/sync yang lebih kompleks menunggu implementasi dan test-ny
 Rust 1.89.0, edition 2024, target release hanya `aarch64-linux-android`, minimum
 API 26. CI host Linux hanya lingkungan verifikasi. Flag linker
 `-Wl,-z,max-page-size=16384` dipasang eksplisit; `llvm-readelf` memeriksa setiap
-LOAD segment minimal `0x4000`. Profil release memakai LTO thin, satu codegen unit,
-opt-level z, strip debuginfo, dan panic unwind.
+LOAD segment minimal `0x4000`, arsitektur `AArch64`, simbol ekspor UniFFI/core, dan
+ukuran `libstg_ffi.so` terhadap batas scaffold 64 MiB pada ADR-0022. Profil release
+memakai LTO thin, satu codegen unit, opt-level z, strip debuginfo, dan panic unwind.
 
 Tidak ada GUI desktop, Windows/macOS/iOS CI, Web/Electron/Tauri/WebView, atau WASM
 UI. `app-android/**` tetap milik AGENT-UI dan tidak diubah oleh AGENT-CORE.
