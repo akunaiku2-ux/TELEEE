@@ -78,7 +78,8 @@ A local edit is never evidence of a passing build; only GitHub Actions runs coun
 | G0 | #18 (lint-evidence+jna) | `52760525401` | REGRESSION: TOML shorthand treats `@aar` as part of version (`Could not find net.java.dev.jna:jna:5.17.0@aar`) — all steps failed at resolution. |
 | G0 | #19 (jna-direct) | `52762506244` | test/asmDebug/asmRelease success again; lint 4 errors left: KeystoreManager StrongBox NewApi(28), UniFFI-generated Cleaner NewApi(33) x3, SettingsScreen NonObservableLocale. |
 | G0 | #20 (lint-fixes) | `52765187308` | StrongBox + locale lint errors FIXED. UniFFI Cleaner NewApi remains: lint.xml ignore path regex did not match (lint paths are globs). |
-| G0 | #21 (lint-glob) | triggered after `2ff47ef` | lint.xml ignore paths changed to globs `**/uniffi/**` + `**/stg_ffi.kt` |
+| G0 | #21 (lint-glob) | `52767372490` | **test/lint/asmDebug/asmRelease all success**; APK uploaded; job still failure => Aggregate failed on a post-evidence step outcome (merged/sign/verify) hidden by continue-on-error conclusions. |
+| G0 | #22 (instrument) | triggered after `94ef83d` | named ::error:: annotations in merged/sign/verify/aggregate to identify the failing post-evidence step |
 
 Root-cause note (run #5 evidence): the Gradle steps never executed —
 exit 127 (command not found) in all four, zero report files, no APK.

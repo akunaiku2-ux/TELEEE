@@ -248,7 +248,8 @@ jobs:
             exit 1
           fi
           echo "Merged manifest: $MERGED" >> "$GITHUB_STEP_SUMMARY"
-          python3 app-android/tools/check_gates.py app-android --merged-manifest "$MERGED"
+          python3 app-android/tools/check_gates.py app-android --merged-manifest "$MERGED" || { echo "::error::MERGED-GATE FAILED manifest=$MERGED"; exit 1; }
+          echo "::notice::MERGED-GATE PASS"
 
       - name: Sign CI release APK with a throwaway key when no release secret exists
         id: ci_sign
@@ -260,7 +261,7 @@ jobs:
           set -e
           UNSIGNED="$(find app-android/app/build/outputs/apk/release -name 'app-release-unsigned.apk' -print -quit)"
           if [ -z "$UNSIGNED" ]; then
-            echo "No unsigned release APK (either already signed or build failed)."
+            echo "::notice::CI-SIGN SKIPPED no-unsigned-apk"
             exit 0
           fi
           if [ -n "$RELEASE_KEYSTORE_BASE64" ]; then
@@ -268,10 +269,11 @@ jobs:
             exit 0
           fi
           export CI_KEYSTORE_PASSWORD="$(openssl rand -hex 16)"
-          keytool -genkeypair -keystore "$RUNNER_TEMP/ci-test.keystore" -alias ci-test -keyalg RSA -keysize 2048 -validity 365 -storepass "$CI_KEYSTORE_PASSWORD" -keypass "$CI_KEYSTORE_PASSWORD" -dname "CN=TELEEE CI test (not a release key), O=TELEEE CI"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/ci-test.keystore" -alias ci-test -keyalg RSA -keysize 2048 -validity 365 -storepass "$CI_KEYSTORE_PASSWORD" -keypass "$CI_KEYSTORE_PASSWORD" -dname "CN=TELEEE CI test (not a release key), O=TELEEE CI" || { echo "::error::CI-SIGN keytool FAILED"; exit 1; }
           SIGNED="app-android/app/build/outputs/apk/release/app-release-debug-no-keystore-secret.apk"
           cp "$UNSIGNED" "$SIGNED"
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$RUNNER_TEMP/ci-test.keystore" --ks-pass env:CI_KEYSTORE_PASSWORD --key-pass env:CI_KEYSTORE_PASSWORD "$SIGNED"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$RUNNER_TEMP/ci-test.keystore" --ks-pass env:CI_KEYSTORE_PASSWORD --key-pass env:CI_KEYSTORE_PASSWORD "$SIGNED" || { echo "::error::CI-SIGN apksigner FAILED"; exit 1; }
+          echo "::notice::CI-SIGN PASS apk=$SIGNED"
           echo "CI_APK=$SIGNED" >> "$GITHUB_ENV"
           echo "Signed CI-only APK (debug-no-keystore-secret): $SIGNED" >> "$GITHUB_STEP_SUMMARY"
 
@@ -288,10 +290,11 @@ jobs:
             echo "No release APK to verify."
             exit 1
           fi
+          echo "::notice::VERIFY apk=$APK"
           echo "Verifying: $APK" >> "$GITHUB_STEP_SUMMARY"
           ls -lh "$APK" >> "$GITHUB_STEP_SUMMARY"
           sha256sum "$APK" >> "$GITHUB_STEP_SUMMARY"
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$APK" >> "$GITHUB_STEP_SUMMARY"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$APK" >> "$GITHUB_STEP_SUMMARY" || { echo "::error::VERIFY apksigner FAILED"; exit 1; }
           if unzip -l "$APK" | grep -E "lib/(armeabi|x86)" ; then
             echo "::error::APK contains non-arm64-v8a native libraries"
             exit 1
@@ -301,11 +304,11 @@ jobs:
             echo "::error::libstg_ffi.so missing from APK"
             exit 1
           fi
-          "$ANDROID_HOME/build-tools/37.0.0/zipalign" -c -P 16 -v 4 "$APK" >> "$GITHUB_STEP_SUMMARY"
+          "$ANDROID_HOME/build-tools/37.0.0/zipalign" -c -P 16 -v 4 "$APK" >> "$GITHUB_STEP_SUMMARY" || { echo "::error::VERIFY zipalign FAILED"; exit 1; }
           WORK="$RUNNER_TEMP/apk-extract"
           mkdir -p "$WORK"
           unzip -q -o "$APK" 'lib/arm64-v8a/*.so' -d "$WORK"
-          python3 - "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" "$WORK/lib/arm64-v8a" <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          python3 - "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" "$WORK/lib/arm64-v8a" <<'PY' >> "$GITHUB_STEP_SUMMARY" || { echo "::error::VERIFY readelf FAILED"; exit 1; }
           import re
           import subprocess
           import sys
@@ -328,6 +331,7 @@ jobs:
                       raise SystemExit(f"{library}: LOAD alignment {alignment:#x} < 0x4000")
               print(f"OK {library.name}: every LOAD alignment >= 0x4000")
           PY
+          echo "::notice::VERIFY PASS"
 
       - name: Upload APK and mapping artifacts
         id: upload_apk
@@ -357,36 +361,34 @@ jobs:
         if: always()
         run: |
           failed=0
-          echo "android_setup=${{ steps.android_setup.outcome }} android_toolchain=${{ steps.android_toolchain.outcome }} ffi_build=${{ steps.ffi_build.outcome }} static_gates=${{ steps.static_gates.outcome }} signing_setup=${{ steps.signing_setup.outcome }} gradle_test=${{ steps.gradle_test.outcome }} gradle_lint=${{ steps.gradle_lint.outcome }} gradle_assemble_debug=${{ steps.gradle_assemble_debug.outcome }} gradle_assemble=${{ steps.gradle_assemble.outcome }} upload_apk=${{ steps.upload_apk.outcome }}" | tee -a "$GITHUB_STEP_SUMMARY"
-          for outcome in \
-            "${{ steps.android_setup.outcome }}" \
-            "${{ steps.android_toolchain.outcome }}" \
-            "${{ steps.ffi_build.outcome }}" \
-            "${{ steps.static_gates.outcome }}" \
-            "${{ steps.signing_setup.outcome }}" \
-            "${{ steps.gradle_test.outcome }}" \
-            "${{ steps.gradle_lint.outcome }}" \
-            "${{ steps.gradle_assemble_debug.outcome }}" \
-            "${{ steps.gradle_assemble.outcome }}"; do
-            if [ "$outcome" != "success" ]; then
-              echo "FAILED step outcome: $outcome"
+          check() {
+            if [ "$2" != "success" ]; then
+              echo "FAILED: $1 outcome=$2"
+              printf '::error::AGGREGATE FAIL %s outcome=%s\n' "$1" "$2"
               failed=1
             fi
-          done
+          }
+          echo "android_setup=${{ steps.android_setup.outcome }} android_toolchain=${{ steps.android_toolchain.outcome }} ffi_build=${{ steps.ffi_build.outcome }} generate_bindings=${{ steps.generate_bindings.outcome }} static_gates=${{ steps.static_gates.outcome }} signing_setup=${{ steps.signing_setup.outcome }} gradle_test=${{ steps.gradle_test.outcome }} gradle_lint=${{ steps.gradle_lint.outcome }} gradle_assemble_debug=${{ steps.gradle_assemble_debug.outcome }} gradle_assemble=${{ steps.gradle_assemble.outcome }} merged_gate=${{ steps.merged_gate.outcome }} ci_sign=${{ steps.ci_sign.outcome }} apk_verify=${{ steps.apk_verify.outcome }} upload_apk=${{ steps.upload_apk.outcome }}" | tee -a "$GITHUB_STEP_SUMMARY"
+          check android_setup "${{ steps.android_setup.outcome }}"
+          check android_toolchain "${{ steps.android_toolchain.outcome }}"
+          check ffi_build "${{ steps.ffi_build.outcome }}"
+          check static_gates "${{ steps.static_gates.outcome }}"
+          check signing_setup "${{ steps.signing_setup.outcome }}"
+          check gradle_test "${{ steps.gradle_test.outcome }}"
+          check gradle_lint "${{ steps.gradle_lint.outcome }}"
+          check gradle_assemble_debug "${{ steps.gradle_assemble_debug.outcome }}"
+          check gradle_assemble "${{ steps.gradle_assemble.outcome }}"
           if [ "${{ steps.gradle_assemble.outcome }}" = "success" ] && [ "${{ steps.upload_apk.outcome }}" != "success" ]; then
-            echo "FAILED APK upload step"
+            echo "FAILED APK upload outcome=${{ steps.upload_apk.outcome }}"
+            printf '::error::AGGREGATE FAIL upload_apk outcome=%s\n' "${{ steps.upload_apk.outcome }}"
             failed=1
           fi
-          if [ "${{ steps.ffi_build.outcome }}" = "success" ] && [ "${{ steps.generate_bindings.outcome }}" != "success" ]; then
-            echo "FAILED bindings generation"
-            failed=1
+          if [ "${{ steps.ffi_build.outcome }}" = "success" ]; then
+            check generate_bindings "${{ steps.generate_bindings.outcome }}"
           fi
           if [ "${{ steps.gradle_assemble.outcome }}" = "success" ]; then
-            for outcome in "${{ steps.merged_gate.outcome }}" "${{ steps.apk_verify.outcome }}"; do
-              if [ "$outcome" != "success" ]; then
-                echo "FAILED verification outcome: $outcome"
-                failed=1
-              fi
-            done
+            check merged_gate "${{ steps.merged_gate.outcome }}"
+            check ci_sign "${{ steps.ci_sign.outcome }}"
+            check apk_verify "${{ steps.apk_verify.outcome }}"
           fi
           exit "$failed"
