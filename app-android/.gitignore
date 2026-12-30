@@ -1,0 +1,11 @@
+.gradle/
+build/
+app/build/
+app/src/main/jniLibs/
+local.properties
+*.apk
+*.aab
+*.keystore
+*.jks
+captures/
+app/src/main/java/uniffi/
