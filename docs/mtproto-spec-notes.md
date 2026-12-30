@@ -29,7 +29,7 @@ yang dicatat di bawah; provenance dan hash ada pada `schemas/PROVENANCE.md`. Sch
 **tidak** di-uncomment ke `mtproto.tl` dan tidak digabungkan ke registry API karena API
 sudah mempunyai constructor `message` dengan ID berbeda.
 
-| Objek | Bentuk referensi/canonical lokal | Status increment ini (source, belum compile) |
+| Objek | Bentuk referensi/canonical lokal | Status increment ini (baseline CI `06fcb12…`; edit berikutnya belum CI) |
 | :--- | :--- | :--- |
 | `rpc_result` | `rpc_result#f35c6d01 req_msg_id:long result:Object = RpcResult;` | Schema/CRC dan codec `stg-wire::mtproto` ditulis. `req_msg_id` diverifikasi; result `Object` disimpan sebagai byte mentah sampai batas input, sesuai `proto/rpc_result.go`. |
 | `message` | `message msg_id:long seqno:int bytes:int body:Object = Message;` | ID computed `0x5bb8e511` diverifikasi dari canonical definition. Codec bare (container element) dan boxed ditulis; `bytes` menjadi batas body yang eksplisit, bukan tebakan panjang Object. |
@@ -41,36 +41,45 @@ Codec manual ditulis bersama test deterministik untuk round-trip, panjang body
 negatif/truncated/trailing, batas jumlah container, container
 bersarang, urutan `msg_id`/`seq_no`, parity `seq_no`, duplicate/reordered replay,
 gzip optional header/checksum/trailing/32 MiB batas, dan container terkompresi.
-Hasil compile/test baru harus diverifikasi pada exact-head CI remote; dokumen ini
-bukan bukti CI hijau. Canonicalizer saat ini tetap mempertahankan `%Name` agar
-varian yang tidak cocok tidak disamarkan.
+Baseline `06fcb12574d07c485dcc79da15d413dbba992f8b` telah lulus ketiga workflow
+remote exact-head. Edit lokal setelah baseline belum memiliki hasil compile/test;
+dokumen ini bukan bukti CI untuk edit tersebut. Canonicalizer saat ini tetap
+mempertahankan `%Name` agar varian yang tidak cocok tidak disamarkan.
 
-### Service-message Sans-I/O draft (belum compile)
+### Service-message Sans-I/O draft (baseline CI; edit terbaru belum CI)
 
-`rust/stg-wire/src/service.rs` adalah draft modul baru yang belum dikompilasi
-atau dijalankan. Isi draft mencakup 27 entri constructor dengan dua sumbu
-independen: policy outgoing (`ContentRelated`, `NonContentRelated`, `Either`,
-`Unverified`) dan aturan ACK incoming (`Parity`, `Always`, `Never`,
-`Unverified`). Unknown constructor dan policy yang belum terverifikasi gagal
-tertutup. API-level RPC memakai `OutgoingSeqNo::next_api_rpc`; alokasi otomatis
-constructor `Either` ditolak dan caller harus memilih parity secara eksplisit.
+`rust/stg-wire/src/service.rs` adalah draft modul Sans-I/O dengan 27 entri
+constructor dan dua sumbu independen: policy outgoing (`ContentRelated`,
+`NonContentRelated`, `Either`, `Unverified`) serta aturan ACK incoming (`Parity`,
+`Always`, `Never`, `Unverified`). Unknown constructor dan policy yang belum
+terverifikasi gagal tertutup. Baseline `06fcb12…` telah lulus CI remote; edit
+policy/test setelah baseline belum dikompilasi atau dijalankan. API-level RPC
+memakai `OutgoingSeqNo::next_api_rpc`; alokasi otomatis constructor `Either`
+ditolak dan caller harus memilih parity secara eksplisit. Test expected-classification
+memeriksa seluruh 27 entri serta alokasi otomatis untuk setiap policy.
 
 Bukti primer yang digunakan adalah dokumentasi resmi MTProto serta gotd pin
 `fa000d40b71cadc554e5129ba2612ab11d46d9ea` dan tdesktop pin
 `ee5819bf3913f9e61cb4135c07bb37f58798711e`. Aturan resmi menyatakan API RPC
 wajib content-related, empat wrapper wajib non-content, dan constructor lain
-boleh dipilih content-related untuk reliabilitas. Pilihan master prompt untuk
-ping/ping_delay_disconnect/http_wait/msgs_state_req sebagai non-content tetap
-dicatat sebagai policy proyek, bukan klaim bahwa parity tersebut satu-satunya
-cara yang diizinkan server.
+boleh dipilih content-related untuk reliabilitas. Tabel saat ini menetapkan
+`rpc_drop_answer`, `get_future_salts`, dan `destroy_session` sebagai
+content-related; delapan constructor non-content mengikuti empat wrapper resmi
+serta pilihan master prompt untuk ping/ping_delay_disconnect/http_wait/
+msgs_state_req. `msg_resend_req` tetap `Either` dengan pilihan eksplisit caller.
+Response/notification tanpa outgoing owner yang diklaim tetap fail-closed.
+Incoming `msg_copy` mengikuti parity umum, sedangkan `rpc_answer_*` tetap
+`Unverified` karena nested response. Pilihan proyek non-content bukan klaim
+bahwa parity tersebut satu-satunya cara yang diizinkan server.
 
 Allocator `msg_id` client menggunakan yield bits `00`, fraksi detik dalam unit
 2^-32, XOR 22-bit jitter, low word nonzero, dan fallback monotonic. Vektor gotd
 `0x5bbe8e4e0000e428` (2018-10-10 23:42:06.000013600 UTC) serta vektor rollback,
-exact-second, dan high-jitter lokal dicatat dalam test draft. Fallback nonzero
-saat low word kosong mengikuti kewajiban dokumentasi resmi; gotd dan proyek
-perlu dibandingkan lagi pada integrasi untuk kasus yang memang menghasilkan
-low word kosong. Server-side msg_id/yield handling belum diimplementasikan.
+exact-second, high-jitter, dan low-word overflow lokal dicatat dalam test draft.
+Vektor fallback baru `0x6553f100fffffff8` → `0x6553f100fffffffc` →
+`0x6553f10100000004` memastikan fallback yang melintasi low word nol tetap
+memenuhi aturan resmi; guard ini sengaja lebih ketat daripada fallback gotd.
+Server-side msg_id/yield handling belum diimplementasikan.
 
 Codec service vector `msgs_ack`, `msgs_state_req`, dan `msg_resend_req` memakai
 boxed `Vector<long>` dengan batas 8.192 ID dan menolak ID nonpositif, count
@@ -93,13 +102,13 @@ Planner bad-message mencakup kode 16/17/18/19/20/32/33/34/35/48/64 sesuai master
 prompt dan resend budget caller-owned. `ResendBudget::for_bad_message` memberikan
 budget satu attempt konservatif untuk aksi resend (termasuk kode 64) dan menolak
 aksi reset/new-session sampai ownership session diselesaikan. `bad_server_salt`
-hanya merencanakan update+resend bila `was_sent_recently=true`; gotd yang
-memperbarui salt untuk
-notifikasi tidak terduga tetap menjadi perbedaan integrasi terbuka. Mapping
+hanya merencanakan update+resend bila `was_sent_recently=true`; aturan resmi dan
+`wasSent` tdesktop mendukung guard ini. gotd yang menyimpan salt tanpa
+pencocokan tetap dicatat sebagai divergensi yang sengaja tidak diadopsi. Mapping
 kode 16/17 mengikuti master prompt, sedangkan `failSession` gotd untuk kode 17
 tetap memerlukan uji integrasi. Tidak ada live-DC, physical-device, release, atau
-wave-ready yang diklaim. Commit/push dan satu batch CI exact-head telah diotorisasi;
-hasil CI baru belum diklaim pada saat draft ini ditulis.
+wave-ready yang diklaim. Baseline `06fcb12…` memiliki tiga run exact-head
+**SUCCESS**; edit setelah baseline belum diklaim lulus CI.
 
 ## Transport framing G1 (draft)
 
@@ -151,13 +160,15 @@ codec custom.
 ## Service message dan PFS
 
 Parity `seq_no` sudah diimplementasikan sebagai bit content-related/acknowledgment.
-Aturan eksplisit yang ditulis untuk client adalah `msgs_ack`, `msg_container`,
-`msg_copy`, dan `gzip_packed` harus memakai `seq_no` genap; constructor lain tidak
-secara diam-diam diberi policy (`UnsupportedConstructor`). Tabel klasifikasi untuk
-setiap service message masih harus diverifikasi terhadap source primer dan diuji;
-jangan menganggap semua seq_no sama. Temporary auth key/PFS, binding MTProto v1,
-expiry, dan perilaku server saat kunci kedaluwarsa masih **belum diketahui secara
-live** dan belum diimplementasikan.
+Tabel 27 constructor membedakan policy outgoing dan ACK incoming. Empat wrapper
+wajib non-content pada client, tiga RPC fungsi wajib content-related, pilihan
+master prompt untuk ping/ping_delay_disconnect/http_wait/msgs_state_req tetap
+non-content, dan `msg_resend_req` memerlukan pilihan `Either` eksplisit.
+Response/notification tanpa outgoing owner yang diklaim tetap fail-closed.
+Integrasi tabel tersebut dengan session/transport masih harus diuji; jangan
+menganggap semua seq_no sama. Temporary auth key/PFS, binding MTProto v1, expiry,
+dan perilaku server saat kunci kedaluwarsa masih **belum diketahui secara live**
+dan belum diimplementasikan.
 
 Error yang hanya muncul tanpa `initConnection` atau layer terlalu lama belum
 diverifikasi; G1 harus menguji `initConnection`, layer mismatch, dan error terkait
@@ -181,11 +192,11 @@ aktual melalui RPC dan fail closed saat batas tidak diketahui.
 ## Verifikasi berikutnya
 
 G1 wajib membaca sumber primer yang dapat diakses, membuat diff layer, vektor RSA
-live yang diizinkan, vektor Obfuscated2, exact-head compile/test CI untuk dekompresi
-gzip berbatas, tabel error/service message, validasi `thumbv7em-none-eabi`, serta uji
-live yang diizinkan. Schema manual, codec non-live, gzip berbatas, dan replay window
-pada increment ini sudah ditulis; exact-head CI dan uji live tetap terpisah. Setiap
-nilai “belum diketahui” harus mempunyai rencana uji dan cadangan fail-closed.
+live yang diizinkan, vektor Obfuscated2, exact-head compile/test CI untuk edit
+policy/test terbaru, validasi `thumbv7em-none-eabi`, serta uji live yang diizinkan.
+Baseline `06fcb12…` sudah lulus CI untuk codec/gzip/replay sebelum edit tersebut;
+uji live tetap terpisah. Setiap nilai “belum diketahui” harus mempunyai rencana
+uji dan cadangan fail-closed.
 
 ## Tabel batas dan asal angka
 
@@ -201,19 +212,21 @@ nilai “belum diketahui” harus mempunyai rencana uji dan cadangan fail-closed
 | `file_reference` | belum diketahui secara praktis | konteks asal belum diimplementasikan | simpan konteks asal dan refresh saat error |
 | FLOOD_WAIT/paralelisme | belum diketahui | tidak ada angka tetap | backoff terbatas dari server + jitter terkendali |
 | Admin/bot/channel | belum diketahui | tidak diasumsikan 50 sebagai aturan current | ambil rights/config aktual dan reject overflow |
-| Message/container | body maksimum 1 MiB; container maksimum 1.020 pesan dan 1 MiB | batas lokal dari master prompt; codec dan test ditulis, bukan batas server/live | konfigurasi dapat diperketat; compile/test exact-head dan uji server masih terbuka |
-| Gzip decompression | batas target 32 MiB | implementasi streaming bertahap dan fixture batas tepat/berlebih ditulis; belum ada hasil compile/test/live | exact-head Rust test diperlukan; tidak ada klaim ketahanan live gzip bomb |
+| Message/container | body maksimum 1 MiB; container maksimum 1.020 pesan dan 1 MiB | batas lokal dari master prompt; baseline codec/test `06fcb12…` lulus CI, bukan batas server/live | konfigurasi dapat diperketat; uji server masih terbuka |
+| Gzip decompression | batas target 32 MiB | streaming bertahap dan fixture batas tepat/berlebih lulus baseline CI `06fcb12…`; live belum diuji | edit berikutnya memerlukan exact-head CI; tidak ada klaim ketahanan live gzip bomb |
 
 ## Error dan service message
 
 | Pertanyaan | Status | Rencana verifikasi/cadangan |
 | :--- | :--- | :--- |
-| Service message `content-related` | parity dan empat larangan client sudah ditulis; tabel lengkap belum final | bandingkan gotd/tdesktop primer dan buat tabel constructor/seq_no |
+| Service message `content-related` | tabel 27 constructor direkonsiliasi; response/notification tanpa outgoing owner tetap fail-closed | uji edit terbaru pada exact-head CI dan integrasi session/transport |
 | Kunci sementara kedaluwarsa saat transfer | belum diketahui live | uji PFS expiry pada server tiruan; retry dengan key baru tanpa plaintext fallback |
 | Error tanpa `initConnection` atau layer lama | belum diketahui | uji RPC server tiruan dengan varian init/layer; simpan katalog error resmi bila tersedia |
 | Bot method/access hash channel | sebagian simbol minimum terkonfirmasi | verifikasi izin aktual dan akses melalui RPC, bukan handle tebakan |
 
 Sumber primer yang telah dipin: gotd/td `fa000d40b71cadc554e5129ba2612ab11d46d9ea`,
 tdesktop `ee5819bf3913f9e61cb4135c07bb37f58798711e`, dan TDLib
-`61f2c63ee8aa0020f00d1d937b3eefb47a466767`. core.telegram.org kembali HTTP 403
-pada akses langsung; keterbatasan ini dicatat, bukan diisi dengan inferensi.
+`61f2c63ee8aa0020f00d1d937b3eefb47a466767`. Fetch langsung core.telegram.org
+(termasuk `.md`) kembali HTTP 403. Excerpt halaman resmi melalui pencarian
+digunakan hanya sebagai bukti dokumentasi dengan keterbatasan retrieval; keputusan
+policy juga diperiksa terhadap source tdesktop/gotd. Ini bukan verifikasi live.

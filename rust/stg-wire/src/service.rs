@@ -187,8 +187,13 @@ const fn constructor_policy(
 /// are `Unverified` for outgoing use, not unknown constructors. The four
 /// wrapper prohibitions and the master prompt's explicit non-content service
 /// list are shared with `mtproto::validate_non_content_seq_no` where
-/// applicable. `Either` and outgoing `Unverified` fail closed in automatic
-/// allocation; `Either` has an explicit caller-selection API.
+/// applicable. The function-section RPCs `rpc_drop_answer`, `get_future_salts`,
+/// and `destroy_session` are content-related under the official API-RPC rule.
+/// `msg_resend_req` remains an optional service query, so `Either` requires an
+/// explicit caller choice. Response/notification constructors without a
+/// claimed outgoing owner remain `Unverified`. `Either` and outgoing
+/// `Unverified` fail closed in automatic allocation; `Either` has an explicit
+/// caller-selection API.
 pub const CONSTRUCTOR_POLICIES: &[ConstructorPolicy] = &[
     constructor_policy(
         "rpc_result",
@@ -236,7 +241,7 @@ pub const CONSTRUCTOR_POLICIES: &[ConstructorPolicy] = &[
         "msg_copy",
         MSG_COPY_CONSTRUCTOR_ID,
         SeqNoPolicy::NonContentRelated,
-        IncomingAckPolicy::Unverified,
+        IncomingAckPolicy::Parity,
     ),
     constructor_policy(
         "gzip_packed",
@@ -313,19 +318,19 @@ pub const CONSTRUCTOR_POLICIES: &[ConstructorPolicy] = &[
     constructor_policy(
         "rpc_drop_answer",
         RPC_DROP_ANSWER_CONSTRUCTOR_ID,
-        SeqNoPolicy::Either,
+        SeqNoPolicy::ContentRelated,
         IncomingAckPolicy::Parity,
     ),
     constructor_policy(
         "get_future_salts",
         GET_FUTURE_SALTS_CONSTRUCTOR_ID,
-        SeqNoPolicy::Either,
+        SeqNoPolicy::ContentRelated,
         IncomingAckPolicy::Parity,
     ),
     constructor_policy(
         "destroy_session",
         DESTROY_SESSION_CONSTRUCTOR_ID,
-        SeqNoPolicy::Either,
+        SeqNoPolicy::ContentRelated,
         IncomingAckPolicy::Parity,
     ),
     constructor_policy(
@@ -993,10 +998,11 @@ pub enum BadServerSaltAction {
 }
 
 /// Plans a bad_server_salt notification without performing I/O. The caller
-/// must supply the result of its recent-send lookup. This guard is required by
-/// the official replay/salt rule and by tdesktop's `wasSent` check. gotd also
-/// updates the salt for an unsolicited notification; that reference difference
-/// remains an integration-test item rather than being hidden by this planner.
+/// must supply the result of its recent-send lookup. The official rule and
+/// tdesktop's `wasSent` check require that match before applying the salt/time
+/// correction and resending. Without a match, ignoring the notification avoids
+/// a replay-driven salt change. gotd instead stores the salt unconditionally;
+/// this project deliberately does not copy that reference divergence.
 pub fn plan_bad_server_salt(
     notification: &BadServerSalt,
     was_sent_recently: bool,
@@ -1078,6 +1084,7 @@ mod tests {
                     .all(|previous| previous.constructor_id != entry.constructor_id)
             );
             assert_eq!(seq_no_policy(entry.constructor_id), Ok(entry.policy));
+            let mut numbers = OutgoingSeqNo::new();
             match entry.policy {
                 SeqNoPolicy::ContentRelated => {
                     assert!(validate_outgoing_seq_no(entry.constructor_id, 1).is_ok());
@@ -1085,6 +1092,8 @@ mod tests {
                         validate_outgoing_seq_no(entry.constructor_id, 2),
                         Err(ServiceError::InvalidSeqNo)
                     );
+                    assert_eq!(numbers.next_for_constructor(entry.constructor_id), Ok(1));
+                    assert_eq!(numbers.content_message_count(), 1);
                 }
                 SeqNoPolicy::NonContentRelated => {
                     assert!(validate_outgoing_seq_no(entry.constructor_id, 2).is_ok());
@@ -1092,16 +1101,34 @@ mod tests {
                         validate_outgoing_seq_no(entry.constructor_id, 1),
                         Err(ServiceError::InvalidSeqNo)
                     );
+                    assert_eq!(numbers.next_for_constructor(entry.constructor_id), Ok(2));
+                    assert_eq!(numbers.content_message_count(), 0);
                 }
                 SeqNoPolicy::Either => {
                     assert!(validate_outgoing_seq_no(entry.constructor_id, 1).is_ok());
                     assert!(validate_outgoing_seq_no(entry.constructor_id, 2).is_ok());
+                    assert_eq!(
+                        numbers.next_for_constructor(entry.constructor_id),
+                        Err(ServiceError::AmbiguousSeqNoPolicy(entry.constructor_id))
+                    );
+                    assert_eq!(numbers.content_message_count(), 0);
+                    assert_eq!(numbers.next_explicit(entry.constructor_id, true), Ok(1));
+                    assert_eq!(numbers.next_explicit(entry.constructor_id, false), Ok(2));
                 }
                 SeqNoPolicy::Unverified => {
                     assert_eq!(
                         validate_outgoing_seq_no(entry.constructor_id, 2),
                         Err(ServiceError::UnverifiedConstructor(entry.constructor_id))
                     );
+                    assert_eq!(
+                        numbers.next_for_constructor(entry.constructor_id),
+                        Err(ServiceError::UnverifiedConstructor(entry.constructor_id))
+                    );
+                    assert_eq!(
+                        numbers.next_explicit(entry.constructor_id, true),
+                        Err(ServiceError::UnverifiedConstructor(entry.constructor_id))
+                    );
+                    assert_eq!(numbers.content_message_count(), 0);
                 }
             }
             match entry.incoming_ack {
@@ -1144,6 +1171,184 @@ mod tests {
     }
 
     #[test]
+    fn policy_table_matches_reviewed_classification() {
+        let expected = [
+            (
+                "rpc_result",
+                RPC_RESULT_CONSTRUCTOR_ID,
+                SeqNoPolicy::Unverified,
+                IncomingAckPolicy::Always,
+            ),
+            (
+                "rpc_answer_unknown",
+                RPC_ANSWER_UNKNOWN_CONSTRUCTOR_ID,
+                SeqNoPolicy::Unverified,
+                IncomingAckPolicy::Unverified,
+            ),
+            (
+                "rpc_answer_dropped_running",
+                RPC_ANSWER_DROPPED_RUNNING_CONSTRUCTOR_ID,
+                SeqNoPolicy::Unverified,
+                IncomingAckPolicy::Unverified,
+            ),
+            (
+                "rpc_answer_dropped",
+                RPC_ANSWER_DROPPED_CONSTRUCTOR_ID,
+                SeqNoPolicy::Unverified,
+                IncomingAckPolicy::Unverified,
+            ),
+            (
+                "new_session_created",
+                NEW_SESSION_CREATED_CONSTRUCTOR_ID,
+                SeqNoPolicy::Unverified,
+                IncomingAckPolicy::Always,
+            ),
+            (
+                "msgs_ack",
+                MSGS_ACK_CONSTRUCTOR_ID,
+                SeqNoPolicy::NonContentRelated,
+                IncomingAckPolicy::Never,
+            ),
+            (
+                "msg_container",
+                MSG_CONTAINER_CONSTRUCTOR_ID,
+                SeqNoPolicy::NonContentRelated,
+                IncomingAckPolicy::Never,
+            ),
+            (
+                "msg_copy",
+                MSG_COPY_CONSTRUCTOR_ID,
+                SeqNoPolicy::NonContentRelated,
+                IncomingAckPolicy::Parity,
+            ),
+            (
+                "gzip_packed",
+                GZIP_PACKED_CONSTRUCTOR_ID,
+                SeqNoPolicy::NonContentRelated,
+                IncomingAckPolicy::Parity,
+            ),
+            (
+                "ping",
+                PING_CONSTRUCTOR_ID,
+                SeqNoPolicy::NonContentRelated,
+                IncomingAckPolicy::Never,
+            ),
+            (
+                "ping_delay_disconnect",
+                PING_DELAY_DISCONNECT_CONSTRUCTOR_ID,
+                SeqNoPolicy::NonContentRelated,
+                IncomingAckPolicy::Never,
+            ),
+            (
+                "pong",
+                PONG_CONSTRUCTOR_ID,
+                SeqNoPolicy::Unverified,
+                IncomingAckPolicy::Never,
+            ),
+            (
+                "http_wait",
+                HTTP_WAIT_CONSTRUCTOR_ID,
+                SeqNoPolicy::NonContentRelated,
+                IncomingAckPolicy::Parity,
+            ),
+            (
+                "msgs_state_req",
+                MSGS_STATE_REQ_CONSTRUCTOR_ID,
+                SeqNoPolicy::NonContentRelated,
+                IncomingAckPolicy::Parity,
+            ),
+            (
+                "msgs_state_info",
+                MSGS_STATE_INFO_CONSTRUCTOR_ID,
+                SeqNoPolicy::Unverified,
+                IncomingAckPolicy::Never,
+            ),
+            (
+                "msgs_all_info",
+                MSGS_ALL_INFO_CONSTRUCTOR_ID,
+                SeqNoPolicy::Unverified,
+                IncomingAckPolicy::Never,
+            ),
+            (
+                "msg_detailed_info",
+                MSG_DETAILED_INFO_CONSTRUCTOR_ID,
+                SeqNoPolicy::Unverified,
+                IncomingAckPolicy::Never,
+            ),
+            (
+                "msg_new_detailed_info",
+                MSG_NEW_DETAILED_INFO_CONSTRUCTOR_ID,
+                SeqNoPolicy::Unverified,
+                IncomingAckPolicy::Never,
+            ),
+            (
+                "future_salts",
+                FUTURE_SALTS_CONSTRUCTOR_ID,
+                SeqNoPolicy::Unverified,
+                IncomingAckPolicy::Never,
+            ),
+            (
+                "bad_msg_notification",
+                BAD_MSG_NOTIFICATION_CONSTRUCTOR_ID,
+                SeqNoPolicy::Unverified,
+                IncomingAckPolicy::Never,
+            ),
+            (
+                "rpc_drop_answer",
+                RPC_DROP_ANSWER_CONSTRUCTOR_ID,
+                SeqNoPolicy::ContentRelated,
+                IncomingAckPolicy::Parity,
+            ),
+            (
+                "get_future_salts",
+                GET_FUTURE_SALTS_CONSTRUCTOR_ID,
+                SeqNoPolicy::ContentRelated,
+                IncomingAckPolicy::Parity,
+            ),
+            (
+                "destroy_session",
+                DESTROY_SESSION_CONSTRUCTOR_ID,
+                SeqNoPolicy::ContentRelated,
+                IncomingAckPolicy::Parity,
+            ),
+            (
+                "destroy_session_ok",
+                DESTROY_SESSION_OK_CONSTRUCTOR_ID,
+                SeqNoPolicy::Unverified,
+                IncomingAckPolicy::Parity,
+            ),
+            (
+                "destroy_session_none",
+                DESTROY_SESSION_NONE_CONSTRUCTOR_ID,
+                SeqNoPolicy::Unverified,
+                IncomingAckPolicy::Parity,
+            ),
+            (
+                "bad_server_salt",
+                BAD_SERVER_SALT_CONSTRUCTOR_ID,
+                SeqNoPolicy::Unverified,
+                IncomingAckPolicy::Never,
+            ),
+            (
+                "msg_resend_req",
+                MSG_RESEND_REQ_CONSTRUCTOR_ID,
+                SeqNoPolicy::Either,
+                IncomingAckPolicy::Parity,
+            ),
+        ];
+        assert_eq!(expected.len(), CONSTRUCTOR_POLICIES.len());
+        for (name, constructor_id, policy, incoming_ack) in expected {
+            let entry = CONSTRUCTOR_POLICIES
+                .iter()
+                .find(|entry| entry.constructor_id == constructor_id)
+                .unwrap_or_else(|| panic!("missing reviewed constructor {name}"));
+            assert_eq!(entry.name, name);
+            assert_eq!(entry.policy, policy, "{}", entry.name);
+            assert_eq!(entry.incoming_ack, incoming_ack, "{}", entry.name);
+        }
+    }
+
+    #[test]
     fn explicit_four_constructor_rules_agree_with_record_layer()
     -> Result<(), crate::mtproto::MtprotoError> {
         for constructor in [
@@ -1164,6 +1369,33 @@ mod tests {
     }
 
     #[test]
+    fn official_rpc_and_copy_policies_are_explicit() -> Result<(), ServiceError> {
+        for constructor in [
+            RPC_DROP_ANSWER_CONSTRUCTOR_ID,
+            GET_FUTURE_SALTS_CONSTRUCTOR_ID,
+            DESTROY_SESSION_CONSTRUCTOR_ID,
+        ] {
+            assert_eq!(seq_no_policy(constructor), Ok(SeqNoPolicy::ContentRelated));
+            assert!(validate_outgoing_seq_no(constructor, 1).is_ok());
+            assert_eq!(
+                validate_outgoing_seq_no(constructor, 2),
+                Err(ServiceError::InvalidSeqNo)
+            );
+        }
+        assert_eq!(
+            seq_no_policy(MSG_RESEND_REQ_CONSTRUCTOR_ID),
+            Ok(SeqNoPolicy::Either)
+        );
+        assert_eq!(
+            seq_no_policy(MSG_COPY_CONSTRUCTOR_ID),
+            Ok(SeqNoPolicy::NonContentRelated)
+        );
+        assert!(validate_incoming_seq_no(MSG_COPY_CONSTRUCTOR_ID, 1)?);
+        assert!(!validate_incoming_seq_no(MSG_COPY_CONSTRUCTOR_ID, 2)?);
+        Ok(())
+    }
+
+    #[test]
     fn outgoing_seq_no_allocates_content_service_and_explicit_choices() -> Result<(), ServiceError>
     {
         let mut numbers = OutgoingSeqNo::new();
@@ -1174,23 +1406,38 @@ mod tests {
         assert_eq!(numbers.next(false)?, 4);
         assert_eq!(numbers.content_message_count(), 2);
         assert_eq!(numbers.next_for_constructor(PING_CONSTRUCTOR_ID)?, 4);
+
+        for (constructor, expected) in [
+            (RPC_DROP_ANSWER_CONSTRUCTOR_ID, 5),
+            (GET_FUTURE_SALTS_CONSTRUCTOR_ID, 7),
+            (DESTROY_SESSION_CONSTRUCTOR_ID, 9),
+        ] {
+            assert_eq!(numbers.next_for_constructor(constructor)?, expected);
+        }
+        assert_eq!(numbers.content_message_count(), 5);
         assert_eq!(
-            numbers.next_for_constructor(GET_FUTURE_SALTS_CONSTRUCTOR_ID),
+            numbers.next_explicit(GET_FUTURE_SALTS_CONSTRUCTOR_ID, false),
+            Err(ServiceError::InvalidSeqNo)
+        );
+        assert_eq!(numbers.content_message_count(), 5);
+
+        assert_eq!(
+            numbers.next_for_constructor(MSG_RESEND_REQ_CONSTRUCTOR_ID),
             Err(ServiceError::AmbiguousSeqNoPolicy(
-                GET_FUTURE_SALTS_CONSTRUCTOR_ID
+                MSG_RESEND_REQ_CONSTRUCTOR_ID
             ))
         );
-        assert_eq!(numbers.content_message_count(), 2);
+        assert_eq!(numbers.content_message_count(), 5);
         assert_eq!(
-            numbers.next_explicit(GET_FUTURE_SALTS_CONSTRUCTOR_ID, true)?,
-            5
+            numbers.next_explicit(MSG_RESEND_REQ_CONSTRUCTOR_ID, true)?,
+            11
         );
         assert_eq!(
-            numbers.next_explicit(GET_FUTURE_SALTS_CONSTRUCTOR_ID, false)?,
-            6
+            numbers.next_explicit(MSG_RESEND_REQ_CONSTRUCTOR_ID, false)?,
+            12
         );
-        assert_eq!(numbers.next_api_rpc()?, 7);
-        assert_eq!(numbers.content_message_count(), 4);
+        assert_eq!(numbers.next_api_rpc()?, 13);
+        assert_eq!(numbers.content_message_count(), 7);
         assert_eq!(
             numbers.next_for_constructor(RPC_RESULT_CONSTRUCTOR_ID),
             Err(ServiceError::UnverifiedConstructor(
@@ -1253,6 +1500,25 @@ mod tests {
             ids.next(1_700_000_000_000_000_000, 0x0040_0000)?,
             0x6553_f100_0000_000c
         );
+        Ok(())
+    }
+
+    #[test]
+    fn message_id_fallback_never_emits_zero_low_word() -> Result<(), ServiceError> {
+        let mut ids = MessageIdAllocator::new();
+        let now = 1_700_000_000_999_999_999;
+        let first = ids.next(now, 0)?;
+        assert_eq!(first, 0x6553_f100_ffff_fff8);
+        let second = ids.next(now, 0)?;
+        assert_eq!(second, 0x6553_f100_ffff_fffc);
+
+        // The next aligned fallback crosses into the next second with a zero
+        // low word. The official nonzero-fraction rule requires one more step
+        // of four, even though the pinned gotd fallback does not add that guard.
+        let third = ids.next(now, 0)?;
+        assert_eq!(third, 0x6553_f101_0000_0004);
+        assert_eq!(third & 3, 0);
+        assert_ne!(third as u32, 0);
         Ok(())
     }
 

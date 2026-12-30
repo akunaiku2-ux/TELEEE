@@ -92,19 +92,18 @@ the pinned API registry because the API has a different `message` constructor. B
 gzip inflation, checksum/header/trailing validation, compressed-container validation,
 and a bounded reordered-ID replay window are written with deterministic fixtures.
 
-A local, uncompiled `stg-wire::service` draft now contains the 27-constructor policy
-table, explicit/API outgoing seq_no allocation, client msg_id allocation, bounded
-service vector and bad-message codecs, session-tagged ACK batching, and bad-salt/resend
-planners. The latest edits also tighten container msg_id validation and exact encoded
-byte accounting. These source changes have been statically formatted but have **no
-local Rust compile/test result and no new remote CI result**. The complete audited
-constructor/integration table, authorization keys, PFS/SRP, encrypted transport, and
-complete `stg-net`/`stg-lab`/`stg-probe` integration remain open. The last verified
-code head is `83bba8480757720aeb47568890e289d71f089dd8`, with `ci-core`
-`52780036136`, `ci-android-ffi` `52780036137`, and `ci-android-apk` `52780036241`
-all **SUCCESS**; those runs verify that older head only and do not make G1 complete.
-The remaining record-layer, session, network, Lab/probe, service-message, and live Test
-DC work is tracked in Issue #9. Live Test DC requires `STG_TEST_DC_ONLY=1` and explicit
+The local `stg-wire::service` draft contains the 27-constructor policy table,
+explicit/API outgoing seq_no allocation, client msg_id allocation, bounded service
+vector and bad-message codecs, session-tagged ACK batching, and bad-salt/resend
+planners. Baseline code head `06fcb12574d07c485dcc79da15d413dbba992f8b` has exact-head
+`ci-core` `52826720765`, `ci-android-ffi` `52826724992`, and `ci-android-apk`
+`52826729148`, all **SUCCESS**. Subsequent local policy/test edits are statically
+formatted and statically audited but have **no local Rust compile/test result and no
+remote CI result for those edits**. The complete response/notification outgoing-owner
+and session/integration table, authorization keys, PFS/SRP, encrypted transport, and
+complete `stg-net`/`stg-lab`/`stg-probe` integration remain open. The remaining
+record-layer, session, network, Lab/probe, service-message, and live Test DC work is
+tracked in Issue #9. Live Test DC requires `STG_TEST_DC_ONLY=1` and explicit
 authorization and remains unverified. No `core-wave1-ready` claim is made.
 
 ## G2 — Storage, PQC, cloud drive, and synchronization
@@ -160,14 +159,14 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
 
 ## Current Core coordination checkpoint
 
-- Last verified code head `83bba8480757720aeb47568890e289d71f089dd8` has exact-head
-  `ci-core` run `52780036136`, `ci-android-ffi` run `52780036137`, and
-  `ci-android-apk` run `52780036241`, all **SUCCESS**. These runs verify that code
-  head only; they do not verify a later documentation-only checkpoint.
-- The latest `service.rs`/container/ADR/spec/progress edits are a source-and-documentation
-  draft authorized for a Core-owned `[skip ci]` commit, push, and one consolidated
-  exact-head CI batch. No commit/push/run result is inferred merely from this document;
-  Status Board #2 must record the actual full SHA and run results when they exist.
+- Baseline verified code head `06fcb12574d07c485dcc79da15d413dbba992f8b` has exact-head
+  `ci-core` run `52826720765`, `ci-android-ffi` run `52826724992`, and
+  `ci-android-apk` run `52826729148`, all **SUCCESS**. These runs verify that code
+  head only; they do not verify later policy/test or documentation edits.
+- Post-baseline `service.rs` policy/test and ADR/spec/progress edits require a new
+  Core-owned `[skip ci]` commit, push, and consolidated exact-head CI batch before a
+  new **CI PASSED** claim. Status Board #2 must record the actual full SHA and run
+  results when they exist; this document does not update that external board.
 - Issue #9 tracks the remaining G1 record-layer, session, network, Lab/probe, and live
   Test DC work. Issue #8 has a CORE decision: UI composes drive/gallery views from
   paginated contract operations, and UI application cache remains distinct from the

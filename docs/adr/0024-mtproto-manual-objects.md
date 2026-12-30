@@ -1,10 +1,10 @@
 # ADR-0024: Manual MTProto service objects
 
-- Status: **G1 IMPLEMENTATION — source draft written and statically formatted;
-  exact-head remote CI and review are pending**. The new `stg-wire::service`
-  module and the latest container/ACK edits are uncompiled and unrun locally.
-  No local Rust compilation, test result, live Test DC, physical-device result,
-  or wave-ready claim is made.
+- Status: **G1 IMPLEMENTATION — baseline exact-head CI PASSED; latest local audit
+  edits are pending CI**. Baseline `06fcb12574d07c485dcc79da15d413dbba992f8b`
+  passed `ci-core`, `ci-android-ffi`, and `ci-android-apk`. Subsequent local
+  `service.rs` policy/test edits are uncompiled and unrun. No live Test DC,
+  physical-device result, or wave-ready claim is made.
 - Tanggal: 2026-12-29 UTC.
 
 ## Konteks
@@ -60,17 +60,22 @@ tidak boleh disamarkan dengan menghapus `%` secara diam-diam.
 - Policy outgoing mengikuti aturan resmi: API RPC wajib content-related dan empat
   wrapper (`msgs_ack`, `msg_container`, `msg_copy`, `gzip_packed`) wajib
   non-content. Pilihan proyek untuk ping, ping_delay_disconnect, http_wait, dan
-  msgs_state_req tetap non-content sesuai master prompt; constructor lain yang
-  belum memiliki aturan tunggal tidak ditebak. Incoming `Parity` mengikuti
-  gotd/tdesktop, sedangkan pengecualian resmi seperti `rpc_result`,
-  `new_session_created`, `future_salts`, ping/pong, dan container dicatat
-  secara eksplisit. Nested/special constructor yang belum aman tetap `Unverified`.
+  msgs_state_req tetap non-content sesuai master prompt. Constructor fungsi
+  `rpc_drop_answer`, `get_future_salts`, dan `destroy_session` kini otomatis
+  content-related. `msg_resend_req` tetap opsional/`Either` sehingga caller
+  memilih parity eksplisit. Response/notification tanpa outgoing owner yang
+  diklaim tetap `Unverified`. Incoming `msg_copy` mengikuti parity umum;
+  `rpc_answer_*` tetap `Unverified` karena hanya nested response, bukan pesan
+  terenkripsi berdiri sendiri. Pengecualian resmi seperti `rpc_result`,
+  `new_session_created`, `future_salts`, ping/pong, dan container dicatat secara
+  eksplisit.
 - `msg_id` client memakai yield bits `00`, 22-bit jitter XOR pada fraksi, low word
   nonzero, dan fallback monotonic untuk clock regression. Vektor gotd
-  `0x5bbe8e4e0000e428` dan vektor deterministik lokal ditambahkan; fallback
-  nonzero saat low word kosong adalah aturan dokumentasi resmi, bukan bukti
-  bahwa seluruh implementasi referensi identik. Server-side/yield integration
-  masih terbuka.
+  `0x5bbe8e4e0000e428` serta vektor deterministik lokal ditambahkan, termasuk
+  fallback `0x6553f100fffffff8` → `0x6553f100fffffffc` →
+  `0x6553f10100000004`. Guard nonzero saat low word kosong mengikuti aturan
+  dokumentasi resmi dan sengaja lebih ketat daripada fallback gotd. Server-side/
+  yield integration masih terbuka.
 - ACK memakai batch maksimum 16 ID atau flush 2.000 ms sebagai default lokal,
   interval diukur dari ID pertama yang pending (bukan dari idle period),
   session ID pada setiap batch, dan pembuangan queue lama saat session berubah.
@@ -88,24 +93,24 @@ tidak boleh disamarkan dengan menghapus `%` secara diam-diam.
   aksi reset/new-session ditolak sampai session owner menyelesaikan reconciliasi.
 - `bad_server_salt` planner hanya mengembalikan update+bounded resend ketika
   caller mengonfirmasi `was_sent_recently`; notifikasi yang tidak cocok diabaikan.
-  gotd yang tetap memperbarui salt untuk notifikasi tidak terduga tetap dicatat
-  sebagai perbedaan integrasi yang belum terselesaikan. Mapping kode 16/17
-  mengikuti master prompt; perilaku gotd yang memanggil `failSession` untuk
-  kode 17 juga tetap harus diuji pada integrasi, bukan disamarkan.
+  Aturan resmi dan pemeriksaan `wasSent` tdesktop mendukung guard ini. gotd yang
+  menyimpan salt tanpa pencocokan tetap dicatat sebagai divergensi referensi yang
+  sengaja tidak diadopsi proyek. Mapping kode 16/17 mengikuti master prompt;
+  perilaku gotd yang memanggil `failSession` untuk kode 17 juga tetap harus diuji
+  pada integrasi, bukan disamarkan.
 
 ## Gerbang
 
-Self-review BAB 28, `cargo fmt --check`, clippy, workspace tests, TL profiles,
-supply-chain/lockfile verification, dan `no_std` build (termasuk
-`thumbv7em-none-eabi` untuk crate murni) harus lulus pada satu batch CI remote
-exact-head. Draft ini belum memiliki hasil compile/test tersebut. Live Test DC
+Baseline `06fcb12574d07c485dcc79da15d413dbba992f8b` telah lulus batch remote
+exact-head: `ci-core` `52826720765`, `ci-android-ffi` `52826724992`, dan
+`ci-android-apk` `52826729148`, semuanya **SUCCESS**. Hasil ini tidak mencakup
+edit policy/test lokal setelah baseline. Perubahan berikutnya memerlukan commit,
+push, dan batch exact-head baru sebelum dapat diklaim **CI PASSED**. Live Test DC
 tetap memerlukan `STG_TEST_DC_ONLY=1` dan persetujuan eksplisit.
 
-Masih terbuka: audit constructor outgoing/incoming sampai tuntas, yield-bit
-server-side dan jendela waktu/bootstrap, ownership/pengiriman ACK pada integrasi,
-perbedaan batas container 1.020 versus resmi 1.024, resend-versus-ignore untuk
-bad salt pada integrasi, PFS/SRP, encrypted transport, dan integrasi
-`stg-net`/`stg-lab`/`stg-probe`. Commit `[skip ci]`, push, dan satu batch CI
-exact-head telah diotorisasi oleh pengguna; belum ada hasil CI baru yang diklaim
-pada saat draft ini ditulis. Tidak ada `core-wave1-ready`, GitHub Release, atau
-klaim G1–G5 selesai dari ADR ini.
+Masih terbuka: outgoing owner untuk response/notification yang tetap `Unverified`,
+yield-bit server-side dan jendela waktu/bootstrap, ownership/pengiriman ACK inner
+pada integrasi, perbedaan batas container 1.020 versus resmi 1.024, verifikasi
+integrasi bad salt/resend, PFS/SRP, encrypted transport, dan integrasi
+`stg-net`/`stg-lab`/`stg-probe`. Tidak ada `core-wave1-ready`, GitHub Release,
+atau klaim G1–G5 selesai dari ADR ini.
