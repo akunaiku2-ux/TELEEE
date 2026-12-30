@@ -348,10 +348,7 @@ mod tests {
             operation: "future drive operation".to_owned(),
             target_wave: "G2",
         };
-        assert!(matches!(
-            &error,
-            CoreError::NotImplemented { .. }
-        ));
+        assert!(matches!(&error, CoreError::NotImplemented { .. }));
         if let CoreError::NotImplemented {
             operation,
             target_wave,

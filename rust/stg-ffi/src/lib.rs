@@ -288,6 +288,14 @@ mod tests {
     }
 
     #[test]
+    fn panic_boundary_becomes_internal_error() {
+        let result = boundary(|| -> Result<(), StgError> {
+            std::panic::panic_any("ffi boundary test");
+        });
+        assert!(matches!(result, Err(StgError::Internal { .. })));
+    }
+
+    #[test]
     fn stable_error_mapping_preserves_rate_limit_and_metadata() {
         let error = StgError::from(CoreError::RateLimit { seconds: 9 });
         assert!(matches!(&error, StgError::RateLimit { seconds: 9, .. }));

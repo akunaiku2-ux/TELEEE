@@ -225,6 +225,9 @@ head `877c3d1` dan `193bf8b` adalah bukti historis, bukan bukti head 0.3.0 sekar
   `code`, `retry`, `action`.
 - [x] `RateLimit.seconds` tetap ada pada core dan FFI; field payload tidak dibuang
   saat pemetaan error.
+- [x] Boundary panic FFI mempunyai test `panic_boundary_becomes_internal_error`
+  yang menegaskan pemetaan ke `StgError::Internal`; eksekusi exact-head dicatat
+  di Status Board #2.
 - [x] Stub chat memakai `target_wave = G3`; downloader dan stream memakai `G2`;
   live Test DC pada lab/probe memakai `G1`. Tidak ada stub yang mengembalikan sukses
   atau membuka jaringan.
