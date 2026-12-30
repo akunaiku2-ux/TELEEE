@@ -43,6 +43,9 @@ fn run() -> Result<(), Box<dyn Error>> {
 
     let api = parse_schema(&std::fs::read_to_string(&api_path)?)?;
     let mtproto = parse_schema(&std::fs::read_to_string(&mtproto_path)?)?;
+    if api.layer != Some(stg_tl_gen::PINNED_SCHEMA_LAYER) {
+        return Err("api.tl must declare the pinned TL layer".into());
+    }
     let schemas = [&api, &mtproto];
     let mut profiles = Vec::new();
     for (feature, profile) in [

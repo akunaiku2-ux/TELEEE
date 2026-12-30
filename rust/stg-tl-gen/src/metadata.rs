@@ -70,14 +70,17 @@ fn valid_type_name(name: &str) -> bool {
 
 fn primitive_kind(name: &str) -> Option<PrimitiveKind> {
     match name {
-        "int" | "Int" => Some(PrimitiveKind::Int),
-        "long" | "Long" => Some(PrimitiveKind::Long),
-        "double" | "Double" => Some(PrimitiveKind::Double),
-        "int128" | "Int128" => Some(PrimitiveKind::Int128),
-        "int256" | "Int256" => Some(PrimitiveKind::Int256),
-        "Bool" | "bool" => Some(PrimitiveKind::Bool),
-        "string" | "String" => Some(PrimitiveKind::String),
-        "bytes" | "Bytes" => Some(PrimitiveKind::Bytes),
+        // Lowercase base types are bare on the wire. Uppercase type names
+        // remain Named descriptors so the runtime can emit/read their boxed
+        // constructor IDs instead of collapsing both forms into one type.
+        "int" => Some(PrimitiveKind::Int),
+        "long" => Some(PrimitiveKind::Long),
+        "double" => Some(PrimitiveKind::Double),
+        "int128" => Some(PrimitiveKind::Int128),
+        "int256" => Some(PrimitiveKind::Int256),
+        "Bool" => Some(PrimitiveKind::Bool),
+        "string" => Some(PrimitiveKind::String),
+        "bytes" => Some(PrimitiveKind::Bytes),
         "true" => Some(PrimitiveKind::True),
         _ => None,
     }
@@ -163,17 +166,17 @@ fn parse_type_node_depth(
     }
 
     for (prefix, boxed) in [("Vector", true), ("vector", false)] {
-        if let Some(inner) = text.strip_prefix(prefix) {
-            if inner.chars().next().is_some_and(char::is_whitespace) {
-                let inner = inner.trim();
-                if inner.is_empty() {
-                    return Err(invalid(line, "empty vector element type"));
-                }
-                return Ok(TypeNode::Vector(
-                    Box::new(parse_type_node_depth(inner, generics, line, depth + 1)?),
-                    boxed,
-                ));
+        if let Some(inner) = text.strip_prefix(prefix).filter(|inner| {
+            inner.chars().next().is_some_and(char::is_whitespace)
+        }) {
+            let inner = inner.trim();
+            if inner.is_empty() {
+                return Err(invalid(line, "empty vector element type"));
             }
+            return Ok(TypeNode::Vector(
+                Box::new(parse_type_node_depth(inner, generics, line, depth + 1)?),
+                boxed,
+            ));
         }
     }
 
@@ -241,7 +244,7 @@ impl TypeTable {
                         )?;
                     }
                     ParameterKind::Flags => {
-                        table.add(&TypeNode::Primitive(PrimitiveKind::Int), definition.line)?;
+                        table.add(&TypeNode::Named("int".to_string()), definition.line)?;
                     }
                     ParameterKind::Generic => {}
                 }
@@ -348,14 +351,14 @@ fn push_parameter(
             // marker. It is not a flags word.
             (
                 "ConstructorId",
-                table.index(&TypeNode::Primitive(PrimitiveKind::Int))?,
+                table.index(&TypeNode::Named("int".to_string()))?,
                 "",
                 u8::MAX,
             )
         }
         ParameterKind::Flags => (
             "Flags",
-            table.index(&TypeNode::Primitive(PrimitiveKind::Int))?,
+            table.index(&TypeNode::Named("int".to_string()))?,
             parameter.name.as_deref().unwrap_or(""),
             u8::MAX,
         ),
@@ -390,12 +393,18 @@ fn push_parameter(
 
 /// Generates deterministic constructor, field, flag, and type descriptors.
 /// The returned source is intended for `OUT_DIR`, never for commitment.
-pub fn generate_typed_metadata<'a>(
-    schemas: &[&'a Schema],
+pub fn generate_typed_metadata(
+    schemas: &[&Schema],
     profiles: &[SchemaProfile],
     always: &[&str],
 ) -> Result<String, SchemaError> {
     for schema in schemas {
+        if schema
+            .layer
+            .is_some_and(|layer| layer != crate::PINNED_SCHEMA_LAYER)
+        {
+            return Err(SchemaError::InvalidLayer { line: 0 });
+        }
         schema.validate(crate::CrcPolicy::Pinned)?;
     }
     let mut selected: BTreeMap<(Category, String), &Definition> = BTreeMap::new();
@@ -423,15 +432,11 @@ pub fn generate_typed_metadata<'a>(
 
     let mut ids: BTreeMap<u32, &Definition> = BTreeMap::new();
     for &definition in selected.values() {
-        if let Some(previous) = ids.insert(definition.id, definition) {
-            if previous.category != definition.category
-                || previous.name.as_str() != definition.name.as_str()
-            {
-                return Err(SchemaError::DuplicateConstructorId {
-                    id: definition.id,
-                    name: definition.name.clone(),
-                });
-            }
+        if ids.insert(definition.id, definition).is_some() {
+            return Err(SchemaError::DuplicateConstructorId {
+                id: definition.id,
+                name: definition.name.clone(),
+            });
         }
     }
 
@@ -481,6 +486,10 @@ pub fn generate_typed_metadata<'a>(
              pub parameters: &'static [GeneratedParameter],\n\
          }\n\n",
     );
+    output.push_str(&format!(
+        "pub const GENERATED_SCHEMA_LAYER: u32 = {};\n",
+        crate::PINNED_SCHEMA_LAYER
+    ));
     output.push_str(&format!(
         "pub const GENERATED_CONSTRUCTOR_COUNT: usize = {};\n",
         definitions.len()
@@ -561,9 +570,16 @@ pub fn generate_typed_metadata<'a>(
 }
 
 pub fn generated_constructor_by_id(id: u32) -> Option<&'static GeneratedConstructor> {
-    GENERATED_CONSTRUCTORS
-        .iter()
-        .find(|constructor| constructor.id == id)
+    let mut found = None;
+    for constructor in GENERATED_CONSTRUCTORS.iter() {
+        if constructor.id == id {
+            if found.is_some() {
+                return None;
+            }
+            found = Some(constructor);
+        }
+    }
+    found
 }
 
 pub fn generated_constructor_by_name(name: &str) -> Option<&'static GeneratedConstructor> {

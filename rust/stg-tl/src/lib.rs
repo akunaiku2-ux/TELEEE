@@ -18,8 +18,8 @@ mod typed;
 
 pub use generated::{
     GeneratedCategory, GeneratedConstructor, GeneratedParameter, GeneratedParameterKind,
-    GeneratedType, GeneratedTypeKind, GeneratedWireKind, generated_constructor_by_id,
-    generated_constructor_by_name, generated_type,
+    GeneratedType, GeneratedTypeKind, GeneratedWireKind, GENERATED_SCHEMA_LAYER,
+    generated_constructor_by_id, generated_constructor_by_name, generated_type,
 };
 pub use typed::{TlField, TlGenerics, TlObject};
 
@@ -106,6 +106,7 @@ pub enum TlType {
     Int128,
     Int256,
     Bool,
+    /// Void-like bare lowercase `true`; use `Named("True")` for boxed `True`.
     True,
     String,
     Bytes,
@@ -114,6 +115,9 @@ pub enum TlType {
     Named(String),
     Generic(String),
     Repeat(usize, Box<TlType>),
+    /// Any generated constructor. Dynamic scalar values use their boxed
+    /// constructor IDs; dynamic vectors use constructor-valued elements unless
+    /// a `t` binding explicitly supplies the element type.
     Object,
 }
 
@@ -149,7 +153,11 @@ pub enum TlValue<'a> {
     Int128([u8; 16]),
     Int256([u8; 32]),
     Bool(bool),
+    /// Bare lowercase `true`, or the boxed `true#3fedd339` constructor when
+    /// used through the `True`/constructor APIs.
     True,
+    /// The boxed `null#56730bcc` constructor.
+    Null,
     String(TlString<'a>),
     Bytes(&'a [u8]),
     Vector(Vec<TlValue<'a>>),
@@ -177,6 +185,7 @@ impl fmt::Debug for TlValue<'_> {
             Self::Int256(_) => formatter.write_str("Int256(<redacted>)"),
             Self::Bool(value) => formatter.debug_tuple("Bool").field(value).finish(),
             Self::True => formatter.write_str("True"),
+            Self::Null => formatter.write_str("Null"),
             Self::String(_) => formatter.write_str("String(<redacted>)"),
             Self::Bytes(_) => formatter.write_str("Bytes(<redacted>)"),
             Self::Vector(values) => formatter.debug_tuple("Vector").field(values).finish(),
@@ -234,7 +243,12 @@ impl<'a> Reader<'a> {
     }
 
     pub const fn remaining(&self) -> usize {
-        self.input.len().saturating_sub(self.position)
+        let len = if self.input.len() < self.max_bytes {
+            self.input.len()
+        } else {
+            self.max_bytes
+        };
+        len.saturating_sub(self.position)
     }
 
     pub const fn position(&self) -> usize {
@@ -247,6 +261,9 @@ impl<'a> Reader<'a> {
             .get(self.position)
             .copied()
             .ok_or(TlError::UnexpectedEof)?;
+        if self.position >= self.max_bytes {
+            return Err(TlError::AllocationTooLarge);
+        }
         self.position = self
             .position
             .checked_add(1)
@@ -298,6 +315,9 @@ impl<'a> Reader<'a> {
             .input
             .get(self.position..end)
             .ok_or(TlError::UnexpectedEof)?;
+        if end > self.max_bytes {
+            return Err(TlError::AllocationTooLarge);
+        }
         let mut output = [0_u8; N];
         output.copy_from_slice(slice);
         self.position = end;
@@ -309,6 +329,9 @@ impl<'a> Reader<'a> {
             .input
             .get(self.position)
             .ok_or(TlError::UnexpectedEof)?;
+        if self.position >= self.max_bytes {
+            return Err(TlError::AllocationTooLarge);
+        }
         if first == 0xff {
             return Err(TlError::InvalidLength);
         }
@@ -323,6 +346,9 @@ impl<'a> Reader<'a> {
             .input
             .get(self.position..header_end)
             .ok_or(TlError::UnexpectedEof)?;
+        if header_end > self.max_bytes {
+            return Err(TlError::AllocationTooLarge);
+        }
         let length = usize::from(header[1])
             .checked_add(usize::from(header[2]) << 8)
             .and_then(|value| value.checked_add(usize::from(header[3]) << 16))
@@ -366,6 +392,9 @@ impl<'a> Reader<'a> {
             .input
             .get(data_end..padded_end)
             .ok_or(TlError::UnexpectedEof)?;
+        if padded_end > self.max_bytes {
+            return Err(TlError::AllocationTooLarge);
+        }
         if padding.iter().any(|byte| *byte != 0) {
             return Err(TlError::NonZeroPadding);
         }
@@ -380,53 +409,7 @@ impl<'a> Reader<'a> {
     /// Decodes one value according to its TL type. Boxed vectors consume the
     /// vector constructor ID; bare vectors do not. Nested vectors are depth-bound.
     pub fn read_value(&mut self, ty: &TlType) -> Result<TlValue<'a>, TlError> {
-        match ty {
-            TlType::Int => self.read_i32().map(TlValue::Int),
-            TlType::Long => self.read_i64().map(TlValue::Long),
-            TlType::Double => self.read_f64().map(TlValue::Double),
-            TlType::Int128 => self.read_int128().map(TlValue::Int128),
-            TlType::Int256 => self.read_int256().map(TlValue::Int256),
-            TlType::Bool => match self.read_u32()? {
-                TL_BOOL_TRUE_CONSTRUCTOR_ID => Ok(TlValue::Bool(true)),
-                TL_BOOL_FALSE_CONSTRUCTOR_ID => Ok(TlValue::Bool(false)),
-                _ => Err(TlError::InvalidConstructor),
-            },
-            TlType::True => Ok(TlValue::True),
-            TlType::String => self.read_string().map(TlValue::String),
-            TlType::Bytes => self.read_bytes().map(TlValue::Bytes),
-            TlType::Vector(element) => self.read_vector(element, true).map(TlValue::Vector),
-            TlType::BareVector(element) => self.read_vector(element, false).map(TlValue::Vector),
-            TlType::Named(_) | TlType::Generic(_) | TlType::Repeat(_, _) | TlType::Object => {
-                self.read_value_with_generics(ty, &TlGenerics::new())
-            }
-        }
-    }
-
-    fn read_vector(&mut self, element: &TlType, boxed: bool) -> Result<Vec<TlValue<'a>>, TlError> {
-        self.enter()?;
-        let result = self.read_vector_body(element, boxed);
-        self.leave();
-        result
-    }
-
-    fn read_vector_body(
-        &mut self,
-        element: &TlType,
-        boxed: bool,
-    ) -> Result<Vec<TlValue<'a>>, TlError> {
-        if boxed && self.read_u32()? != TL_VECTOR_CONSTRUCTOR_ID {
-            return Err(TlError::InvalidConstructor);
-        }
-        let count = self.read_vector_length()?;
-        let mut values = Vec::new();
-        for _ in 0..count {
-            let value = self.read_value(element)?;
-            values
-                .try_reserve(1)
-                .map_err(|_| TlError::AllocationFailed)?;
-            values.push(value);
-        }
-        Ok(values)
+        self.read_value_with_generics(ty, &TlGenerics::new())
     }
 
     /// Reads a vector count without pre-allocating attacker-controlled capacity.
@@ -436,7 +419,7 @@ impl<'a> Reader<'a> {
             return Err(TlError::NegativeVectorLength);
         }
         let count = usize::try_from(length).map_err(|_| TlError::InvalidLength)?;
-        if count > MAX_VECTOR_ELEMENTS || count > self.remaining() {
+        if count > MAX_VECTOR_ELEMENTS {
             return Err(TlError::TooManyVectorElements);
         }
         Ok(count)
@@ -455,7 +438,9 @@ impl<'a> Reader<'a> {
     }
 
     pub fn finish(self) -> Result<(), TlError> {
-        if self.remaining() == 0 {
+        if self.input.len() > self.max_bytes {
+            Err(TlError::AllocationTooLarge)
+        } else if self.remaining() == 0 {
             Ok(())
         } else {
             Err(TlError::TrailingBytes)
@@ -598,65 +583,7 @@ impl Writer {
     /// Encodes one value according to its TL type. The value variant must match
     /// the requested type; vector nesting uses the same depth bound as decoding.
     pub fn write_value(&mut self, ty: &TlType, value: &TlValue<'_>) -> Result<(), TlError> {
-        match (ty, value) {
-            (TlType::Int, TlValue::Int(value)) => self.write_i32(*value),
-            (TlType::Long, TlValue::Long(value)) => self.write_i64(*value),
-            (TlType::Double, TlValue::Double(value)) => self.write_f64(*value),
-            (TlType::Int128, TlValue::Int128(value)) => self.write_int128(value),
-            (TlType::Int256, TlValue::Int256(value)) => self.write_int256(value),
-            (TlType::Bool, TlValue::Bool(value)) => {
-                let id = if *value {
-                    TL_BOOL_TRUE_CONSTRUCTOR_ID
-                } else {
-                    TL_BOOL_FALSE_CONSTRUCTOR_ID
-                };
-                self.write_u32(id)
-            }
-            (TlType::True, TlValue::True) => Ok(()),
-            (TlType::String, TlValue::String(value)) => self.write_bytes(value.as_bytes()),
-            (TlType::Bytes, TlValue::Bytes(value)) => self.write_bytes(value),
-            (TlType::Vector(element), TlValue::Vector(values)) => {
-                self.write_vector(element, values, true)
-            }
-            (TlType::BareVector(element), TlValue::Vector(values)) => {
-                self.write_vector(element, values, false)
-            }
-            (TlType::Named(_) | TlType::Generic(_) | TlType::Repeat(_, _) | TlType::Object, _) => {
-                self.write_value_with_generics(ty, value, &TlGenerics::new())
-            }
-            _ => Err(TlError::TypeMismatch),
-        }
-    }
-
-    fn write_vector(
-        &mut self,
-        element: &TlType,
-        values: &[TlValue<'_>],
-        boxed: bool,
-    ) -> Result<(), TlError> {
-        self.enter()?;
-        let result = if boxed {
-            match self.write_u32(TL_VECTOR_CONSTRUCTOR_ID) {
-                Ok(()) => self.write_vector_body(element, values),
-                Err(error) => Err(error),
-            }
-        } else {
-            self.write_vector_body(element, values)
-        };
-        self.leave();
-        result
-    }
-
-    fn write_vector_body(
-        &mut self,
-        element: &TlType,
-        values: &[TlValue<'_>],
-    ) -> Result<(), TlError> {
-        self.write_vector_length(values.len())?;
-        for value in values {
-            self.write_value(element, value)?;
-        }
-        Ok(())
+        self.write_value_with_generics(ty, value, &TlGenerics::new())
     }
 
     pub(crate) fn enter(&mut self) -> Result<(), TlError> {

@@ -9,7 +9,8 @@ use alloc::vec::Vec;
 
 use super::generated::{
     GeneratedCategory, GeneratedConstructor, GeneratedParameterKind, GeneratedType,
-    GeneratedTypeKind, GeneratedWireKind, generated_constructor_by_id, generated_type,
+    GeneratedTypeKind, GeneratedWireKind, generated_constructor_by_id,
+    generated_constructor_by_name, generated_type,
 };
 use super::{
     Reader, TlError, TlType, TlValue, Writer, MAX_VECTOR_ELEMENTS, TL_BOOL_FALSE_CONSTRUCTOR_ID,
@@ -121,16 +122,152 @@ fn is_conditional(parameter: &super::GeneratedParameter) -> bool {
     parameter.flag_index != u8::MAX
 }
 
+fn is_bare_named_type(name: &str) -> bool {
+    name.rsplit('.')
+        .next()
+        .and_then(|part| part.chars().next())
+        .is_some_and(|character| character.is_ascii_lowercase())
+}
+
+fn minimum_named_size(name: &str) -> usize {
+    match name {
+        // Bare, zero-field constructors consume no bytes.
+        "true" | "null" | "boolTrue" | "boolFalse" => 0,
+        // Bare base and fixed primitive constructors.
+        "int" => 4,
+        "long" | "double" => 8,
+        "int128" => 16,
+        "int256" => 32,
+        "string" | "bytes" | "vector" => 4,
+        // Boxed primitive and built-in constructor forms include their ID.
+        "Int" => 8,
+        "Long" | "Double" => 12,
+        "Int128" => 20,
+        "Int256" => 36,
+        "String" | "Bytes" => 8,
+        "True" | "Null" | "Bool" => 4,
+        "Vector" => 8,
+        // A bare ordinary constructor has no ID. One byte is a conservative
+        // feasibility lower bound; the vector loop also rejects zero-progress
+        // elements, so an empty bare constructor cannot cause allocation DoS.
+        _ if is_bare_named_type(name) => 1,
+        // An abstract boxed type always starts with a constructor ID.
+        _ => 4,
+    }
+}
+
+fn minimum_dynamic_size(
+    ty: &TlType,
+    generics: &TlGenerics,
+    depth: usize,
+) -> Result<usize, TlError> {
+    if depth > 64 {
+        return Err(TlError::DepthExceeded);
+    }
+    match ty {
+        TlType::Int => Ok(4),
+        TlType::Long | TlType::Double => Ok(8),
+        TlType::Int128 => Ok(16),
+        TlType::Int256 => Ok(32),
+        TlType::Bool => Ok(4),
+        TlType::True => Ok(0),
+        TlType::String | TlType::Bytes => Ok(4),
+        TlType::Vector(_) => Ok(8),
+        TlType::BareVector(_) => Ok(4),
+        TlType::Named(name) => Ok(minimum_named_size(name)),
+        TlType::Generic(name) => {
+            let bound = generics.get(name).ok_or(TlError::MissingGeneric)?;
+            minimum_dynamic_size(bound, generics, depth + 1)
+        }
+        TlType::Repeat(count, element) => minimum_dynamic_size(element, generics, depth + 1)?
+            .checked_mul(*count)
+            .ok_or(TlError::LengthOverflow),
+        TlType::Object => Ok(4),
+    }
+}
+
+fn minimum_generated_size(
+    index: u32,
+    generics: &TlGenerics,
+    depth: usize,
+) -> Result<usize, TlError> {
+    if depth > 64 {
+        return Err(TlError::DepthExceeded);
+    }
+    let ty = type_at(index)?;
+    match ty.kind {
+        GeneratedTypeKind::Int => Ok(4),
+        GeneratedTypeKind::Long | GeneratedTypeKind::Double => Ok(8),
+        GeneratedTypeKind::Int128 => Ok(16),
+        GeneratedTypeKind::Int256 => Ok(32),
+        GeneratedTypeKind::Bool => Ok(4),
+        GeneratedTypeKind::String | GeneratedTypeKind::Bytes => Ok(4),
+        GeneratedTypeKind::True => Ok(0),
+        GeneratedTypeKind::Named => Ok(minimum_named_size(ty.name)),
+        GeneratedTypeKind::Vector => Ok(8),
+        GeneratedTypeKind::BareVector | GeneratedTypeKind::VectorBody => Ok(4),
+        GeneratedTypeKind::Generic => {
+            let bound = generics.get(ty.name).ok_or(TlError::MissingGeneric)?;
+            minimum_dynamic_size(bound, generics, depth + 1)
+        }
+        GeneratedTypeKind::Repeat => minimum_generated_size(ty.element, generics, depth + 1)?
+            .checked_mul(ty.repeat)
+            .ok_or(TlError::LengthOverflow),
+    }
+}
+
+fn ensure_vector_write_feasible(count: usize, element_size: usize) -> Result<(), TlError> {
+    if element_size == 0 && count != 0 {
+        // A non-empty vector of void-like values would allocate without
+        // consuming input. Empty vectors are harmless; positive counts are
+        // rejected rather than allowing an unbounded zero-progress loop.
+        Err(TlError::TooManyVectorElements)
+    } else {
+        Ok(())
+    }
+}
+
+fn ensure_vector_feasible(
+    count: usize,
+    element_size: usize,
+    remaining: usize,
+) -> Result<(), TlError> {
+    ensure_vector_write_feasible(count, element_size)?;
+    let required = count
+        .checked_mul(element_size)
+        .ok_or(TlError::TooManyVectorElements)?;
+    if required > remaining {
+        Err(TlError::TooManyVectorElements)
+    } else {
+        Ok(())
+    }
+}
+
+fn ensure_object_constructor(
+    constructor: &GeneratedConstructor,
+) -> Result<(), TlError> {
+    if constructor.wire != GeneratedWireKind::Constructor
+        || matches!(
+            constructor.name,
+            "boolTrue" | "boolFalse" | "true" | "null" | "vector"
+        )
+    {
+        Err(TlError::UnsupportedType)
+    } else {
+        Ok(())
+    }
+}
+
 fn primitive_result_matches(kind: GeneratedTypeKind, name: &str) -> bool {
     match kind {
-        GeneratedTypeKind::Int => matches!(name, "Int" | "int"),
-        GeneratedTypeKind::Long => matches!(name, "Long" | "long"),
-        GeneratedTypeKind::Double => matches!(name, "Double" | "double"),
-        GeneratedTypeKind::Int128 => matches!(name, "Int128" | "int128"),
-        GeneratedTypeKind::Int256 => matches!(name, "Int256" | "int256"),
-        GeneratedTypeKind::Bool => matches!(name, "Bool" | "bool"),
-        GeneratedTypeKind::String => matches!(name, "String" | "string"),
-        GeneratedTypeKind::Bytes => matches!(name, "Bytes" | "bytes"),
+        GeneratedTypeKind::Int => name == "int",
+        GeneratedTypeKind::Long => name == "long",
+        GeneratedTypeKind::Double => name == "double",
+        GeneratedTypeKind::Int128 => name == "int128",
+        GeneratedTypeKind::Int256 => name == "int256",
+        GeneratedTypeKind::Bool => name == "Bool",
+        GeneratedTypeKind::String => name == "string",
+        GeneratedTypeKind::Bytes => name == "bytes",
         GeneratedTypeKind::True => name == "true",
         _ => false,
     }
@@ -149,15 +286,15 @@ fn bound_result_matches(
         TlType::Named(candidate) => {
             candidate.as_str() == "Object" || candidate.as_str() == name
         }
-        TlType::Int => primitive_result_matches(GeneratedTypeKind::Int, name),
-        TlType::Long => primitive_result_matches(GeneratedTypeKind::Long, name),
-        TlType::Double => primitive_result_matches(GeneratedTypeKind::Double, name),
-        TlType::Int128 => primitive_result_matches(GeneratedTypeKind::Int128, name),
-        TlType::Int256 => primitive_result_matches(GeneratedTypeKind::Int256, name),
-        TlType::Bool => primitive_result_matches(GeneratedTypeKind::Bool, name),
+        TlType::Int => name == "int",
+        TlType::Long => name == "long",
+        TlType::Double => name == "double",
+        TlType::Int128 => name == "int128",
+        TlType::Int256 => name == "int256",
+        TlType::Bool => name == "Bool",
         TlType::True => name == "true",
-        TlType::String => primitive_result_matches(GeneratedTypeKind::String, name),
-        TlType::Bytes => primitive_result_matches(GeneratedTypeKind::Bytes, name),
+        TlType::String => name == "string",
+        TlType::Bytes => name == "bytes",
         TlType::Vector(_) => name == "Vector",
         TlType::BareVector(_) => name == "vector",
         TlType::Generic(generic) => generics.get(generic).is_some_and(|bound| {
@@ -180,14 +317,21 @@ fn result_matches(
     let Ok(result) = type_at(constructor.result_type) else {
         return false;
     };
+    if constructor.name == name
+        || (result.kind != GeneratedTypeKind::Generic && constructor.result_name == name)
+    {
+        return true;
+    }
     match result.kind {
         GeneratedTypeKind::Named => result.name == name,
         GeneratedTypeKind::Generic => generics.get(result.name).is_some_and(|bound| {
             bound_result_matches(bound, name, generics, 0)
         }),
-        GeneratedTypeKind::Vector => name == "Vector",
-        GeneratedTypeKind::BareVector => name == "vector",
-        GeneratedTypeKind::VectorBody => name == "VectorBody",
+        GeneratedTypeKind::Vector => name == "Vector" || constructor.result_name == name,
+        GeneratedTypeKind::BareVector => name == "vector" || constructor.result_name == name,
+        GeneratedTypeKind::VectorBody => {
+            name == "VectorBody" || constructor.result_name == name
+        }
         kind => primitive_result_matches(kind, name),
     }
 }
@@ -273,7 +417,7 @@ fn computed_flag_masks(
         let is_true = generated_true(parameter.type_index, generics, 0)?;
         let present = if is_true {
             match value {
-                Some(TlValue::Bool(true) | TlValue::True) => true,
+                Some(TlValue::Bool(true)) | Some(TlValue::True) => true,
                 Some(TlValue::Bool(false)) | None => false,
                 Some(_) => return Err(TlError::TypeMismatch),
             }
@@ -394,9 +538,7 @@ impl<'a> Reader<'a> {
         constructor: &'static GeneratedConstructor,
         generics: &TlGenerics,
     ) -> Result<TlObject<'a>, TlError> {
-        if constructor.wire != GeneratedWireKind::Constructor || constructor.name == "vector" {
-            return Err(TlError::UnsupportedType);
-        }
+        ensure_object_constructor(constructor)?;
         let id = self.read_u32()?;
         let actual = generated_constructor_by_id(id).ok_or(TlError::InvalidConstructor)?;
         if actual.id != constructor.id || actual.name != constructor.name {
@@ -450,13 +592,14 @@ impl<'a> Reader<'a> {
             "boolTrue" => Ok(TlValue::Bool(true)),
             "boolFalse" => Ok(TlValue::Bool(false)),
             "true" => Ok(TlValue::True),
+            "null" => Ok(TlValue::Null),
             "vector" => self
                 .read_vector_constructor_body(generics)
                 .map(TlValue::Vector),
             _ if constructor.wire == GeneratedWireKind::Constructor => self
                 .read_constructor_body_inner(constructor, generics)
                 .map(TlValue::Object),
-            _ => Err(TlError::UnsupportedType),
+            _ => self.read_primitive_constructor(constructor),
         }
     }
 
@@ -520,9 +663,15 @@ impl<'a> Reader<'a> {
             return Err(TlError::InvalidConstructor);
         }
         let count = self.read_vector_length()?;
+        let element_size = minimum_dynamic_size(element, generics, 0)?;
+        ensure_vector_feasible(count, element_size, self.remaining())?;
         let mut values = Vec::new();
         for _ in 0..count {
+            let before = self.position();
             let value = self.read_value_with_generics(element, generics)?;
+            if self.position() == before {
+                return Err(TlError::TooManyVectorElements);
+            }
             values
                 .try_reserve(1)
                 .map_err(|_| TlError::AllocationFailed)?;
@@ -540,9 +689,15 @@ impl<'a> Reader<'a> {
         if count == 0 || count > MAX_VECTOR_ELEMENTS {
             return Err(TlError::InvalidRepeatLength);
         }
+        let element_size = minimum_dynamic_size(element, generics, 0)?;
+        ensure_vector_feasible(count, element_size, self.remaining())?;
         let mut values = Vec::new();
         for _ in 0..count {
+            let before = self.position();
             let value = self.read_value_with_generics(element, generics)?;
+            if self.position() == before {
+                return Err(TlError::TooManyVectorElements);
+            }
             values
                 .try_reserve(1)
                 .map_err(|_| TlError::AllocationFailed)?;
@@ -576,50 +731,95 @@ impl<'a> Reader<'a> {
         self.read_constructor_body_value(constructor, generics)
     }
 
+    fn read_bare_constructor_value(
+        &mut self,
+        constructor: &'static GeneratedConstructor,
+        generics: &TlGenerics,
+    ) -> Result<TlValue<'a>, TlError> {
+        if constructor.category != GeneratedCategory::Type {
+            return Err(TlError::InvalidResultType);
+        }
+        // A lowercase constructor used as a type denotes its bare form: the
+        // constructor ID is implied and only the body is present on the wire.
+        self.read_constructor_body_value(constructor, generics)
+    }
+
     fn read_named_inner_mode(
         &mut self,
         name: &str,
         generics: &TlGenerics,
         allow_functions: bool,
     ) -> Result<TlValue<'a>, TlError> {
-        match name {
-            "Int" => self.read_i32().map(TlValue::Int),
-            "Long" => self.read_i64().map(TlValue::Long),
-            "Double" => self.read_f64().map(TlValue::Double),
-            "Int128" => self.read_int128().map(TlValue::Int128),
-            "Int256" => self.read_int256().map(TlValue::Int256),
-            "Bool" => {
-                let id = self.read_u32()?;
-                match id {
-                    TL_BOOL_TRUE_CONSTRUCTOR_ID => Ok(TlValue::Bool(true)),
-                    TL_BOOL_FALSE_CONSTRUCTOR_ID => Ok(TlValue::Bool(false)),
-                    _ => self.read_named_constructor(name, generics, allow_functions, id),
-                }
-            }
-            "String" => self.read_string().map(TlValue::String),
-            "Bytes" => self.read_bytes().map(TlValue::Bytes),
-            "true" => self.read_true(),
-            "True" => {
-                let id = self.read_u32()?;
-                if id == TL_TRUE_CONSTRUCTOR_ID {
-                    Ok(TlValue::True)
-                } else {
-                    self.read_named_constructor(name, generics, allow_functions, id)
-                }
-            }
-            "Object" => self.read_any_inner(generics),
-            _ => {
-                let id = self.read_u32()?;
-                self.read_named_constructor(name, generics, allow_functions, id)
-            }
+        if name == "Object" {
+            return self.read_any_inner(generics);
         }
+        if name == "Vector" {
+            let id = self.read_u32()?;
+            let constructor =
+                generated_constructor_by_id(id).ok_or(TlError::InvalidConstructor)?;
+            if constructor.name != "vector" {
+                return Err(TlError::InvalidResultType);
+            }
+            if generics.get("t").is_some() {
+                return self
+                    .read_vector_constructor_body(generics)
+                    .map(TlValue::Vector);
+            }
+            return self
+                .read_dynamic_object_vector_body(generics)
+                .map(TlValue::Vector);
+        }
+        if is_bare_named_type(name) {
+            let constructor =
+                generated_constructor_by_name(name).ok_or(TlError::InvalidConstructor)?;
+            if constructor.category == GeneratedCategory::Function {
+                if !allow_functions {
+                    return Err(TlError::InvalidResultType);
+                }
+                // RPC functions are always boxed requests, even though their
+                // constructor names begin with a lowercase letter.
+                let id = self.read_u32()?;
+                return self.read_named_constructor(name, generics, true, id);
+            }
+            return self.read_bare_constructor_value(constructor, generics);
+        }
+        // Uppercase type names are boxed. The constructor ID selects the
+        // concrete constructor and result_matches checks its abstract type.
+        let id = self.read_u32()?;
+        self.read_named_constructor(name, generics, allow_functions, id)
     }
 
     fn read_any_inner(&mut self, generics: &TlGenerics) -> Result<TlValue<'a>, TlError> {
         let id = self.read_u32()?;
         let constructor =
             generated_constructor_by_id(id).ok_or(TlError::InvalidConstructor)?;
+        if constructor.name == "vector" && generics.get("t").is_none() {
+            return self
+                .read_dynamic_object_vector_body(generics)
+                .map(TlValue::Vector);
+        }
         self.read_constructor_body_value(constructor, generics)
+    }
+
+    fn read_dynamic_object_vector_body(
+        &mut self,
+        generics: &TlGenerics,
+    ) -> Result<Vec<TlValue<'a>>, TlError> {
+        let count = self.read_vector_length()?;
+        ensure_vector_feasible(count, 4, self.remaining())?;
+        let mut values = Vec::new();
+        for _ in 0..count {
+            let before = self.position();
+            let value = self.read_value_with_generics(&TlType::Object, generics)?;
+            if self.position() == before {
+                return Err(TlError::TooManyVectorElements);
+            }
+            values
+                .try_reserve(1)
+                .map_err(|_| TlError::AllocationFailed)?;
+            values.push(value);
+        }
+        Ok(values)
     }
 
     fn read_vector_constructor_body(
@@ -628,9 +828,15 @@ impl<'a> Reader<'a> {
     ) -> Result<Vec<TlValue<'a>>, TlError> {
         let element = generics.get("t").ok_or(TlError::MissingGeneric)?;
         let count = self.read_vector_length()?;
+        let element_size = minimum_dynamic_size(element, generics, 0)?;
+        ensure_vector_feasible(count, element_size, self.remaining())?;
         let mut values = Vec::new();
         for _ in 0..count {
+            let before = self.position();
             let value = self.read_value_with_generics(element, generics)?;
+            if self.position() == before {
+                return Err(TlError::TooManyVectorElements);
+            }
             values
                 .try_reserve(1)
                 .map_err(|_| TlError::AllocationFailed)?;
@@ -698,9 +904,15 @@ impl<'a> Reader<'a> {
             return Err(TlError::InvalidConstructor);
         }
         let count = self.read_vector_length()?;
+        let element_size = minimum_generated_size(element, generics, 0)?;
+        ensure_vector_feasible(count, element_size, self.remaining())?;
         let mut values = Vec::new();
         for _ in 0..count {
+            let before = self.position();
             let value = self.read_generated_type(element, generics)?;
+            if self.position() == before {
+                return Err(TlError::TooManyVectorElements);
+            }
             values
                 .try_reserve(1)
                 .map_err(|_| TlError::AllocationFailed)?;
@@ -719,9 +931,15 @@ impl<'a> Reader<'a> {
         if count == 0 || count > MAX_VECTOR_ELEMENTS {
             return Err(TlError::InvalidRepeatLength);
         }
+        let element_size = minimum_generated_size(ty.element, generics, 0)?;
+        ensure_vector_feasible(count, element_size, self.remaining())?;
         let mut values = Vec::new();
         for _ in 0..count {
+            let before = self.position();
             let value = self.read_generated_type(ty.element, generics)?;
+            if self.position() == before {
+                return Err(TlError::TooManyVectorElements);
+            }
             values
                 .try_reserve(1)
                 .map_err(|_| TlError::AllocationFailed)?;
@@ -735,6 +953,7 @@ impl<'a> Reader<'a> {
         constructor: &'static GeneratedConstructor,
         generics: &TlGenerics,
     ) -> Result<TlObject<'a>, TlError> {
+        ensure_object_constructor(constructor)?;
         let allowed = allowed_flags(constructor)?;
         let mut masks: BTreeMap<&'static str, u32> = BTreeMap::new();
         let mut fields = Vec::new();
@@ -876,11 +1095,7 @@ impl Writer {
         object: &TlObject<'_>,
         generics: &TlGenerics,
     ) -> Result<(), TlError> {
-        if object.constructor.wire != GeneratedWireKind::Constructor
-            || object.constructor.name == "vector"
-        {
-            return Err(TlError::UnsupportedType);
-        }
+        ensure_object_constructor(object.constructor)?;
         // Validate the complete field set before emitting any bytes.
         computed_flag_masks(object, generics)?;
         self.write_u32(object.constructor.id)?;
@@ -893,30 +1108,82 @@ impl Writer {
         value: &TlValue<'_>,
         generics: &TlGenerics,
     ) -> Result<(), TlError> {
+        // Primitive and fixed primitive constructors expose their bare payload
+        // through this API. Ordinary and special constructors are boxed here;
+        // named bare types use write_constructor_value_mode directly.
+        let boxed = constructor.wire == GeneratedWireKind::Constructor;
+        self.write_constructor_value_mode(constructor, value, generics, boxed)
+    }
+
+    fn write_constructor_value_mode(
+        &mut self,
+        constructor: &'static GeneratedConstructor,
+        value: &TlValue<'_>,
+        generics: &TlGenerics,
+        boxed: bool,
+    ) -> Result<(), TlError> {
         match constructor.wire {
             GeneratedWireKind::Primitive | GeneratedWireKind::FixedPrimitive => {
+                if boxed {
+                    self.write_u32(constructor.id)?;
+                }
                 self.write_primitive_constructor(constructor, value)
             }
-            GeneratedWireKind::Constructor => {
-                if constructor.name == "boolTrue" && matches!(value, TlValue::Bool(true)) {
-                    return self.write_u32(constructor.id);
+            GeneratedWireKind::Constructor => match constructor.name {
+                "boolTrue" => {
+                    if !matches!(value, TlValue::Bool(true)) {
+                        return Err(TlError::TypeMismatch);
+                    }
+                    if boxed {
+                        self.write_u32(constructor.id)
+                    } else {
+                        Ok(())
+                    }
                 }
-                if constructor.name == "boolFalse" && matches!(value, TlValue::Bool(false)) {
-                    return self.write_u32(constructor.id);
+                "boolFalse" => {
+                    if !matches!(value, TlValue::Bool(false)) {
+                        return Err(TlError::TypeMismatch);
+                    }
+                    if boxed {
+                        self.write_u32(constructor.id)
+                    } else {
+                        Ok(())
+                    }
                 }
-                if constructor.name == "true" && matches!(value, TlValue::True) {
-                    return self.write_u32(constructor.id);
+                "true" => {
+                    if !matches!(value, TlValue::True) {
+                        return Err(TlError::TypeMismatch);
+                    }
+                    if boxed {
+                        self.write_u32(constructor.id)
+                    } else {
+                        Ok(())
+                    }
                 }
-                if constructor.name == "vector" {
+                "null" => {
+                    if !matches!(value, TlValue::Null) {
+                        return Err(TlError::TypeMismatch);
+                    }
+                    if boxed {
+                        self.write_u32(constructor.id)
+                    } else {
+                        Ok(())
+                    }
+                }
+                "vector" => {
                     let TlValue::Vector(values) = value else {
                         return Err(TlError::TypeMismatch);
                     };
                     if generics.get("t").is_none() {
                         return Err(TlError::MissingGeneric);
                     }
-                    self.write_u32(constructor.id)?;
+                    if boxed {
+                        self.write_u32(constructor.id)?;
+                    }
                     self.write_vector_constructor_body(values, generics)
-                } else {
+                }
+                _ => {
+                    ensure_object_constructor(constructor)?;
                     let TlValue::Object(object) = value else {
                         return Err(TlError::TypeMismatch);
                     };
@@ -924,10 +1191,12 @@ impl Writer {
                         return Err(TlError::TypeMismatch);
                     }
                     computed_flag_masks(object, generics)?;
-                    self.write_u32(constructor.id)?;
+                    if boxed {
+                        self.write_u32(constructor.id)?;
+                    }
                     self.write_constructor_body_inner(object, generics)
                 }
-            }
+            },
         }
     }
 
@@ -1011,12 +1280,18 @@ impl Writer {
         generics: &TlGenerics,
         boxed: bool,
     ) -> Result<(), TlError> {
+        let element_size = minimum_dynamic_size(element, generics, 0)?;
+        ensure_vector_write_feasible(values.len(), element_size)?;
         if boxed {
             self.write_u32(TL_VECTOR_CONSTRUCTOR_ID)?;
         }
         self.write_vector_length(values.len())?;
         for value in values {
+            let before = self.as_slice().len();
             self.write_value_with_generics(element, value, generics)?;
+            if self.as_slice().len() == before {
+                return Err(TlError::TooManyVectorElements);
+            }
         }
         Ok(())
     }
@@ -1031,21 +1306,42 @@ impl Writer {
         if count == 0 || count > MAX_VECTOR_ELEMENTS || values.len() != count {
             return Err(TlError::InvalidRepeatLength);
         }
+        let element_size = minimum_dynamic_size(element, generics, 0)?;
+        ensure_vector_write_feasible(values.len(), element_size)?;
         for value in values {
+            let before = self.as_slice().len();
             self.write_value_with_generics(element, value, generics)?;
+            if self.as_slice().len() == before {
+                return Err(TlError::TooManyVectorElements);
+            }
         }
         Ok(())
     }
 
-    fn write_any_value(
+    fn write_boxed_primitive(
         &mut self,
+        name: &str,
         value: &TlValue<'_>,
-        generics: &TlGenerics,
     ) -> Result<(), TlError> {
-        self.enter()?;
-        let result = self.write_any_value_inner(value, generics);
-        self.leave();
-        result
+        let constructor = generated_constructor_by_name(name).ok_or(TlError::InvalidConstructor)?;
+        if constructor.wire == GeneratedWireKind::Constructor {
+            return Err(TlError::UnsupportedType);
+        }
+        let valid = match (constructor.name, value) {
+            ("int", TlValue::Int(_))
+            | ("long", TlValue::Long(_))
+            | ("double", TlValue::Double(_))
+            | ("int128", TlValue::Int128(_))
+            | ("int256", TlValue::Int256(_))
+            | ("string", TlValue::String(_))
+            | ("bytes", TlValue::Bytes(_)) => true,
+            _ => false,
+        };
+        if !valid {
+            return Err(TlError::TypeMismatch);
+        }
+        self.write_u32(constructor.id)?;
+        self.write_primitive_constructor(constructor, value)
     }
 
     fn write_any_value_inner(
@@ -1054,21 +1350,34 @@ impl Writer {
         generics: &TlGenerics,
     ) -> Result<(), TlError> {
         match value {
-            TlValue::Int(value) => self.write_i32(*value),
-            TlValue::Long(value) => self.write_i64(*value),
-            TlValue::Double(value) => self.write_f64(*value),
-            TlValue::Int128(value) => self.write_int128(value),
-            TlValue::Int256(value) => self.write_int256(value),
+            TlValue::Int(_) => self.write_boxed_primitive("int", value),
+            TlValue::Long(_) => self.write_boxed_primitive("long", value),
+            TlValue::Double(_) => self.write_boxed_primitive("double", value),
+            TlValue::Int128(_) => self.write_boxed_primitive("int128", value),
+            TlValue::Int256(_) => self.write_boxed_primitive("int256", value),
             TlValue::Bool(value) => self.write_bool(*value),
             TlValue::True => self.write_boxed_true(),
-            TlValue::String(value) => self.write_bytes(value.as_bytes()),
-            TlValue::Bytes(value) => self.write_bytes(value),
+            TlValue::Null => {
+                let constructor =
+                    generated_constructor_by_name("null").ok_or(TlError::InvalidConstructor)?;
+                self.write_u32(constructor.id)
+            }
+            TlValue::String(_) => self.write_boxed_primitive("string", value),
+            TlValue::Bytes(_) => self.write_boxed_primitive("bytes", value),
             TlValue::Object(object) => self.write_object_full_inner(object, generics),
             TlValue::Vector(values) => {
                 self.write_u32(TL_VECTOR_CONSTRUCTOR_ID)?;
-                self.write_vector_length(values.len())?;
-                for value in values {
-                    self.write_any_value(value, generics)?;
+                if generics.get("t").is_some() {
+                    self.write_vector_constructor_body(values, generics)?;
+                } else {
+                    self.write_vector_length(values.len())?;
+                    for value in values {
+                        let before = self.as_slice().len();
+                        self.write_value_with_generics(&TlType::Object, value, generics)?;
+                        if self.as_slice().len() == before {
+                            return Err(TlError::TooManyVectorElements);
+                        }
+                    }
                 }
                 Ok(())
             }
@@ -1091,31 +1400,66 @@ impl Writer {
         generics: &TlGenerics,
         allow_functions: bool,
     ) -> Result<(), TlError> {
-        match (name, value) {
-            ("Int", TlValue::Int(value)) => self.write_i32(*value),
-            ("Long", TlValue::Long(value)) => self.write_i64(*value),
-            ("Double", TlValue::Double(value)) => self.write_f64(*value),
-            ("Int128", TlValue::Int128(value)) => self.write_int128(value),
-            ("Int256", TlValue::Int256(value)) => self.write_int256(value),
-            ("Bool", TlValue::Bool(value)) => self.write_bool(*value),
-            ("String", TlValue::String(value)) => self.write_bytes(value.as_bytes()),
-            ("Bytes", TlValue::Bytes(value)) => self.write_bytes(value),
-            ("true", TlValue::True) => self.write_true(),
-            ("True", TlValue::True) => self.write_boxed_true(),
-            ("Object", _) => self.write_any_value_inner(value, generics),
-            _ => {
-                let TlValue::Object(object) = value else {
-                    return Err(TlError::TypeMismatch);
-                };
-                if (!allow_functions
-                    && object.constructor.category != GeneratedCategory::Type)
-                    || !result_matches(object.constructor, name, generics)
-                {
+        if name == "Object" {
+            return self.write_any_value_inner(value, generics);
+        }
+        if name == "Vector" {
+            return match value {
+                TlValue::Vector(_) => self.write_any_value_inner(value, generics),
+                _ => Err(TlError::TypeMismatch),
+            };
+        }
+        if is_bare_named_type(name) {
+            let constructor =
+                generated_constructor_by_name(name).ok_or(TlError::InvalidConstructor)?;
+            if constructor.category == GeneratedCategory::Function {
+                if !allow_functions {
                     return Err(TlError::InvalidResultType);
                 }
-                self.write_object_full_inner(object, generics)
+                // Functions are RPC requests and always retain their ID.
+                return self.write_constructor_value_mode(constructor, value, generics, true);
             }
+            // Lowercase type constructors use their bare body without an ID.
+            return self.write_constructor_value_mode(constructor, value, generics, false);
         }
+        match name {
+            "Int" => return self.write_boxed_primitive("int", value),
+            "Long" => return self.write_boxed_primitive("long", value),
+            "Double" => return self.write_boxed_primitive("double", value),
+            "Int128" => return self.write_boxed_primitive("int128", value),
+            "Int256" => return self.write_boxed_primitive("int256", value),
+            "String" => return self.write_boxed_primitive("string", value),
+            "Bytes" => return self.write_boxed_primitive("bytes", value),
+            "Bool" => {
+                if let TlValue::Bool(value) = value {
+                    return self.write_bool(*value);
+                }
+            }
+            "True" => {
+                if matches!(value, TlValue::True) {
+                    return self.write_boxed_true();
+                }
+            }
+            "Null" => {
+                if matches!(value, TlValue::Null) {
+                    let constructor = generated_constructor_by_name("null")
+                        .ok_or(TlError::InvalidConstructor)?;
+                    return self.write_constructor_value_mode(
+                        constructor, value, generics, true,
+                    );
+                }
+            }
+            _ => {}
+        }
+        let TlValue::Object(object) = value else {
+            return Err(TlError::TypeMismatch);
+        };
+        if (!allow_functions && object.constructor.category != GeneratedCategory::Type)
+            || !result_matches(object.constructor, name, generics)
+        {
+            return Err(TlError::InvalidResultType);
+        }
+        self.write_object_full_inner(object, generics)
     }
 
     fn write_vector_constructor_body(
@@ -1124,9 +1468,15 @@ impl Writer {
         generics: &TlGenerics,
     ) -> Result<(), TlError> {
         let element = generics.get("t").ok_or(TlError::MissingGeneric)?;
+        let element_size = minimum_dynamic_size(element, generics, 0)?;
+        ensure_vector_write_feasible(values.len(), element_size)?;
         self.write_vector_length(values.len())?;
         for value in values {
+            let before = self.as_slice().len();
             self.write_value_with_generics(element, value, generics)?;
+            if self.as_slice().len() == before {
+                return Err(TlError::TooManyVectorElements);
+            }
         }
         Ok(())
     }
@@ -1137,9 +1487,13 @@ impl Writer {
         value: &TlValue<'_>,
         generics: &TlGenerics,
     ) -> Result<(), TlError> {
+        let checkpoint = self.as_slice().len();
         self.enter()?;
         let result = self.write_generated_type_inner(index, value, generics);
         self.leave();
+        if result.is_err() {
+            self.truncate(checkpoint);
+        }
         result
     }
 
@@ -1191,12 +1545,18 @@ impl Writer {
         generics: &TlGenerics,
         boxed: bool,
     ) -> Result<(), TlError> {
+        let element_size = minimum_generated_size(element, generics, 0)?;
+        ensure_vector_write_feasible(values.len(), element_size)?;
         if boxed {
             self.write_u32(TL_VECTOR_CONSTRUCTOR_ID)?;
         }
         self.write_vector_length(values.len())?;
         for value in values {
+            let before = self.as_slice().len();
             self.write_generated_type(element, value, generics)?;
+            if self.as_slice().len() == before {
+                return Err(TlError::TooManyVectorElements);
+            }
         }
         Ok(())
     }
@@ -1214,8 +1574,14 @@ impl Writer {
         {
             return Err(TlError::InvalidRepeatLength);
         }
+        let element_size = minimum_generated_size(ty.element, generics, 0)?;
+        ensure_vector_write_feasible(values.len(), element_size)?;
         for value in values {
+            let before = self.as_slice().len();
             self.write_generated_type(ty.element, value, generics)?;
+            if self.as_slice().len() == before {
+                return Err(TlError::TooManyVectorElements);
+            }
         }
         Ok(())
     }
@@ -1225,6 +1591,7 @@ impl Writer {
         object: &TlObject<'_>,
         generics: &TlGenerics,
     ) -> Result<(), TlError> {
+        ensure_object_constructor(object.constructor)?;
         let masks = computed_flag_masks(object, generics)?;
         for parameter in object.constructor.parameters {
             match parameter.kind {
@@ -1257,8 +1624,8 @@ impl Writer {
                         && generated_true(parameter.type_index, generics, 0)?
                     {
                         match value {
-                            None | Some(TlValue::Bool(true) | TlValue::True) => {
-                                // No payload is written for a conditional `true`.
+                            None | Some(TlValue::Bool(true)) | Some(TlValue::True) => {
+                                // No payload or constructor ID is written for a conditional `true`.
                             }
                             Some(TlValue::Bool(false)) => {
                                 return Err(TlError::IncompleteFlagGroup);

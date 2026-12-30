@@ -1105,8 +1105,8 @@ pub fn generate_registry(schema: &Schema) -> Result<String, SchemaError> {
 
 /// Generates deterministic constructor and typed-field metadata consumed by
 /// the runtime build script. Generated source stays in `OUT_DIR`.
-pub fn generate_constructor_metadata<'a>(
-    schemas: &[&'a Schema],
+pub fn generate_constructor_metadata(
+    schemas: &[&Schema],
     profiles: &[SchemaProfile],
     always: &[&str],
 ) -> Result<String, SchemaError> {
