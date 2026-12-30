@@ -80,7 +80,8 @@ A local edit is never evidence of a passing build; only GitHub Actions runs coun
 | G0 | #20 (lint-fixes) | `52765187308` | StrongBox + locale lint errors FIXED. UniFFI Cleaner NewApi remains: lint.xml ignore path regex did not match (lint paths are globs). |
 | G0 | #21 (lint-glob) | `52767372490` | **test/lint/asmDebug/asmRelease all success**; APK uploaded; job still failure => Aggregate failed on a post-evidence step outcome (merged/sign/verify) hidden by continue-on-error conclusions. |
 | G0 | #23 (merged-gate) | `52769653295` (#22) | VERIFY PASS (signature/ABI/16KiB/zipalign all green), CI-SIGN PASS; sole failure: **merged_gate** rejects real merged manifest (permission outside allowlist — gate output now annotated). |
-| G0 | #24 (merged-gate-read) | triggered after `2299804` | merged-gate stdout emitted as annotations to name the offending permission |
+| G0 | #24 (merged-gate-read) | `52771895651` | sole violation: `uniffi/stg_ffi/stg_ffi.kt: TODO/FIXME marker present` — the merged-gate step re-scans sources AFTER CI copies generated bindings into src/main/java; generated code contains TODO text. Merged manifest permissions themselves clean. |
+| G0 | #25 (gate-generated-skip) | triggered after `b55cef4` | check_gates source scan skips CI-generated main/java/uniffi/** (+ self-test fixture); handwritten sources fully scanned |
 
 Root-cause note (run #5 evidence): the Gradle steps never executed —
 exit 127 (command not found) in all four, zero report files, no APK.
