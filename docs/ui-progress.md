@@ -69,7 +69,8 @@ A local edit is never evidence of a passing build; only GitHub Actions runs coun
 | G0 | #9 (no-wrapper) | `52742051301` | Gradle runs now. True error: applying `com.android.application` 9.4.1 fails at `com.android.internal.version-check` (Gradle 9.4.1 / JDK 17.0.21 / embedded Kotlin 2.3.0). SDK platforms 37.0+37.1 present. |
 | G0 | #10 (jdk21) | `52743221782` | JDK 21.0.13 confirmed; version-check STILL fails (same 3-line block). Root cause line (Caused by:) not yet captured. |
 | G0 | #11 (evidence+kotlin) | `52744651403` | ROOT CAUSE: `Minimum supported Gradle version is 9.6.0. Current version is 9.4.1` (AGP 9.4.1 version-check). Evidence read via run-page annotations (REST quota exhausted by watch polling; fetch_page on the run URL needs no quota). |
-| G0 | #12 (gradle96) | triggered after `3a58ce8` | setup-gradle pinned to 9.6.0 |
+| G0 | #12 (gradle96) | `52749529502` | Gradle 9.6.0 accepted (embedded Kotlin 2.3.21); version-check PASSED. Failure moved to Kotlin compilation (`CompilationErrorException`); `e:` lines not captured by old grep. |
+| G0 | #13 (evidence-v4) | triggered after `30f0a18` | `--console=plain` + `.kt:` diagnostic pattern + PR-comment full dump |
 
 Root-cause note (run #5 evidence): the Gradle steps never executed —
 exit 127 (command not found) in all four, zero report files, no APK.

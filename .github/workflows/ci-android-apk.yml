@@ -149,7 +149,7 @@ jobs:
         working-directory: app-android
         run: |
           set -o pipefail
-          gradle :app:testDebugUnitTest --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-test.log"
+          gradle :app:testDebugUnitTest --console=plain --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-test.log"
 
       - name: Gradle lint (debug)
         id: gradle_lint
@@ -157,7 +157,7 @@ jobs:
         working-directory: app-android
         run: |
           set -o pipefail
-          gradle :app:lintDebug --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-lint.log"
+          gradle :app:lintDebug --console=plain --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-lint.log"
 
       - name: Gradle assemble (debug)
         id: gradle_assemble_debug
@@ -165,7 +165,7 @@ jobs:
         working-directory: app-android
         run: |
           set -o pipefail
-          gradle :app:assembleDebug --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-assemble-debug.log"
+          gradle :app:assembleDebug --console=plain --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-assemble-debug.log"
 
       - name: Gradle assemble (release)
         id: gradle_assemble
@@ -173,7 +173,7 @@ jobs:
         working-directory: app-android
         run: |
           set -o pipefail
-          gradle :app:assembleRelease --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-assemble-release.log"
+          gradle :app:assembleRelease --console=plain --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-assemble-release.log"
 
       - name: Publish CI evidence (annotations + PR comment + summary)
         if: always()
@@ -184,42 +184,37 @@ jobs:
           LINT_OUTCOME: ${{ steps.gradle_lint.outcome }}
           ASM_DEBUG_OUTCOME: ${{ steps.gradle_assemble_debug.outcome }}
           ASM_RELEASE_OUTCOME: ${{ steps.gradle_assemble.outcome }}
-          MERGED_OUTCOME: ${{ steps.merged_gate.outcome }}
-          SIGN_OUTCOME: ${{ steps.ci_sign.outcome }}
-          VERIFY_OUTCOME: ${{ steps.apk_verify.outcome }}
         run: |
-          emit() {
-            local msg="$1"
-            msg="$(printf '%s' "$msg" | tr '%' '#')"
-            printf '%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY" || true
-            printf '::error::%s\n' "$msg"
-          }
-          emit "CI-EVIDENCE run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT test=$TEST_OUTCOME lint=$LINT_OUTCOME asmDebug=$ASM_DEBUG_OUTCOME asmRelease=$ASM_RELEASE_OUTCOME merged=$MERGED_OUTCOME sign=$SIGN_OUTCOME verify=$VERIFY_OUTCOME"
-          GEN="$(find app-android/app/build/generated/source/uniffi -name '*.kt' -print -quit)"
-          emit "gradle-bin: $(command -v gradle) | $(gradle --version 2>/dev/null | grep -E '^Gradle |^Kotlin:|^Launcher JVM:|^Daemon JVM:' | tr '\n' ' ')"
-          emit "sdk-platforms: $(ls "$ANDROID_HOME/platforms" 2>&1 | tr '\n' ' ')"
-          emit "generated-bindings: ${GEN:-NOT-FOUND}"
-          if [ -n "$GEN" ]; then
-            grep -E "^package |sealed class|class Stg|fun (initialize|shutdown|state|versionInfo|selfCheck)" "$GEN" | head -12 | while IFS= read -r line; do emit "binding: $line"; done
-          fi
-          for log in "$GITHUB_WORKSPACE"/gradle-assemble-release.log "$GITHUB_WORKSPACE"/gradle-test.log "$GITHUB_WORKSPACE"/gradle-lint.log "$GITHUB_WORKSPACE"/gradle-assemble-debug.log; do
+          EVID="$GITHUB_WORKSPACE/ci-evidence.md"
+          {
+            echo "### AGENT-UI CI evidence (run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT)"
+            echo "outcomes: test=$TEST_OUTCOME lint=$LINT_OUTCOME assembleDebug=$ASM_DEBUG_OUTCOME assembleRelease=$ASM_RELEASE_OUTCOME"
+            echo "gradle: $(gradle --version 2>/dev/null | grep -E '^Gradle |^Kotlin:|^Launcher JVM:' | tr '\n' ' ')"
+            for log in "$GITHUB_WORKSPACE"/gradle-assemble-release.log "$GITHUB_WORKSPACE"/gradle-test.log "$GITHUB_WORKSPACE"/gradle-lint.log "$GITHUB_WORKSPACE"/gradle-assemble-debug.log; do
+              [ -f "$log" ] || continue
+              echo "--- diagnostics from $(basename "$log") ---"
+              grep -E "\.kt:[0-9]+:[0-9]+|^e: |^error:" "$log" | head -40 || true
+              echo "--- causes from $(basename "$log") ---"
+              grep -E "Caused by:" "$log" | head -4 || true
+            done
+            echo "--- lint/test report tails ---"
+            for f in $(find app-android/app/build/reports -name 'lint-results-*.txt' 2>/dev/null | head -1) $(find app-android/app/build/test-results -name '*.txt' 2>/dev/null | head -3); do
+              [ -f "$f" ] || continue
+              echo "--- tail $(basename "$f") ---"
+              tail -n 10 "$f" || true
+            done
+          } > "$EVID"
+          cat "$EVID" >> "$GITHUB_STEP_SUMMARY" || true
+          emit() { printf '::error::%s\n' "$(printf '%s' "$1" | tr '%' '#')"; }
+          emit "CI-EVIDENCE run=$GITHUB_RUN_ID test=$TEST_OUTCOME lint=$LINT_OUTCOME asmDebug=$ASM_DEBUG_OUTCOME asmRelease=$ASM_RELEASE_OUTCOME"
+          grep -E "\.kt:[0-9]+:[0-9]+|^e: " "$GITHUB_WORKSPACE/gradle-assemble-release.log" 2>/dev/null | head -14 | while IFS= read -r line; do emit "asmRelease: $line"; done
+          grep -E "Caused by:" "$GITHUB_WORKSPACE/gradle-assemble-release.log" 2>/dev/null | head -3 | while IFS= read -r line; do emit "cause: $line"; done
+          for log in "$GITHUB_WORKSPACE"/gradle-test.log "$GITHUB_WORKSPACE"/gradle-lint.log "$GITHUB_WORKSPACE"/gradle-assemble-debug.log; do
             [ -f "$log" ] || continue
-            case "$(basename "$log")" in
-              gradle-assemble-release.log) WIN=6 ;;
-              *) WIN=7 ;;
-            esac
-            grep -E "Caused by:" "$log" | head -5 | while IFS= read -r line; do emit "$(basename "$log") cause: $line"; done
-            grep -A"$WIN" "What went wrong" "$log" | head -n "$((WIN + 1))" | while IFS= read -r line; do emit "$(basename "$log") wtw: $line"; done
-            grep -E "^e: |error:|> Task .*FAILED|No such file" "$log" | head -4 | while IFS= read -r line; do emit "$(basename "$log"): $line"; done
+            grep -E "\.kt:[0-9]+:[0-9]+|^e: " "$log" | head -6 | while IFS= read -r line; do emit "$(basename "$log"): $line"; done
           done
-          emit "report-files: $(find app-android/app/build/reports app-android/app/build/test-results -type f 2>/dev/null | wc -l) files"
-          find app-android/app/build/reports -name 'lint-results-*.txt' 2>/dev/null | head -1 | while IFS= read -r f; do
-            [ -f "$f" ] && grep -c "Error:" "$f" | while IFS= read -r n; do emit "lint Error count in $(basename "$f"): $n"; done
-          done
-          APK_REL="$(find app-android/app/build/outputs/apk/release -name '*.apk' 2>/dev/null | head -3 | tr '\n' ' ')"
-          emit "release-apks: ${APK_REL:-NONE}"
           if [ -n "${{ github.event.pull_request.number }}" ]; then
-            gh pr comment "${{ github.event.pull_request.number }}" --repo "$GITHUB_REPOSITORY" --body "CI evidence run $GITHUB_RUN_ID: test=$TEST_OUTCOME lint=$LINT_OUTCOME asmDebug=$ASM_DEBUG_OUTCOME asmRelease=$ASM_RELEASE_OUTCOME merged=$MERGED_OUTCOME sign=$SIGN_OUTCOME verify=$VERIFY_OUTCOME. Details in check-run annotations." 2>&1 | head -3 | while IFS= read -r line; do emit "pr-comment: $line"; done
+            gh pr comment "${{ github.event.pull_request.number }}" --repo "$GITHUB_REPOSITORY" --body-file "$EVID" 2>&1 | head -2 | while IFS= read -r line; do emit "pr-comment: $line"; done
           fi
 
       - name: Merged-manifest permission gate
