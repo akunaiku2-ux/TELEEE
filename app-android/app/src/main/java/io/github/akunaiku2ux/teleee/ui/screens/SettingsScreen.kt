@@ -300,7 +300,7 @@ fun SecurityScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
         )
         Button(
             onClick = {
-                clipboard.setPrimaryClip(AnnotatedString(vm.buildRedactedConfig()))
+                clipboard.setText(AnnotatedString(vm.buildRedactedConfig()))
                 exported = true
             },
             modifier = Modifier.fillMaxWidth(),

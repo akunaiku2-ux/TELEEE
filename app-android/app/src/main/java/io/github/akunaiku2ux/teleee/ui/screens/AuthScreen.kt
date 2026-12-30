@@ -250,7 +250,7 @@ fun AuthScreen(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             TextButton(
                                 onClick = {
-                                    vm.resetAuthPhoneStep()
+                                    vm.resetAuth()
                                     phoneTab = true
                                 },
                             ) { Text(stringResource(R.string.auth_back)) }

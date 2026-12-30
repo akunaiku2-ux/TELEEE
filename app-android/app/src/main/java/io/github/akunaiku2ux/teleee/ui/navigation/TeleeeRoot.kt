@@ -239,7 +239,7 @@ private fun SharedTextDialog() {
             confirmButton = {
                 TextButton(
                     onClick = {
-                        clipboard.setPrimaryClip(AnnotatedString(text))
+                        clipboard.setText(AnnotatedString(text))
                         app.consumeSharedText()
                     },
                 ) { Text(stringResource(R.string.common_copy)) }

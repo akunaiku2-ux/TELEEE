@@ -148,7 +148,7 @@ fun LabScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
             item {
                 Button(
                     onClick = {
-                        clipboard.setPrimaryClip(AnnotatedString(vm.buildLabReport()))
+                        clipboard.setText(AnnotatedString(vm.buildLabReport()))
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(R.string.lab_copy_report)) }

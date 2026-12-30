@@ -16,6 +16,8 @@ import io.github.akunaiku2ux.teleee.core.JobUi
 import io.github.akunaiku2ux.teleee.core.UiError
 import io.github.akunaiku2ux.teleee.core.UiState
 import io.github.akunaiku2ux.teleee.data.PrefsUi
+import io.github.akunaiku2ux.teleee.data.Environment
+import io.github.akunaiku2ux.teleee.data.ThemeMode
 import io.github.akunaiku2ux.teleee.platform.CacheDirKind
 import io.github.akunaiku2ux.teleee.platform.DirSize
 import kotlinx.coroutines.Dispatchers
@@ -190,6 +192,40 @@ class TeleeeViewModel(
             _onboarding.value = OnboardingUi(apiId = current.apiId, apiHash = "")
             initializeEngine()
         }
+    }
+
+    // --- Preference setters (persisted via Prefs; secrets never stored) ---
+
+    fun selectEnvironment(environment: Environment) {
+        viewModelScope.launch { app.prefs.setEnvironment(environment) }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        viewModelScope.launch { app.prefs.setThemeMode(mode) }
+    }
+
+    fun setDynamicColor(enabled: Boolean) {
+        viewModelScope.launch { app.prefs.setDynamicColor(enabled) }
+    }
+
+    fun setCacheQuotaMb(mb: Int) {
+        viewModelScope.launch { app.prefs.setCacheQuotaMb(mb) }
+    }
+
+    fun setFlagSecure(enabled: Boolean) {
+        viewModelScope.launch { app.prefs.setFlagSecure(enabled) }
+    }
+
+    fun setReadOnly(enabled: Boolean) {
+        viewModelScope.launch { app.prefs.setReadOnly(enabled) }
+    }
+
+    fun setAutoClear(enabled: Boolean) {
+        viewModelScope.launch { app.prefs.setAutoClear(enabled) }
+    }
+
+    fun setAccountLabel(label: String) {
+        viewModelScope.launch { app.prefs.setAccountLabel(label) }
     }
 
     // --- Auth wizard ------------------------------------------------------
