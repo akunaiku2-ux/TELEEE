@@ -100,4 +100,4 @@ Tanggal: 2026-12-29 UTC. Status: **DRAFT — PR #1 telah di-merge pada `88065595
 - [x] Golden registry output dan unknown root/type mempunyai pengujian; tidak ada `unwrap`, `todo!`, atau debug print baru.
 - [x] Root fungsi dan root tipe abstrak BAB 7.3 telah ditulis untuk tiga profil; `chat-full` meng-closure seluruh fungsi pin, sementara varian empty/forbidden/service/update disertakan melalui ekspansi hasil tipe.
 - [x] `stg-tl/build.rs` dan fitur Cargo aditif telah menambahkan metadata constructor build-time yang dikonsumsi lookup ID runtime; generated source tidak di-commit. Ini bukan typed field serializer.
-- [ ] Exact-head remote verification checkpoint `32ba40a` belum selesai dan dicatat pada Status Board #2/PR #3 setelah run selesai; tidak ada kompilasi lokal atau klaim CI hijau untuk checkpoint ini. Live Test DC dan perangkat fisik tetap tidak dijalankan.
+- [x] Rust code checkpoint `59da125` mempunyai verifikasi remote exact-head: core run `52697353406` dan Android run `52697353415`. Commit dokumentasi berikutnya diverifikasi terpisah pada Status Board #2/PR #3. Tidak ada kompilasi lokal; live Test DC dan perangkat fisik tetap tidak dijalankan.

@@ -1,10 +1,11 @@
 # TL schema parser and registry generator
 
-Status: **G1 implementation draft — checkpoint `32ba40a` written, exact-head CI pending**.
-This document describes the host-side parser/registry and the first build-time
-constructor-metadata integration in `rust/stg-tl`; it is not a claim of typed
-field serialization, a completed MTProto protocol, live Test DC access, Android
-device verification, or a release tag.
+Status: **G1 implementation draft**. Rust code checkpoint `59da125` passed core
+run `52697353406` and Android run `52697353415`; final PR-head verification is
+tracked separately in PR #3. This document describes the host-side parser/registry
+and the first build-time constructor-metadata integration in `rust/stg-tl`; it is
+not a claim of typed field serialization, a completed MTProto protocol, live Test
+DC access, Android device verification, or a release tag.
 
 ## Scope and input coverage
 
@@ -122,19 +123,21 @@ work. Host profile tests and bare-metal profile builds are wired into `ci-core`.
 
 ## Verification limits and remaining G1 work
 
-Local checks for checkpoint `32ba40a` are static only: delimiter review, TOML
-parsing, source inspection, and independent Python schema/ID calculations. No local
-`cargo`, `rustc`, or `rustfmt` execution is claimed. Remote verification must be
-recorded for the exact new head in Status Board #2 and PR #3 before any success
-claim. The preceding head `78cabec` passed core run `52645212684` and Android run
-`52645212703`; those older run IDs are not evidence for this checkpoint. PR #3
-remains open pending G0 review.
+Local checks for the Rust code checkpoint `59da125` are static only: delimiter
+review, TOML parsing, source inspection, and independent Python schema/ID
+calculations. No local `cargo`, `rustc`, or `rustfmt` execution is claimed. The
+code checkpoint passed remote core run `52697353406` (host `163088232578`, no_std
+`163088232254`, supply-chain `163088232591`) and Android run `52697353415` (job
+`163088232438`). A later documentation-only PR head is identified separately in
+PR #3 and Status Board #2; no older run is used as evidence for a new Rust change.
+PR #3 remains open pending G0 review.
 
 The registry generator and the new build-time metadata are not yet a typed field
 serializer. The parser/registry increment includes transitive closure and golden
-tests; the runtime now consumes generated constructor identity, while full BAB 7.3
-profile closure is implemented but awaits exact-head CI. The manual MTProto objects
-are listed in `docs/mtproto-spec-notes.md`; they are not silently included in the
+tests; the runtime now consumes generated constructor identity, and the full BAB
+7.3 profile closure implementation passed the remote code-checkpoint tests. The
+manual MTProto objects are listed in `docs/mtproto-spec-notes.md`; they are not
+silently included in the
 active schema count or presented as generated/runtime support. G1 still requires
 canonical field-encoding tests, generated typed constructors, MTProto 2.0
 authorization-key derivation, RSA fingerprint verification, AES/CTR/IGE transport,

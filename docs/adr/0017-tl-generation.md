@@ -1,6 +1,6 @@
 # ADR-0017: Generate TL
 
-- Status: **G1 parser/registry dan build-time constructor metadata ditulis pada `32ba40a`; typed field serializer belum selesai dan exact-head CI belum diverifikasi**.
+- Status: **G1 parser/registry dan build-time constructor metadata ditulis; Rust code checkpoint `59da125` lulus CI remote, sedangkan typed field serializer belum selesai**.
 - Tanggal: 2026-12-29 UTC.
 
 ## Konteks dan opsi
@@ -29,8 +29,9 @@ Closure menyertakan seluruh varian constructor untuk tipe yang direferensikan, t
 root tipe abstrak, dan menolak unknown root/type. Unknown constructor, constructor ID
 ambigu, duplicate definisi dengan semantik berbeda, dan layer mismatch gagal tertutup.
 CI harus membuktikan regenerasi identik pada schema pin yang sama, uji tiap profil,
-feature union, dan build `no_std` tiap profil. Hasil exact-head CI dicatat pada Status
-Board #2 dan PR #3; checkpoint `32ba40a` belum diklaim hijau sampai run selesai.
+feature union, dan build `no_std` tiap profil. Rust code checkpoint `59da125` telah
+lulus core run `52697353406` dan Android run `52697353415`; hasil head PR berikutnya
+dicatat pada Status Board #2 dan PR #3 setelah run selesai.
 
 ## Verifikasi dan pemicu tinjau ulang
 
