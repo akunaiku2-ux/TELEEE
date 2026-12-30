@@ -98,22 +98,6 @@ jobs:
         continue-on-error: true
         run: cargo install cargo-ndk --version 4.1.2 --locked
 
-      - name: Generate Gradle wrapper (no local wrapper binary in repo)
-        id: gradle_wrapper
-        continue-on-error: true
-        working-directory: app-android
-        run: |
-          set -o pipefail
-          GEN_DIR="$RUNNER_TEMP/wrappergen"
-          mkdir -p "$GEN_DIR"
-          touch "$GEN_DIR/settings.gradle.kts"
-          (cd "$GEN_DIR" && gradle wrapper --gradle-version 9.4.1 --distribution-type bin) 2>&1 | tee "$GITHUB_WORKSPACE/gradle-wrapper.log"
-          cp "$GEN_DIR/gradlew" "$GEN_DIR/gradlew.bat" app-android/
-          mkdir -p app-android/gradle/wrapper
-          cp "$GEN_DIR/gradle/wrapper/gradle-wrapper.jar" "$GEN_DIR/gradle/wrapper/gradle-wrapper.properties" app-android/gradle/wrapper/
-          chmod +x app-android/gradlew
-          ls -la app-android/gradlew app-android/gradle/wrapper/ >> "$GITHUB_STEP_SUMMARY"
-
       - name: Build libstg_ffi.so (arm64-v8a, 16 KiB page size)
         id: ffi_build
         continue-on-error: true
@@ -165,7 +149,7 @@ jobs:
         working-directory: app-android
         run: |
           set -o pipefail
-          ./gradlew :app:testDebugUnitTest --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-test.log"
+          gradle :app:testDebugUnitTest --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-test.log"
 
       - name: Gradle lint (debug)
         id: gradle_lint
@@ -173,7 +157,7 @@ jobs:
         working-directory: app-android
         run: |
           set -o pipefail
-          ./gradlew :app:lintDebug --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-lint.log"
+          gradle :app:lintDebug --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-lint.log"
 
       - name: Gradle assemble (debug)
         id: gradle_assemble_debug
@@ -181,7 +165,7 @@ jobs:
         working-directory: app-android
         run: |
           set -o pipefail
-          ./gradlew :app:assembleDebug --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-assemble-debug.log"
+          gradle :app:assembleDebug --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-assemble-debug.log"
 
       - name: Gradle assemble (release)
         id: gradle_assemble
@@ -189,7 +173,7 @@ jobs:
         working-directory: app-android
         run: |
           set -o pipefail
-          ./gradlew :app:assembleRelease --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-assemble-release.log"
+          gradle :app:assembleRelease --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-assemble-release.log"
 
       - name: Publish CI evidence (annotations + PR comment + summary)
         if: always()
@@ -203,7 +187,6 @@ jobs:
           MERGED_OUTCOME: ${{ steps.merged_gate.outcome }}
           SIGN_OUTCOME: ${{ steps.ci_sign.outcome }}
           VERIFY_OUTCOME: ${{ steps.apk_verify.outcome }}
-          WRAPPER_OUTCOME: ${{ steps.gradle_wrapper.outcome }}
         run: |
           emit() {
             local msg="$1"
@@ -211,14 +194,9 @@ jobs:
             printf '%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY" || true
             printf '::error::%s\n' "$msg"
           }
-          emit "CI-EVIDENCE run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT wrapper=$WRAPPER_OUTCOME test=$TEST_OUTCOME lint=$LINT_OUTCOME asmDebug=$ASM_DEBUG_OUTCOME asmRelease=$ASM_RELEASE_OUTCOME merged=$MERGED_OUTCOME sign=$SIGN_OUTCOME verify=$VERIFY_OUTCOME"
-          emit "gradlew: $(ls -la app-android/gradlew 2>&1 | head -1)"
-          for wlog in "$GITHUB_WORKSPACE"/gradle-wrapper.log; do
-            [ -f "$wlog" ] || continue
-            grep -A8 "What went wrong" "$wlog" | head -9 | while IFS= read -r line; do emit "wrapper-err: $line"; done
-            grep -E "Could not|Failed to|Unresolved|error:" "$wlog" | head -6 | while IFS= read -r line; do emit "wrapper-log: $line"; done
-          done
+          emit "CI-EVIDENCE run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT test=$TEST_OUTCOME lint=$LINT_OUTCOME asmDebug=$ASM_DEBUG_OUTCOME asmRelease=$ASM_RELEASE_OUTCOME merged=$MERGED_OUTCOME sign=$SIGN_OUTCOME verify=$VERIFY_OUTCOME"
           GEN="$(find app-android/app/build/generated/source/uniffi -name '*.kt' -print -quit)"
+          emit "gradle-bin: $(command -v gradle) | $(gradle --version 2>/dev/null | grep -E '^Gradle |^Kotlin:|^Launcher JVM:|^Daemon JVM:' | tr '\n' ' ')"
           emit "sdk-platforms: $(ls "$ANDROID_HOME/platforms" 2>&1 | tr '\n' ' ')"
           emit "generated-bindings: ${GEN:-NOT-FOUND}"
           if [ -n "$GEN" ]; then
@@ -360,11 +338,10 @@ jobs:
         if: always()
         run: |
           failed=0
-          echo "android_setup=${{ steps.android_setup.outcome }} android_toolchain=${{ steps.android_toolchain.outcome }} gradle_wrapper=${{ steps.gradle_wrapper.outcome }} ffi_build=${{ steps.ffi_build.outcome }} static_gates=${{ steps.static_gates.outcome }} signing_setup=${{ steps.signing_setup.outcome }} gradle_test=${{ steps.gradle_test.outcome }} gradle_lint=${{ steps.gradle_lint.outcome }} gradle_assemble_debug=${{ steps.gradle_assemble_debug.outcome }} gradle_assemble=${{ steps.gradle_assemble.outcome }} upload_apk=${{ steps.upload_apk.outcome }}" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "android_setup=${{ steps.android_setup.outcome }} android_toolchain=${{ steps.android_toolchain.outcome }} ffi_build=${{ steps.ffi_build.outcome }} static_gates=${{ steps.static_gates.outcome }} signing_setup=${{ steps.signing_setup.outcome }} gradle_test=${{ steps.gradle_test.outcome }} gradle_lint=${{ steps.gradle_lint.outcome }} gradle_assemble_debug=${{ steps.gradle_assemble_debug.outcome }} gradle_assemble=${{ steps.gradle_assemble.outcome }} upload_apk=${{ steps.upload_apk.outcome }}" | tee -a "$GITHUB_STEP_SUMMARY"
           for outcome in \
             "${{ steps.android_setup.outcome }}" \
             "${{ steps.android_toolchain.outcome }}" \
-            "${{ steps.gradle_wrapper.outcome }}" \
             "${{ steps.ffi_build.outcome }}" \
             "${{ steps.static_gates.outcome }}" \
             "${{ steps.signing_setup.outcome }}" \
