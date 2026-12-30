@@ -1,6 +1,6 @@
 # G0 research matrix — Master Prompt BAB 29
 
-Tanggal akses: 2026-12-29 UTC. Status setiap jawaban mengikuti BAB 29:
+Tanggal akses: 2026-12-30 UTC. Status setiap jawaban mengikuti BAB 29:
 `terkonfirmasi` (sumber/pin dapat diperiksa), `tersirat` (inferensi yang diberi label),
 dan `belum diketahui` (wajib mempunyai rencana verifikasi dan cadangan). Matriks ini
 menutup lembar kerja riset G0 tanpa mengubah jawaban unknown menjadi fakta.
@@ -50,9 +50,15 @@ dibaca dari config/server, bukan disimpulkan dari snippet.
 | Parameter Argon2id untuk RAM 4 GB | **Belum diketahui** tanpa benchmark perangkat. | Benchmark memory/time pada perangkat target dan simpan parameter di header. Fallback: jangan memilih parameter produksi tanpa bukti. |
 
 Sumber NIST yang diakses: [FIPS 203](https://csrc.nist.gov/pubs/fips/203/final) dan
-[FIPS 204](https://csrc.nist.gov/pubs/fips/204/final). Halaman final mempunyai catatan
-rencana update/errata; isi spreadsheet errata belum diperiksa, sehingga compliance
-errata tetap `belum diketahui` dan wajib diverifikasi sebelum klaim final.
+[FIPS 204](https://csrc.nist.gov/pubs/fips/204/final). Spreadsheet primer telah diperiksa
+pada **2026-12-30 UTC**: FIPS 203 mempunyai **2 potential updates**; FIPS 204 mempunyai
+**12 potential-update rows**, terakhir diperbarui **2026-07-31**. NIST menyatakan koreksi
+potensial bukan perubahan resmi dan tidak memperkenalkan persyaratan teknis baru.
+Daftar lengkapnya: [FIPS 203 errata](https://csrc.nist.gov/files/pubs/fips/203/final/docs/fips-203-potential-updates.xlsx)
+dan [FIPS 204 errata](https://csrc.nist.gov/files/pubs/fips/204/final/docs/fips-204-potential-updates.xlsx).
+Pemeriksaan daftar ini menutup pertanyaan *apa errata yang dipublikasikan*, tetapi
+**audit independen/kepatuhan implementasi crate tetap `belum diketahui`** dan tidak boleh
+diklaim dari keberadaan spreadsheet.
 
 ## 29.5 Android dan build
 
@@ -76,11 +82,18 @@ errata tetap `belum diketahui` dan wajib diverifikasi sebelum klaim final.
 | Referensi | Status G0 | Rencana/cadangan |
 | :--- | :--- | :--- |
 | gotd/td pin `fa000d40…` | **Terkonfirmasi sebagai sumber perilaku/pin**, bukan implementasi TELEEE atau bukti live. | Gunakan vektor G1 untuk codec/handshake; jangan menyalin kode sebagai bukti clean-room. |
-| grammers resmi | **Belum diketahui**: sumber resmi tidak dapat diambil pada akses ini; fork hasil pencarian bukan otoritas. | G1 ambil source resmi, audit seq_no/migrasi/file-reference/reconnect, dan buat vektor. Fallback: tidak memakai fork sebagai authority. |
+| grammers resmi | **Belum diketahui**: sumber resmi tidak dapat diambil pada akses ini; fork hasil pencarian bukan otoritas. Fase 0 mencatat unknown beserta rencana/fallback, bukan mengkonfirmasi perilaku grammers. | G1 ambil source resmi, audit seq_no/migrasi/file-reference/reconnect, dan buat vektor. Fallback: tidak memakai fork sebagai authority. |
 | telegramdesktop/tdesktop pin | **Terkonfirmasi sebagai input skema/provenance**; lisensi/redistribusi memerlukan clean-room review. | Review lisensi sebelum redistribusi; hanya input protokol terpin yang digunakan. |
-| SurrealKV resmi tag `v1.4.0` | **Terkonfirmasi sebagai pin/patch**; Android/durability dibuktikan oleh CI, bukan metadata. | Pertahankan patch hash dan fallback SQLite sesuai ADR-0004 jika target gagal. |
+| SurrealKV resmi tag `v1.4.0` | **Terkonfirmasi sebagai pin/patch**; build/diagnostic exact-head dicatat di Status Board #2, bukan metadata; perangkat fisik belum diverifikasi. | Pertahankan patch hash dan fallback SQLite sesuai ADR-0004 jika target gagal. |
 | rqbit resmi/fork | **Terkonfirmasi sebagai keputusan pin/penolakan**; pause/resume produksi belum aman. | Isolated diagnostic saja; audit diff dan crash/resume sebelum G2 produksi. |
 | Mahmud0808/TeleDrive | **Studi banding saja**, bukan bukti fitur TELEEE; Issue upstream tidak dianggap fix universal. | Uji cache/encryption/exclusion secara independen pada G2; jangan menyalin implementasi tanpa review lisensi. |
 
-Detail pin dan keterbatasan tetap pada `docs/dependency-audit.md`,
-`docs/mtproto-spec-notes.md`, `docs/reference-audit.md`, dan ADR-0003–0007.
+### Aturan penutupan riset Fase 0
+
+BAB 29 mengizinkan jawaban `belum diketahui` asalkan rencana verifikasi dan cadangan
+tertulis. Karena itu Fase 0 dapat ditinjau lengkap sebagai **lembar riset**: setiap
+referensi mempunyai bukti primer, atau unknown yang eksplisit beserta rencana dan
+fallback fail-closed. Unknown tidak boleh ditulis sebagai terkonfirmasi, dan tidak ada
+klaim bahwa grammers, layer resmi terbaru, RSA live, atau perilaku server telah
+terverifikasi. Detail pin dan keterbatasan tetap pada `docs/dependency-audit.md`,
+`docs/mtproto-spec-notes.md`, `docs/reference-audit.md`, dan ADR-0003–0007/0023.

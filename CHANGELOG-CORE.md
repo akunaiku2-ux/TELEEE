@@ -13,7 +13,8 @@ scaffold, dan operasi future dengan target gelombang.
 - Input TL layer 237 sebagai pin lokal, daftar simbol, dan provenance RSA produksi/Test DC.
 - Primitive TL/wire, diagnostic PQC/TLS/storage, lifecycle core, dan UniFFI scaffold.
 - ADR 0001–0023, kontrak, dokumen arsitektur/keamanan, matriks riset BAB 29, handoff
-  UI eksplisit, dan tepat tiga workflow.
+  UI eksplisit, dan tiga workflow core. Workflow `ci-android-apk.yml`/`release.yml`
+  diakui sebagai milik AGENT-UI, bukan bagian dari inventaris tiga workflow core.
 - Spike isolated resmi `librqbit` dengan reqwest 0.12, rustls/webpki/ring, serta
   pemeriksaan Android untuk storage, PQC, TLS, downloader, binding, ELF, dan checksum.
 

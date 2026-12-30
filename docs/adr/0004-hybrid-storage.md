@@ -14,8 +14,9 @@ SurrealKV di-vendor dari tag resmi `v1.4.0` (`b0e974d…`) karena graph upstream
 memasukkan `xxhash-rust 0.8.21` (`BSL-1.0`) yang ditolak policy. Patch lokal
 mengganti pemakaian hash dengan `twox-hash 2.1.5` (MIT), tanpa exception
 allowlist. Provenance dan pemetaan API terdapat pada
-`rust/vendor/surrealkv/PATCH.md`; kompatibilitas format dan Android masih wajib
-dibuktikan oleh CI sebelum status berubah.
+`rust/vendor/surrealkv/PATCH.md`; kompatibilitas format dan Android diverifikasi pada
+exact-head CI dan dicatat di Status Board #2. Hasil build/diagnostic tidak merupakan
+uji durability pada perangkat fisik.
 
 Secret sesi/kunci tidak boleh disimpan plaintext pada salah satu backend. Adapter
 enkripsi at-rest belum diimplementasikan pada G0; diagnostic hanya memakai data
@@ -31,7 +32,8 @@ dan memerlukan dependensi kripto teraudit sebelum dapat dipakai.
 
 ## Gerbang verifikasi
 
-CI host dan Android harus menjalankan tulis/baca/baca-versi SurrealKV, SQLite
+CI host dan Android menjalankan tulis/baca/baca-versi SurrealKV, SQLite
 bundled + trigram, dan pemeriksaan semua `.so` untuk `aarch64-linux-android` API
-26 dengan setiap LOAD segment minimal `0x4000`. Metadata registry saja tidak
-cukup sebagai bukti kompatibilitas.
+26 dengan setiap LOAD segment minimal `0x4000`; hasil exact-head dicatat di Status
+Board #2. Metadata registry saja tidak cukup sebagai bukti kompatibilitas, dan hasil
+CI bukan uji perangkat fisik.

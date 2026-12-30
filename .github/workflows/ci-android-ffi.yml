@@ -201,7 +201,8 @@ jobs:
         run: |
           SO_PATH="$(realpath "${{ steps.locate_so.outputs.path }}")"
           mkdir -p ../bindings
-          cargo run -p stg-uniffi-bindgen --locked -- generate --library --language kotlin --out-dir ../bindings --no-format "$SO_PATH"
+          test -f "$GITHUB_WORKSPACE/app-android/uniffi.toml"
+          cargo run -p stg-uniffi-bindgen --locked -- generate --library --language kotlin --out-dir ../bindings --no-format --config "$GITHUB_WORKSPACE/app-android/uniffi.toml" "$SO_PATH"
           test -n "$(find ../bindings -name '*.kt' -print -quit)"
           for symbol in StgEngine FfiVersionInfo FfiSelfCheckReport FfiErrorInfo StgError; do
             if ! grep -R -q --include='*.kt' "$symbol" ../bindings; then
@@ -221,6 +222,16 @@ jobs:
               exit 1
             fi
           done
+          # Keep the same minSdk-26 cleaner contract in the publishable FFI
+          # artifact as in the APK source root; never hide it with lint ignore.
+          if grep -R -F -q --include='*.kt' "java.lang.ref.Cleaner" ../bindings; then
+            echo "Generated FFI binding still references API 33 java.lang.ref.Cleaner" >&2
+            exit 1
+          fi
+          if ! grep -R -F -q --include='*.kt' "UniffiJnaCleaner" ../bindings; then
+            echo "Generated FFI binding does not contain the JNA cleaner fallback" >&2
+            exit 1
+          fi
           mkdir -p ../bindings/native
           cp "$SO_PATH" ../bindings/native/libstg_ffi.so
           (

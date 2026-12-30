@@ -153,3 +153,28 @@ Budget per wave: 1 full run + at most 2 repair runs (BAB 3.6). Report actuals he
 5. Provision repository secrets `RELEASE_KEYSTORE_BASE64`,
    `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`
    (owner-only; see `docs/distribution.md`) before any `v1.0.0` attempt.
+
+## Integrated UI/G4 checkpoint
+
+- The current session branch contains the UI head `5197ce4f794439e19dbfd02f0799b65251628635`
+  merged locally without a commit yet at the start of this checkpoint. The user
+  explicitly authorized CORE to edit `app-android/**` and UI workflows and to
+  push only this session branch. PR #6/PR #7 ownership and merge confirmation
+  remain separate; no PR was merged by this checkpoint.
+- Native error mapping now reads `targetWave` and `FfiErrorInfo` from
+  `uniffi.stg_ffi`, retains `code`/`retry`/`action`/`seconds`, and rejects a
+  blank wave. The no-wave fallback and legacy phone/code/2FA/QR APIs were
+  removed. Production auth operations remain typed `NotImplemented(G1)`;
+  debug preview simulation is not a live login.
+- CI generates UniFFI Kotlin directly into the default Android source root,
+  verifies required binding symbols, and makes required generation/Gradle/APK
+  steps fail closed. See `docs/ui-resource-ownership.md` for the static
+  resource/preview ownership boundary.
+- Static audits and the gate self-test are source checks only. Exact-head CI
+  for the resulting commit is still required; no compile, physical-device,
+  live Test DC, R8/JNA release, GitHub Release, or G1–G5 result is claimed here.
+- Repair after exact-head APK run `52757927802` (**FAILURE**): removed two
+  stray braces at the end of `AuthScreen.kt`, moved all three suspend
+  `setClipEntry` calls into `rememberCoroutineScope` coroutines, and added
+  Gradle logs to the CI evidence artifact. The repair requires a new exact-head
+  batch; the failed run is not presented as a passing result.

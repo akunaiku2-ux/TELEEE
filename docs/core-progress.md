@@ -17,15 +17,18 @@ device, GitHub Release, or `core-ready-v1.0.0` claim is made here.
   1,998 lines plus final newline. The prompt itself is not edited by this work.
 - Brand `TELEEE`; Android applicationId `io.github.akunaiku2ux.teleee`; Rust `1.89.0`;
   local TL pin `237`; Android `arm64-v8a` / `aarch64-linux-android`, minimum API 26.
-- ADR `0001`–`0023` are the current core decision set. ADR-0023 records the G0/G3
-  DoD boundary, the non-compliant historical tag, and the new contract-version rule.
+- ADR `0001`–`0024` are the current core decision set. ADR-0023 records the G0/G3
+  DoD boundary, the non-compliant historical tag, and the new contract-version rule;
+  ADR-0024 records the separate manual MTProto object codec and its remaining gates.
 
 ## G0 — Research, ADR, contract, and scaffold
 
-**Scope: G0 contract `0.3.0` source checkpoint. CI/tag completion is not asserted by
-this file; read Status Board #2 for the exact-head batch and actual tag.** The user has
-run AGENT-UI. The core handoff is written in `docs/contracts/ui-handoff-map.md`; UI
-acknowledgment remains Issue #4/G4 and is not invented by core.
+**Scope: G0 contract `0.3.0` source/coordination checkpoint. CI/tag completion is not
+asserted by this file; read Status Board #2 for the exact-head batch and actual tag.**
+The contract tag remains `core-contract-v0.3.0` at `a725dc8`; later coordination commits
+do not move it. The user has run AGENT-UI. The core handoff is written in
+`docs/contracts/ui-handoff-map.md`; UI acknowledgment remains Issue #4/G4 and is not
+invented by core.
 
 - `docs/contracts/core-api-spec.md`, `uniffi-contract.md`, and `events-and-errors.md`
   define the actual Android surface, future BAB 32 operations, lifecycle/thread/
@@ -40,12 +43,18 @@ acknowledgment remains Issue #4/G4 and is not invented by core.
   `stg-ffi` carries `FfiErrorInfo` on every error variant. `NotImplemented` carries
   `operation` and `target_wave`; generated Kotlin must expose `targetWave`. `operation`
   is not the target wave.
-- The three workflows have job timeouts; the temporary bootstrap workflow is removed.
-  Android CI builds release storage, PQC, TLS, and the isolated downloader spike,
-  executes host diagnostics, and checks bindings, ELF, size, and checksums. Both
-  16 KiB linker flags are explicit; LOAD alignment, GNU_RELRO end alignment, and
-  `sha256sum -c` are gates. `.github/scripts/verify_g0_contract.py` makes the
-  non-compiling contract/configuration audit a `ci-core` gate.
+- The three **core** workflows have job timeouts; the temporary bootstrap workflow is
+  removed. UI-owned `ci-android-apk.yml` and `release.yml` are recognized separately,
+  not counted as core workflows. Android CI builds release storage, PQC, TLS, and the
+  isolated downloader spike, executes host diagnostics, and checks bindings, ELF, size,
+  and checksums. Both 16 KiB linker flags are explicit; LOAD alignment, GNU_RELRO end
+  alignment, and `sha256sum -c` are gates. `.github/scripts/verify_g0_contract.py`
+  makes the non-compiling contract/configuration audit a `ci-core` gate and now accepts
+  the two explicitly UI-owned workflow files without weakening the three-core inventory.
+- On PR #6 merge ref `0ef29cd…`, the old audit falsely rejected the five-file workflow
+  directory; the patched audit passes that same tree in a non-compiling static check.
+  This is a reproduced root cause, not a claim that PR #6 CI is green or that Issue #4
+  is closed. Current exact-head results remain in Status Board #2.
 - `docs/g0-research-matrix.md` answers every BAB 29 question with a confidence label,
   verification plan, and fail-closed fallback. Unknown server values remain unknown;
   no live Test DC or physical-device result is inferred from source or CI.
@@ -57,8 +66,9 @@ acknowledgment remains Issue #4/G4 and is not invented by core.
 - Dependency decisions are drafted: SurrealKV 1.4.0 without default encryption,
   UniFFI 0.32.2, Rusqlite 0.43.0 bundled, and rustls ring + explicit webpki-roots.
   Registry metadata alone is not Android compatibility evidence.
-- `Cargo.lock` historical bootstrap run `52623420302` produced 480 packages; the
-  reviewed pins and vendored SurrealKV remain subject to exact-head supply-chain CI.
+- `Cargo.lock` historical bootstrap run `52623420302` produced 480 packages; the reviewed
+  pins and vendored SurrealKV are checked by exact-head supply-chain CI, with results
+  recorded in Status Board #2 rather than cached here.
 - `docs/self-review-g0.md` contains the non-compiling static review and explicitly
   separates historical checkboxes from current evidence.
 
@@ -75,11 +85,26 @@ modified by this core work; its checks are not a substitute for the core batch.
 In progress, not complete. The parser/registry increment includes strict/pinned CRC32,
 deterministic registry generation, profile roots, transitive closure, golden output,
 and layer diffs. `stg-tl` has bounded primitive/vector/object codec work; `stg-wire`
-has Sans-I/O Abridged/Intermediate/Padded Intermediate framing. Generated typed field
-constructors, manual MTProto objects/service messages, authorization keys, PFS/SRP,
-encrypted transport, and complete `stg-net`/`stg-lab`/`stg-probe` integration remain.
-Live Test DC requires `STG_TEST_DC_ONLY=1` and explicit authorization; it remains
-unverified. No `core-wave1-ready` claim is made.
+has Sans-I/O Abridged/Intermediate/Padded Intermediate framing and a separate manual
+MTProto codec for `rpc_result`, bare/boxed `message`, `msg_container`, `msg_copy`, and
+`gzip_packed`. The manual schema is `schemas/mtproto-manual.tl`; it is not merged into
+the pinned API registry because the API has a different `message` constructor. Bounded
+gzip inflation, checksum/header/trailing validation, compressed-container validation,
+and a bounded reordered-ID replay window are written with deterministic fixtures.
+
+The local `stg-wire::service` module contains the 27-constructor policy table,
+explicit/API outgoing seq_no allocation, client msg_id allocation, bounded service
+vector and bad-message codecs, session-tagged ACK batching, and bad-salt/resend
+planners. Code head `fcbf49d0b6f36d9d02014502024db2a0dca27f1f` has exact-head
+`ci-core` `52836127434`, `ci-android-ffi` `52836131729`, and `ci-android-apk`
+`52836135985`, all **SUCCESS**. These runs verify that code head, including the final
+policy/test edits; the subsequent documentation-only `[skip ci]` checkpoint has no
+new CI result inferred. The complete response/notification outgoing-owner and
+session/integration table, authorization keys, PFS/SRP, encrypted transport, and
+complete `stg-net`/`stg-lab`/`stg-probe` integration remain open. The remaining
+record-layer, session, network, Lab/probe, service-message, and live Test DC work is
+tracked in Issue #9. Live Test DC requires `STG_TEST_DC_ONLY=1` and explicit
+authorization and remains unverified. No `core-wave1-ready` claim is made.
 
 ## G2 — Storage, PQC, cloud drive, and synchronization
 
@@ -122,9 +147,41 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
 3. Historical `core-contract-v0.1.0` at `7fcc9eb` was published prematurely and its
    target contains a forbidden AI co-author trailer. Do not use or move it. Tag
    `core-contract-v0.2.0` is a historical candidate, not the 0.3.0 migration baseline.
-   ADR-0023 defines the new `core-contract-v0.3.0` target; actual publication is
-   recorded only in Status Board #2 after its gates pass.
+   `core-contract-v0.3.0` is already published at `a725dc8` after the prior exact-head
+   gates; do not move it. The Master Prompt's BAB 22 name `core-contract-v0.1.0` is
+   reconciled by ADR-0023 as a documented naming deviation. Later non-contract
+   coordination commits do not require moving that tag; Status Board #2 records the
+   current exact-head CI and any subsequent contract decision.
 4. Issue #4 remains open until explicit UI mapping evidence exists. Live Test DC and
    physical-device verification remain separate G1/release gates and are not hidden by
    CI success. Stop before merging the active session PR and ask the user to choose
    **Continue**.
+
+## Current Core coordination checkpoint
+
+- Last verified code head `fcbf49d0b6f36d9d02014502024db2a0dca27f1f` has exact-head
+  `ci-core` run `52836127434`, `ci-android-ffi` run `52836131729`, and
+  `ci-android-apk` run `52836135985`, all **SUCCESS**. These runs verify that code
+  head only; they do not verify a later documentation-only checkpoint.
+- The ADR/spec/progress edits in this synchronization are documentation-only and use
+  `[skip ci]`; no new CI result is claimed for that documentation commit. Status Board
+  #2 must record the actual full SHA and run results when they exist; this document
+  does not update that external board.
+- Issue #9 tracks the remaining G1 record-layer, session, network, Lab/probe, and live
+  Test DC work. Issue #8 has a CORE decision: UI composes drive/gallery views from
+  paginated contract operations, and UI application cache remains distinct from the
+  core `clear_cache` target. Issue #4 remains open for UI acknowledgment.
+- At the ownership audit, the branch diff against `origin/main` contained 62 UI-owned
+  paths from earlier shared UI work. This checkpoint did not add or modify them. The
+  UI-first sequence and explicit ownership resolution remain required before any merge.
+- UI PR #6 head `d0bdeb9dc0227ddffe310b3129759ab7124aec31` has final exact-head runs:
+  `ci-core` `52791405342` **FAILURE** (host workflow-inventory audit expected three
+  workflow files but found the UI-owned APK/release workflows), `ci-android-ffi`
+  `52791405399` **SUCCESS**, and `ci-android-apk` `52791405327` **SUCCESS**. UI must
+  correct its ownership-aware inventory/base and provide new exact-head evidence; passing
+  FFI/APK does not close Issue #4. CORE's Issue #8 decision is posted, but UI confirmation
+  is still pending.
+- G0 CORE remains complete under ADR-0023. PR #6, Issue #4, and Issue #8 remain open;
+  this checkpoint does not edit `app-android/**` or claim UI acknowledgment.
+- G1 remains in progress. No `core-wave1-ready`, live Test DC, physical-device,
+  R8/JNA release, GitHub Release, or `core-ready-v1.0.0` claim is made.

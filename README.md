@@ -1,8 +1,10 @@
 # TELEEE
 
 Proyek scaffold core MTProto/PQC untuk Android `arm64-v8a`. Kontrak G0 saat ini adalah
-**0.3.0 candidate**: 19 crate, input skema publik, ADR, kontrak, dan tiga workflow CI.
-Exact-head CI, binding Kotlin, dan tag dicatat di Status Board #2. AGENT-UI telah
+**0.3.0**: 19 crate, input skema publik, ADR, kontrak, dan tiga workflow core CI.
+Exact-head CI, binding Kotlin, dan tag dicatat di Status Board #2. Tag
+`core-contract-v0.3.0` menunjuk `a725dc8`; commit koordinasi berikutnya tidak memindahkan
+tag tersebut. AGENT-UI telah
 menjalankan scaffold; peta core→UI ada di `docs/contracts/ui-handoff-map.md`, sedangkan
 konfirmasi UI tetap Issue #4/G4. Tidak ada klaim fitur protokol lengkap, live Test DC,
 GitHub Release, atau perangkat fisik.
@@ -30,9 +32,11 @@ branch sesi dapat memakai event PR atau `workflow_dispatch` pada SHA head lengka
 Workflow Test DC hanya
 `workflow_dispatch` dan memerlukan persetujuan eksplisit serta `STG_TEST_DC_ONLY=1`.
 Jangan membuat tag pada commit `[skip ci]`; tag lama `core-contract-v0.1.0` tetap
-**non-compliant dan tidak boleh dipakai atau dipindahkan**. Tag kontrak baru hanya
-dibuat setelah seluruh gerbang G0 lulus pada exact head sesuai ADR-0023. Konfirmasi
-UI untuk Issue #4 tetap gerbang G4 dan tidak boleh diarang oleh core.
+**non-compliant dan tidak boleh dipakai atau dipindahkan**. Tag
+`core-contract-v0.3.0` sudah diterbitkan pada `a725dc8` dan tidak dipindahkan oleh
+koordinasi berikutnya. Tag kontrak berikutnya hanya dibuat setelah seluruh gerbang G0
+lulus pada exact head sesuai ADR-0023. Konfirmasi UI untuk Issue #4 tetap gerbang G4
+dan tidak boleh diarang oleh core.
 
 ## Lisensi dan risiko akun
 

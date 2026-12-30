@@ -1303,6 +1303,7 @@ mod tests {
 
     const API_SCHEMA: &str = include_str!("../../../schemas/api.tl");
     const MTPROTO_SCHEMA: &str = include_str!("../../../schemas/mtproto.tl");
+    const MANUAL_MTPROTO_SCHEMA: &str = include_str!("../../../schemas/mtproto-manual.tl");
 
     #[test]
     fn crc32_matches_standard_vector() {
@@ -1342,6 +1343,45 @@ mod tests {
             crc32_ieee(canonicalize_definition(get_users).as_bytes()),
             0x2d84_d5f5
         );
+    }
+
+    #[test]
+    fn canonical_crc_uses_the_service_declaration_forms() {
+        let container = "msg_container#73f1f8dc messages:vector<message> = MessageContainer;";
+        assert_eq!(
+            canonicalize_definition(container),
+            "msg_container messages:vector message = MessageContainer"
+        );
+        assert_eq!(
+            crc32_ieee(canonicalize_definition(container).as_bytes()),
+            0x73f1_f8dc
+        );
+
+        let copy = "msg_copy#e06046b2 orig_message:Message = MessageCopy;";
+        assert_eq!(
+            canonicalize_definition(copy),
+            "msg_copy orig_message:Message = MessageCopy"
+        );
+        assert_eq!(
+            crc32_ieee(canonicalize_definition(copy).as_bytes()),
+            0xe060_46b2
+        );
+    }
+
+    #[test]
+    fn legacy_bare_markers_are_not_silently_erased() {
+        let legacy = "msg_container#73f1f8dc messages:vector<%Message> = MessageContainer;";
+        let canonical = canonicalize_definition(legacy);
+        assert!(canonical.contains("%Message"));
+        assert_ne!(crc32_ieee(canonical.as_bytes()), 0x73f1_f8dc);
+
+        // bytes and string have the same TL wire representation, and the
+        // constructor-ID normalization is deliberately limited to direct
+        // bytes fields. This does not make percent markers disposable.
+        let gzip = "gzip_packed#3072cfa1 packed_data:bytes = Object;";
+        let canonical = canonicalize_definition(gzip);
+        assert!(canonical.contains("packed_data:string"));
+        assert_eq!(crc32_ieee(canonical.as_bytes()), 0x3072_cfa1);
     }
 
     #[test]
@@ -1393,6 +1433,31 @@ mod tests {
         assert_eq!(report.crc_matches, 47);
         assert_eq!(report.crc_computed, 19);
         assert_eq!(report.legacy_exceptions.len(), 3);
+        Ok(())
+    }
+
+    #[test]
+    fn manual_mtproto_schema_has_independent_verified_ids() -> Result<(), SchemaError> {
+        let schema = parse_schema(MANUAL_MTPROTO_SCHEMA)?;
+        assert_eq!(schema.definitions.len(), 6);
+        let report = schema.validate(CrcPolicy::Pinned)?;
+        assert_eq!(report.crc_matches, 5);
+        assert_eq!(report.crc_computed, 1);
+        assert!(report.legacy_exceptions.is_empty());
+        for (name, id) in [
+            ("rpc_result", 0xf35c_6d01),
+            ("msg_container", 0x73f1_f8dc),
+            ("message", 0x5bb8_e511),
+            ("msg_copy", 0xe060_46b2),
+            ("gzip_packed", 0x3072_cfa1),
+            ("msgs_ack", 0x62d6_b459),
+        ] {
+            let definition = schema
+                .find(name)
+                .ok_or_else(|| invalid_line(0, "manual schema definition missing"))?;
+            assert_eq!(definition.id, id, "wrong constructor ID for {name}");
+            assert_eq!(definition.computed_id, id, "wrong CRC for {name}");
+        }
         Ok(())
     }
 

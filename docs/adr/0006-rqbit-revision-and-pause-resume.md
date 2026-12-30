@@ -39,7 +39,8 @@ Prometheus, OpenSSL, atau platform verifier yang diadopsi.
 
 Feature `torrent-rqbit` hanya membuktikan link dan konstruksi TLS; `default`
 tetap tidak mengaktifkannya. Lisensi rqbit adalah Apache-2.0. Lockfile dan graph
-fitur aktual harus diverifikasi oleh CI sebelum status berubah.
+fitur aktual diverifikasi pada exact-head CI dan dicatat di Status Board #2; hasil
+itu tidak membuktikan keamanan pause/resume atau perangkat fisik.
 
 ## Pause/resume dan batas keamanan
 
