@@ -19,9 +19,12 @@ not discarded before the typed serializer exists.
 
 The tests also cover the vector constructor, `4*[ int ]`/`8*[ int ]` repeated types,
 generic `!X` references, conditional flags, all required profile symbols, deterministic
-registry output, and layer/definition diffs. The schema bytes and provenance remain
-those recorded in `schemas/PROVENANCE.md`; layer 237 is a pinned input, not a claim
-about the newest official Telegram layer.
+registry output, golden output, official CRC examples, and layer/definition diffs.
+`transitive_closure` joins the API and MTProto graphs, includes every constructor with
+a referenced result type (including empty/forbidden variants), skips generic variables,
+and rejects unknown roots or types. The schema bytes and provenance remain those
+recorded in `schemas/PROVENANCE.md`; layer 237 is a pinned input, not a claim about
+the newest official Telegram layer.
 
 ## Constructor CRC32 policy
 
@@ -56,13 +59,18 @@ From the `rust/` workspace, the host CLI supports:
 ```text
 stg-tl-gen validate ../schemas/api.tl ../schemas/mtproto.tl
 stg-tl-gen generate-registry ../schemas/api.tl
+stg-tl-gen closure drive-only ../schemas/api.tl ../schemas/mtproto.tl
 stg-tl-gen diff OLD.tl NEW.tl
 ```
 
 `generate-registry` sorts entries by category and fully qualified name and emits a
 Rust `DefinitionEntry` registry containing both explicit and computed IDs. Output does
-not depend on hash-map iteration order or input path names. `diff` reports layer,
-added, removed, and changed definitions after validating both inputs.
+not depend on hash-map iteration order or input path names. A golden test fixes the
+complete output for a small schema; the closure command prints a deterministic,
+sorted constructor list for a profile. `diff` reports layer, added, removed, and
+changed definitions after validating both inputs. Semantic changes are reported even
+when canonicalization gives two definitions the same CRC (for example, adding or
+removing an optional `?true` field).
 
 ## Source and license review
 
@@ -83,13 +91,15 @@ added, removed, and changed definitions after validating both inputs.
 
 Local checks are static only: delimiter review, source inspection, and independent
 Python CRC/count calculations. No local `cargo`, `rustc`, or `rustfmt` execution is
-claimed. Remote PR #3 verification for code checkpoint `7d35c36d4acfd1f61ec3204184c37af372504f3e`
-passed: core run `52638968475` (host `162895703226`, no_std `162895703553`,
-supply-chain `162895703724`) and Android run `52638968428` (job `162895702931`).
-These run IDs identify the Rust code checkpoint; subsequent documentation-only
-commits do not alter the tested Rust sources. PR #3 remains open pending G0 review.
+claimed. Remote verification is recorded for each exact head in Status Board #2 and
+PR #3. The preceding Rust code checkpoint `7d35c36d4acfd1f61ec3204184c37af372504f3e`
+passed core run `52638968475` and Android run `52638968428`; those older run IDs are
+not evidence for a later code change. PR #3 remains open pending G0 review.
 
-The registry generator is not yet a typed serializer. G1 still requires canonical
-encoding tests, MTProto 2.0 authorization-key derivation, RSA fingerprint verification,
-AES/CTR/IGE transport, session/container handling, network/lab/probe integration, and
-the applicable live/device gates.
+The registry generator is not yet a typed serializer. The parser/registry increment
+now includes transitive closure and golden tests, but generated constructors are not
+consumed by `stg-tl` yet. The closure tests use the existing scaffold roots; full
+BAB 7.3 profile-root coverage remains G1 work. G1 still requires canonical encoding
+tests, MTProto 2.0 authorization-key derivation, RSA fingerprint verification,
+AES/CTR/IGE transport, session/container handling, network/lab/probe integration,
+and the applicable live/device gates.

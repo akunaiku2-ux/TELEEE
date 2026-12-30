@@ -8,7 +8,7 @@ pub use schema::{
     Category, CrcException, CrcPolicy, CrcStatus, Definition, DefinitionChange, DefinitionEntry,
     Flag, LayerDiff, MAX_SCHEMA_BYTES, Parameter, ParameterKind, Schema, SchemaError, TypeRef,
     ValidationReport, canonicalize_definition, crc32_ieee, diff_schemas, generate_registry,
-    parse_schema,
+    parse_schema, transitive_closure,
 };
 
 use core::fmt;
@@ -65,6 +65,15 @@ impl fmt::Display for SchemaProfile {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
+}
+
+/// Computes the transitive constructor closure for a profile's required symbols.
+/// Supply the API and MTProto schemas together when their type graphs are joined.
+pub fn profile_closure<'a>(
+    schemas: &[&'a Schema],
+    profile: SchemaProfile,
+) -> Result<Vec<&'a Definition>, SchemaError> {
+    transitive_closure(schemas, profile.required_symbols())
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

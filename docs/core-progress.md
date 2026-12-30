@@ -25,11 +25,11 @@ Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-r
 
 ## G1 — Protocol specification
 
-In progress, not complete. The first non-live increment adds a host-side TL schema parser, strict/pinned CRC32 validation, deterministic constructor-registry generation, profile-symbol checks, and layer diffs in `rust/stg-tl-gen`. It is implemented to parse all 2,718 active definitions in `schemas/api.tl` and 69 in `schemas/mtproto.tl`; five unique pinned legacy CRC mismatches (eight file occurrences) remain visible and are not silently accepted by strict validation. This is a registry generator, not yet the typed TL serializer or a completed MTProto implementation.
+In progress, not complete. The first non-live increment adds a host-side TL schema parser, strict/pinned CRC32 validation, deterministic constructor-registry generation, profile-symbol checks, transitive constructor closure, golden output tests, and layer diffs in `rust/stg-tl-gen`. It is implemented to parse all 2,718 active definitions in `schemas/api.tl` and 69 in `schemas/mtproto.tl`; five unique pinned legacy CRC mismatches (eight file occurrences) remain visible and are not silently accepted by strict validation. Closure includes all constructors for referenced result types and rejects unknown roots/types. This is a registry generator, not yet the typed TL serializer or a completed MTProto implementation; generated constructors are not consumed by `stg-tl` yet.
 
-Remote verification for code checkpoint `7d35c36d4acfd1f61ec3204184c37af372504f3e` passed on PR #3: core run `52638968475` (host job `162895703226`, no_std job `162895703553`, supply-chain job `162895703724`) and Android run `52638968428` (job `162895702931`). The five targeted SurrealKV compatibility tests also passed in the final host run. PR #3 remains **OPEN**, pending G0 contract/review decisions; it has not been merged.
+Remote verification is tracked for each exact head in Status Board #2 and PR #3. The preceding code checkpoint `7d35c36d4acfd1f61ec3204184c37af372504f3e` passed core run `52638968475` and Android run `52638968428`; those older run IDs are not evidence for a later code change. The five targeted SurrealKV compatibility tests also passed in that earlier host run. PR #3 remains **OPEN**, pending G0 contract/review decisions; it has not been merged.
 
-Remaining G1 deliverables: typed serialization and canonical encoding tests, MTProto 2.0 authorization-key derivation, SHA-1 RSA fingerprints, AES/CTR/IGE transport, session/container handling, `stg-net`/`stg-lab`/`stg-probe` integration, and a documented clean-room provenance review. No live Test DC or physical-device result is claimed.
+Remaining G1 deliverables: full BAB 7.3 profile-root coverage and generated-constructor integration, typed serialization and canonical encoding tests, MTProto 2.0 authorization-key derivation, SHA-1 RSA fingerprints, AES/CTR/IGE transport, session/container handling, `stg-net`/`stg-lab`/`stg-probe` integration, and a documented clean-room provenance review. No live Test DC or physical-device result is claimed.
 
 ## G2 — Client, storage, and synchronization
 
@@ -90,8 +90,9 @@ Remaining queue:
 1. Complete the G0 contract review and decide whether to publish
    `core-contract-v0.1.0`; do not tag a commit whose message contains `[skip ci]`.
    No tag or release authorization is inferred from the PR merge.
-2. Verify the new G1 parser/registry increment with remote host, no_std, supply-chain,
-   and Android CI; record the exact commit and run IDs before claiming success.
+2. Keep remote host, no_std, supply-chain, and Android CI evidence for every subsequent
+   parser/registry code change; the current increment's exact commit and run IDs are
+   recorded in Status Board #2 and PR #3 before any success claim.
 3. Independently verify RSA fingerprints against primary documentation and a
    controlled Test DC exchange before live use (G1/live gate).
 4. Verify Android API 26+ on a physical device separately before making a

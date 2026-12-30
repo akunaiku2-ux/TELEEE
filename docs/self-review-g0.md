@@ -89,3 +89,13 @@ Tanggal: 2026-12-29 UTC. Status: **DRAFT — PR #1 telah di-merge pada `88065595
 - Increment G1 non-live pada `rust/stg-tl-gen` menambahkan parser TL, validasi CRC32 strict/pinned, registry deterministik, pemeriksaan simbol profil, dan diff layer. Ini belum merupakan typed serializer, handshake MTProto, atau implementasi G1 lengkap.
 - Review statis parser mencakup seluruh baris aktif `api.tl` (2.718 definisi) dan `mtproto.tl` (69 definisi), termasuk vector, repeated type, generic reference, flags, dan layer marker. Lima ID legacy unik (delapan occurrence pada dua file) tetap dilaporkan; strict validation menolak mismatch. Fixture upstream tidak diubah.
 - Tidak ada kompilasi lokal Rust untuk increment ini. Remote PR #3 pada code checkpoint `7d35c36d4acfd1f61ec3204184c37af372504f3e` lulus: core run `52638968475` (host `162895703226`, no_std `162895703553`, supply-chain `162895703724`) dan Android run `52638968428` (job `162895702931`). Lima targeted SurrealKV test juga sukses pada host final. PR #3 tetap **OPEN** menunggu review G0; live Test DC dan perangkat fisik tetap tidak dijalankan.
+
+## G1 parser/registry self-review (BAB 28)
+
+- [x] `lib.rs`, `main.rs`, dan `schema.rs` diperiksa; delimiter, TOML, Python compile, dan whitespace diff lulus secara statis.
+- [x] Vektor resmi `vector`, parentheses, direct `bytes`, dan nested `Vector<bytes>` mempunyai uji CRC; tidak ada fixture schema yang diubah.
+- [x] Semantic diff mencakup parameter/result/generic/base selain ID dan canonical string, sehingga perubahan optional `?true` dengan CRC sama tidak hilang.
+- [x] Closure diuji untuk tiga profil dengan `api.tl` + `mtproto.tl`; model Python cross-check menemukan nol tipe hilang dan varian empty/forbidden yang diwajibkan masuk untuk DriveOnly/ChatFull.
+- [x] Golden registry output dan unknown root/type mempunyai pengujian; tidak ada `unwrap`, `todo!`, atau debug print baru.
+- [ ] Cakupan penuh root profil BAB 7.3 dan integrasi generated constructor ke `stg-tl` masih pekerjaan G1 berikutnya; closure tidak diklaim sebagai typed serializer.
+- Exact-head remote verification dicatat pada Status Board #2 dan PR #3 setelah run selesai; dokumen ini tidak mengklaim run sebelum selesai. Live Test DC dan perangkat fisik tetap tidak dijalankan.

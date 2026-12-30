@@ -7,7 +7,7 @@ menyatakan bahwa seluruh fitur master prompt sudah selesai.
 
 | Lapisan | Crate | Tanggung jawab G0 | Batas |
 | :--- | :--- | :--- | :--- |
-| Host | `stg-tl-gen` | profil, layer pin, simbol minimum | parser/generator penuh menunggu G1 |
+| Host | `stg-tl-gen` | parser, CRC, registry, closure, golden, diff | typed constructors/runtime G1 berikutnya |
 | Pure | `stg-tl` | primitive TL codec dan guard | tanpa I/O; generated constructors G1 |
 | Pure | `stg-wire` | framing Sans-I/O | tanpa socket/tokio; encryption/PFS G1 |
 | Pure | `stg-pqc` | diagnostic deterministik | bukan key management/CSPRNG |

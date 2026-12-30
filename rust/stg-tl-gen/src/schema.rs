@@ -6,7 +6,7 @@
 //! typed Rust serializer is being built. Every active definition line is parsed;
 //! comments and section directives are the only skipped lines.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
 /// Maximum accepted schema size. The pinned API schema is well below this bound.
@@ -52,6 +52,9 @@ impl TypeRef {
         if text.is_empty() {
             return Err(invalid_line(line, "empty TL type expression"));
         }
+        if text.contains('?') {
+            return Err(invalid_line(line, "unexpected conditional marker in type"));
+        }
         if text.len() > MAX_TYPE_BYTES {
             return Err(invalid_line(line, "TL type expression exceeds its bound"));
         }
@@ -82,6 +85,41 @@ impl TypeRef {
             }
         }
         references
+    }
+
+    /// Returns the concrete and abstract type names mentioned by this expression.
+    /// Generic variables are filtered by the owning definition during closure.
+    fn type_references(&self) -> Vec<String> {
+        let mut references = BTreeSet::new();
+        let mut start = None;
+        for (index, character) in self.text.char_indices() {
+            if character.is_ascii_alphanumeric() || character == '_' || character == '.' {
+                if start.is_none() {
+                    start = Some(index);
+                }
+                continue;
+            }
+            if let Some(token_start) = start.take() {
+                insert_type_reference(&mut references, &self.text[token_start..index]);
+            }
+        }
+        if let Some(token_start) = start {
+            insert_type_reference(&mut references, &self.text[token_start..]);
+        }
+        references.into_iter().collect()
+    }
+}
+
+fn insert_type_reference(references: &mut BTreeSet<String>, token: &str) {
+    if token.is_empty() || token.chars().all(|character| character.is_ascii_digit()) {
+        return;
+    }
+    if token
+        .chars()
+        .next()
+        .is_some_and(|character| character.is_ascii_alphabetic() || character == '_')
+    {
+        references.insert(token.to_string());
     }
 }
 
@@ -199,6 +237,14 @@ pub enum SchemaError {
         definition: String,
         flag: String,
     },
+    UnknownDefinition {
+        name: String,
+    },
+    UnknownType {
+        name: String,
+        definition: String,
+        line: usize,
+    },
     CrcMismatch {
         name: String,
         id: u32,
@@ -229,6 +275,17 @@ impl fmt::Display for SchemaError {
             Self::UnknownFlag { definition, flag } => {
                 write!(f, "undefined flags field {flag} in {definition}")
             }
+            Self::UnknownDefinition { name } => {
+                write!(f, "unknown TL definition or profile symbol: {name}")
+            }
+            Self::UnknownType {
+                name,
+                definition,
+                line,
+            } => write!(
+                f,
+                "undefined TL type {name} referenced by {definition} at line {line}"
+            ),
             Self::CrcMismatch {
                 name,
                 id,
@@ -820,6 +877,135 @@ impl Schema {
     }
 }
 
+type DefinitionKey = (Category, String);
+
+fn referenced_types(definition: &Definition) -> Vec<String> {
+    let mut references = BTreeSet::new();
+    for parameter in &definition.params {
+        if let ParameterKind::Value(type_ref) = &parameter.kind {
+            references.extend(type_ref.type_references());
+        }
+    }
+    references.extend(definition.result.type_references());
+    references.retain(|name| !definition.generic_params.contains(name));
+    references.into_iter().collect()
+}
+
+fn matching_type_keys(
+    definitions: &BTreeMap<DefinitionKey, &'_ Definition>,
+    by_result: &BTreeMap<String, BTreeSet<DefinitionKey>>,
+    reference: &str,
+) -> BTreeSet<DefinitionKey> {
+    let mut matches = BTreeSet::new();
+    let name_key = (Category::Type, reference.to_string());
+    if let Some((key, _)) = definitions.get_key_value(&name_key) {
+        matches.insert(key.clone());
+    }
+    if let Some(keys) = by_result.get(reference) {
+        matches.extend(keys.iter().cloned());
+    }
+    matches
+}
+
+/// Computes the transitive constructor closure for roots across one or more
+/// schemas. API and MTProto inputs should be supplied together when their type
+/// graphs refer to one another. All constructors with a referenced result type
+/// are included, not only a constructor whose name equals that result type.
+/// Each definition is scheduled once so dense graphs cannot duplicate queue work.
+pub fn transitive_closure<'a>(
+    schemas: &[&'a Schema],
+    roots: &[&str],
+) -> Result<Vec<&'a Definition>, SchemaError> {
+    for schema in schemas {
+        schema.validate(CrcPolicy::Pinned)?;
+    }
+    let mut definitions: BTreeMap<DefinitionKey, &'a Definition> = BTreeMap::new();
+    for schema in schemas {
+        for definition in &schema.definitions {
+            let key = (definition.category, definition.name.clone());
+            if let Some(previous) = definitions.get(&key) {
+                if !same_definition_semantics(previous, definition) {
+                    return Err(SchemaError::DuplicateDefinition {
+                        name: definition.name.clone(),
+                    });
+                }
+                // Explicit IDs are preferred when an API schema and its MTProto
+                // companion describe the same constructor with different syntax.
+                if definition.explicit_id && !previous.explicit_id {
+                    definitions.insert(key, definition);
+                }
+            } else {
+                definitions.insert(key, definition);
+            }
+        }
+    }
+
+    let mut by_result: BTreeMap<String, BTreeSet<DefinitionKey>> = BTreeMap::new();
+    for (key, definition) in &definitions {
+        if definition.category == Category::Type {
+            let mut references = definition.result.type_references();
+            references.retain(|name| !definition.generic_params.contains(name));
+            for reference in references {
+                by_result
+                    .entry(reference)
+                    .or_default()
+                    .insert(key.clone());
+            }
+        }
+    }
+
+    let mut queue = VecDeque::new();
+    let mut seen = BTreeSet::new();
+    for root in roots {
+        let function_key = (Category::Function, (*root).to_string());
+        let type_key = (Category::Type, (*root).to_string());
+        let key = if definitions.contains_key(&function_key) {
+            function_key
+        } else if definitions.contains_key(&type_key) {
+            type_key
+        } else {
+            return Err(SchemaError::UnknownDefinition {
+                name: (*root).to_string(),
+            });
+        };
+        if seen.insert(key.clone()) {
+            queue.push_back(key);
+        }
+    }
+
+    while let Some(key) = queue.pop_front() {
+        let Some(definition) = definitions.get(&key) else {
+            continue;
+        };
+        for reference in referenced_types(definition) {
+            let mut matches = matching_type_keys(&definitions, &by_result, &reference);
+            if matches.is_empty() && reference == "bytes" {
+                matches = matching_type_keys(&definitions, &by_result, "string");
+            }
+            if matches.is_empty() {
+                return Err(SchemaError::UnknownType {
+                    name: reference,
+                    definition: definition.name.clone(),
+                    line: definition.line,
+                });
+            }
+            for key in matches {
+                if seen.insert(key.clone()) {
+                    queue.push_back(key);
+                }
+            }
+        }
+    }
+
+    let mut output = Vec::with_capacity(seen.len());
+    for key in seen {
+        if let Some(definition) = definitions.get(&key) {
+            output.push(*definition);
+        }
+    }
+    Ok(output)
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DefinitionEntry {
     pub category: Category,
@@ -969,6 +1155,16 @@ impl LayerDiff {
     }
 }
 
+fn same_definition_semantics(left: &Definition, right: &Definition) -> bool {
+    left.id == right.id
+        && left.computed_id == right.computed_id
+        && left.params == right.params
+        && left.generic_params == right.generic_params
+        && left.result == right.result
+        && left.base == right.base
+        && left.canonical == right.canonical
+}
+
 /// Computes a deterministic layer/definition diff after validating both inputs.
 pub fn diff_schemas(old: &Schema, new: &Schema) -> Result<LayerDiff, SchemaError> {
     old.validate(CrcPolicy::Pinned)?;
@@ -997,8 +1193,7 @@ pub fn diff_schemas(old: &Schema, new: &Schema) -> Result<LayerDiff, SchemaError
                 new_id: None,
             }),
             Some(new_definition)
-                if old_definition.id != new_definition.id
-                    || old_definition.canonical != new_definition.canonical
+                if !same_definition_semantics(old_definition, new_definition)
                     || old_definition.explicit_id != new_definition.explicit_id =>
             {
                 diff.changed.push(DefinitionChange {
@@ -1027,7 +1222,7 @@ pub fn diff_schemas(old: &Schema, new: &Schema) -> Result<LayerDiff, SchemaError
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::SchemaProfile;
+    use crate::{SchemaProfile, profile_closure, transitive_closure};
 
     const API_SCHEMA: &str = include_str!("../../../schemas/api.tl");
     const MTPROTO_SCHEMA: &str = include_str!("../../../schemas/mtproto.tl");
@@ -1047,6 +1242,37 @@ mod tests {
             "resPQ nonce:int128 server_nonce:int128 pq:string server_public_key_fingerprints:Vector long = ResPQ"
         );
         assert_eq!(crc32_ieee(canonical.as_bytes()), 0x0516_2463);
+    }
+
+    #[test]
+    fn canonical_crc_matches_vector_and_parentheses_regressions() {
+        let vector = "vector {t:Type} # [ t ] = Vector t;";
+        assert_eq!(canonicalize_definition(vector), "vector t:Type # [ t ] = Vector t");
+        assert_eq!(crc32_ieee(canonicalize_definition(vector).as_bytes()), 0x1cb5_c415);
+
+        let get_users = "getUsers(Vector int) = Vector User;";
+        assert_eq!(
+            canonicalize_definition(get_users),
+            "getUsers Vector int = Vector User"
+        );
+        assert_eq!(
+            crc32_ieee(canonicalize_definition(get_users).as_bytes()),
+            0x2d84_d5f5
+        );
+    }
+
+    #[test]
+    fn canonical_crc_normalizes_only_direct_bytes() {
+        let direct = "resPQ#05162463 nonce:int128 server_nonce:int128 pq:bytes server_public_key_fingerprints:Vector<long> = ResPQ;";
+        let canonical = canonicalize_definition(direct);
+        assert!(canonical.contains("pq:string"));
+        assert_eq!(crc32_ieee(canonical.as_bytes()), 0x0516_2463);
+
+        let nested = "messages.sendVote#10ea6184 peer:InputPeer msg_id:int options:Vector<bytes> = Updates;";
+        let canonical = canonicalize_definition(nested);
+        assert!(canonical.contains("Vector bytes"));
+        assert!(!canonical.contains("Vector string"));
+        assert_eq!(crc32_ieee(canonical.as_bytes()), 0x10ea_6184);
     }
 
     #[test]
@@ -1120,6 +1346,41 @@ mod tests {
     }
 
     #[test]
+    fn registry_generation_matches_golden_output() -> Result<(), SchemaError> {
+        let schema = parse_schema(
+            "// LAYER 237\nzeta#dc184f89 = Zeta;\nalpha#4b0c8e4e value:int = Alpha;\n",
+        )?;
+        let expected = concat!(
+            "// @generated by stg-tl-gen; do not edit.\n",
+            "use stg_tl_gen::{Category, DefinitionEntry};\n",
+            "\n",
+            "pub const SCHEMA_LAYER: Option<u32> = Some(237);\n",
+            "pub const DEFINITION_COUNT: usize = 2;\n",
+            "\n",
+            "pub static DEFINITIONS: &[DefinitionEntry] = &[\n",
+            "    DefinitionEntry {\n",
+            "        category: Category::Type,\n",
+            "        name: \"alpha\",\n",
+            "        id: 0x4b0c8e4e,\n",
+            "        computed_id: 0x4b0c8e4e,\n",
+            "        explicit_id: true,\n",
+            "        canonical: \"alpha value:int = Alpha\",\n",
+            "    },\n",
+            "    DefinitionEntry {\n",
+            "        category: Category::Type,\n",
+            "        name: \"zeta\",\n",
+            "        id: 0xdc184f89,\n",
+            "        computed_id: 0xdc184f89,\n",
+            "        explicit_id: true,\n",
+            "        canonical: \"zeta = Zeta\",\n",
+            "    },\n",
+            "];\n",
+        );
+        assert_eq!(generate_registry(&schema)?, expected);
+        Ok(())
+    }
+
+    #[test]
     fn layer_diff_reports_added_removed_and_changed() -> Result<(), SchemaError> {
         let old = parse_schema("// LAYER 236\nold = Old;\nsame value:int = Same;\n")?;
         let new = parse_schema("// LAYER 237\nnew = New;\nsame value:long = Same;\n")?;
@@ -1130,6 +1391,17 @@ mod tests {
         assert_eq!(diff.removed.len(), 1);
         assert_eq!(diff.changed.len(), 1);
         assert!(diff.render().contains("layer 236 -> 237"));
+        Ok(())
+    }
+
+    #[test]
+    fn layer_diff_detects_semantic_changes_with_identical_crc() -> Result<(), SchemaError> {
+        let old = parse_schema("foo flags:# value:flags.0?true = Bar;")?;
+        let new = parse_schema("foo flags:# = Bar;")?;
+        let diff = diff_schemas(&old, &new)?;
+        assert_eq!(diff.changed.len(), 1);
+        assert_eq!(diff.changed[0].name, "foo");
+        assert!(diff.render().contains("definition changed"));
         Ok(())
     }
 
@@ -1147,6 +1419,80 @@ mod tests {
             unknown.validate(CrcPolicy::Strict),
             Err(SchemaError::UnknownFlag { .. })
         ));
+        Ok(())
+    }
+
+    #[test]
+    fn transitive_closure_includes_every_constructor_variant() -> Result<(), SchemaError> {
+        let schema = parse_schema(
+            "int ? = Int;\ninputEmpty = Input;\ninputFull value:int = Input;\nroot value:Input = Root;\n",
+        )?;
+        let definitions = transitive_closure(&[&schema], &["root"])?;
+        for name in ["inputEmpty", "inputFull", "int"] {
+            assert!(
+                definitions
+                    .iter()
+                    .any(|definition| definition.name.as_str() == name),
+                "missing constructor {name}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn transitive_closure_rejects_unknown_types() -> Result<(), SchemaError> {
+        let schema = parse_schema("root value:Missing = Root;")?;
+        let result = transitive_closure(&[&schema], &["root"]);
+        assert!(matches!(result, Err(SchemaError::UnknownType { .. })));
+
+        let generic = parse_schema(
+            "vector {t:Type} # [ t ] = Vector t;\nroot value:t = Root;\n",
+        )?;
+        let result = transitive_closure(&[&generic], &["root"]);
+        assert!(matches!(result, Err(SchemaError::UnknownType { .. })));
+        Ok(())
+    }
+
+    #[test]
+    fn all_profiles_have_deterministic_transitive_closures() -> Result<(), SchemaError> {
+        let api = parse_schema(API_SCHEMA)?;
+        let mtproto = parse_schema(MTPROTO_SCHEMA)?;
+        for profile in SchemaProfile::ALL {
+            let first = profile_closure(&[&api, &mtproto], profile)?;
+            let second = profile_closure(&[&api, &mtproto], profile)?;
+            assert_eq!(first, second);
+            assert!(!first.is_empty());
+            for symbol in profile.required_symbols() {
+                assert!(
+                    first
+                        .iter()
+                        .any(|definition| definition.name.as_str() == *symbol),
+                    "missing root {symbol} for {profile}"
+                );
+            }
+        }
+
+        for profile in [SchemaProfile::DriveOnly, SchemaProfile::ChatFull] {
+            let definitions = profile_closure(&[&api, &mtproto], profile)?;
+            for name in [
+                "userEmpty",
+                "chatEmpty",
+                "chatForbidden",
+                "channelForbidden",
+                "messageEmpty",
+                "messageService",
+                "documentEmpty",
+                "updatesTooLong",
+                "updateShort",
+            ] {
+                assert!(
+                    definitions
+                        .iter()
+                        .any(|definition| definition.name.as_str() == name),
+                    "missing {name} from {profile} closure"
+                );
+            }
+        }
         Ok(())
     }
 }

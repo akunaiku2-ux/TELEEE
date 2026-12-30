@@ -12,10 +12,12 @@ Tanggal akses: 2026-12-29 UTC. Label: **terkonfirmasi** = source lokal/pin;
 - Perubahan constructor auth/upload/channel/update dari layer sebelumnya belum
   diaudit lengkap. G1 harus membuat diff layer dan menolak constructor tak dikenal.
 - Simbol minimum ada pada `schemas/required-symbols.txt`; semua nama tersebut telah
-  dicari pada input lokal. Parser/CRC dan diff layer telah diimplementasikan pada G1
-  dan lulus workspace test remote pada code checkpoint `7d35c36d4acfd1f61ec3204184c37af372504f3e`
-  (PR #3, core run `52638968475`). Lima ID legacy tetap dilaporkan; strict validation
-  menolak mismatch. Audit perubahan constructor dari layer sebelumnya masih terbuka.
+  dicari pada input lokal. Parser/CRC, closure transitif, golden registry, dan diff
+  layer telah diimplementasikan pada G1. Bukti workspace test untuk code checkpoint
+  `7d35c36d4acfd1f61ec3204184c37af372504f3e` adalah PR #3 core run `52638968475`;
+  run current head dicatat pada Status Board #2/PR #3. Lima ID legacy tetap dilaporkan;
+  strict validation menolak mismatch. Audit perubahan constructor dari layer sebelumnya
+  masih terbuka.
 
 ## RSA dan fingerprint
 

@@ -18,9 +18,16 @@ vektor upstream, bukan hasil eksekusi live Test DC.
 ## Skema
 
 - Layer yang tertanam pada input pinned adalah 237.
+- Vektor CRC yang diuji: vector mengikuti contoh dokumentasi `vector {t:Type} # [ t ] = Vector t;` →
+  `vector t:Type # [ t ] = Vector t` → `1cb5c415`; regression lokal `getUsers(Vector int) = Vector User;`
+  → `getUsers Vector int = Vector User` → `2d84d5f5`.
+- Normalisasi `bytes` hanya untuk tipe langsung (`pq:bytes` → `pq:string`); nested
+  `Vector<bytes>` tidak boleh diubah menjadi `Vector<string>`.
 - Constructor yang tidak dikenal harus menghasilkan error bertipe. Parser/registry
   G1 telah lulus workspace test remote pada code checkpoint `7d35c36d4acfd1f61ec3204184c37af372504f3e`
   (PR #3, core run `52638968475`); strict CRC validation tetap menolak mismatch legacy.
+  Closure dan golden tests untuk perubahan berikutnya diverifikasi pada exact head
+  yang dicatat di Status Board #2/PR #3.
 
 ## Yang belum diverifikasi
 

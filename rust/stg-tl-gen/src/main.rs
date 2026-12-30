@@ -1,10 +1,11 @@
 use std::str::FromStr;
 
 use stg_tl_gen::{
-    CrcPolicy, Schema, SchemaProfile, diff_schemas, generate_registry, parse_schema, validate_layer,
+    CrcPolicy, Schema, SchemaProfile, diff_schemas, generate_registry, parse_schema,
+    transitive_closure, validate_layer,
 };
 
-const USAGE: &str = "usage: stg-tl-gen profiles | layer N | profile NAME | validate SCHEMA... | generate-registry SCHEMA | diff OLD NEW";
+const USAGE: &str = "usage: stg-tl-gen profiles | layer N | profile NAME | validate SCHEMA... | generate-registry SCHEMA | diff OLD NEW | closure PROFILE SCHEMA...";
 
 fn load_schema(path: &str) -> Result<Schema, String> {
     let input = std::fs::read_to_string(path).map_err(|error| format!("{path}: {error}"))?;
@@ -88,6 +89,27 @@ fn run() -> Result<(), String> {
             let schema = load_schema(&rest[0])?;
             let output = generate_registry(&schema).map_err(|error| error.to_string())?;
             print!("{output}");
+            Ok(())
+        }
+        "closure" => {
+            if rest.len() < 2 {
+                return Err(USAGE.to_string());
+            }
+            let profile = SchemaProfile::from_str(&rest[0]).map_err(|error| error.to_string())?;
+            let schemas = rest[1..]
+                .iter()
+                .map(|path| load_schema(path))
+                .collect::<Result<Vec<_>, _>>()?;
+            let schema_refs: Vec<&Schema> = schemas.iter().collect();
+            let roots: &[&str] = profile.required_symbols();
+            let definitions = transitive_closure(&schema_refs, roots)
+                .map_err(|error| error.to_string())?;
+            for definition in definitions {
+                println!(
+                    "{} {}#{:08x}",
+                    definition.category, definition.name, definition.id
+                );
+            }
             Ok(())
         }
         "diff" => {
