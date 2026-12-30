@@ -58,11 +58,13 @@ package directly into the default `src/main/java` source root before static
 gates and Gradle compilation. This avoids relying on an extra `java.srcDirs`
 addition. Generation verifies `StgEngine`, `StgException`, `FfiErrorInfo`,
 `targetWave`, and error metadata; generation/copy failures are fail-closed.
-The UI-owned `app-android/uniffi.toml` is passed as UniFFI 0.32.2's global
-config and selects `disable_java_cleaner = true`: the generated binding uses
-the JNA cleaner fallback instead of `java.lang.ref.Cleaner` (API 33), while
-`minSdk` remains 26. Generation rejects any remaining `java.lang.ref.Cleaner`
-reference and requires `UniffiJnaCleaner`; no `rust/**` file is changed and no
-lint suppression/baseline is used. The earlier run 52751129990 did not prove
-that AGP ignores `java.srcDirs`, so that historical claim is not retained as
-a root-cause conclusion.
+The UI-owned `app-android/uniffi.toml` is passed by both APK and FFI
+generation as UniFFI 0.32.2's global config and selects
+`disable_java_cleaner = true`: the generated binding uses the JNA cleaner
+fallback instead of `java.lang.ref.Cleaner` (API 33), while `minSdk` remains
+26. Both generation steps reject any remaining `java.lang.ref.Cleaner`
+reference and require `UniffiJnaCleaner`; no `rust/**` file is changed and no
+lint suppression/baseline is used. APK and FFI artifact uploads use
+`if-no-files-found: error`, so an empty upload cannot masquerade as success.
+The earlier run 52751129990 did not prove that AGP ignores `java.srcDirs`, so
+that historical claim is not retained as a root-cause conclusion.
