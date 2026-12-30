@@ -167,9 +167,13 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
 - At the ownership audit, the branch diff against `origin/main` contained 62 UI-owned
   paths from earlier shared UI work. This checkpoint did not add or modify them. The
   UI-first sequence and explicit ownership resolution remain required before any merge.
-- UI PR #6 head `d0bdeb9dc0227ddffe310b3129759ab7124aec31` had core/FFI/APK runs
-  `52791405342`/`52791405399`/`52791405327` in progress at this snapshot; no result is
-  inferred from queued or running checks.
+- UI PR #6 head `d0bdeb9dc0227ddffe310b3129759ab7124aec31` has final exact-head runs:
+  `ci-core` `52791405342` **FAILURE** (host workflow-inventory audit expected three
+  workflow files but found the UI-owned APK/release workflows), `ci-android-ffi`
+  `52791405399` **SUCCESS**, and `ci-android-apk` `52791405327` **SUCCESS**. UI must
+  correct its ownership-aware inventory/base and provide new exact-head evidence; passing
+  FFI/APK does not close Issue #4. CORE's Issue #8 decision is posted, but UI confirmation
+  is still pending.
 - G0 CORE remains complete under ADR-0023. PR #6, Issue #4, and Issue #8 remain open;
   this checkpoint does not edit `app-android/**` or claim UI acknowledgment.
 - G1 remains in progress. No `core-wave1-ready`, live Test DC, physical-device,
