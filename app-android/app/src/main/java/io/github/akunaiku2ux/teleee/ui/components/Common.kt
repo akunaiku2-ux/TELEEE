@@ -163,11 +163,7 @@ fun errorMessage(error: UiError): String {
         ErrorMessageKey.UNSUPPORTED -> stringResource(R.string.err_unsupported)
         ErrorMessageKey.NOT_IMPLEMENTED -> {
             val notImpl = error as UiError.NotImplemented
-            stringResource(R.string.err_not_implemented, notImpl.operation, notImpl.targetWave.orEmpty())
-        }
-        ErrorMessageKey.NOT_IMPLEMENTED_NO_WAVE -> {
-            val notImpl = error as UiError.NotImplemented
-            stringResource(R.string.err_not_implemented_no_wave, notImpl.operation)
+            stringResource(R.string.err_not_implemented, notImpl.operation, notImpl.targetWave)
         }
         ErrorMessageKey.INVALID_STATE -> stringResource(R.string.err_invalid_state)
         ErrorMessageKey.INTERNAL -> stringResource(

@@ -4,10 +4,46 @@ package io.github.akunaiku2ux.teleee.core
  * UI-owned boundary between Compose and the Rust engine (BAB 7.1).
  *
  * This interface deliberately uses only UI types. Generated UniFFI types stay
- * inside [UniFFIGateway]. Operations that the G0 contract (0.1.0 on main) does
+ * inside [UniFFIGateway]. Operations that the 0.3.0 contract (`core-contract-v0.3.0`) does
  * not expose yet return [UiError.NotImplemented] with the target core wave
  * from BAB 2.2 — they are never faked as success (UI-HC-07/UI-HC-08).
  */
+/** Phone number input for login start (normalized by the UI layer first). */
+data class PhoneInput(val e164: String)
+
+/**
+ * Opaque login challenge issued by the engine for one login attempt.
+ * Never logged and never persisted by the UI (handoff-map §3).
+ */
+data class LoginChallenge(val id: String)
+
+/** One-time login code entered by the user. Never logged. */
+data class CodeInput(val code: String)
+
+/**
+ * Login secret input. [toString] is redacted so accidental logging can
+ * never leak the value; plaintext is reachable only via [reveal] at the
+ * gateway boundary, and implementations must not retain it.
+ */
+class SecretInput(private val value: String) {
+    internal fun reveal(): String = value
+    override fun toString(): String = "SecretInput(REDACTED)"
+}
+
+/**
+ * QR login challenge: render [loginUrl] (e.g. as QR code), count down
+ * [expiresInSeconds], and restart the flow to refresh or cancel.
+ */
+data class QrChallenge(val loginUrl: String, val expiresInSeconds: Int)
+
+sealed interface LoginResultUi {
+    /** Engine requires the 2FA password next, on the SAME challenge. */
+    data object PasswordRequired : LoginResultUi
+
+    /** Authenticated; [accountRef] is the opaque engine account reference. */
+    data class Authenticated(val accountRef: String) : LoginResultUi
+}
+
 interface SovereignGateway {
     suspend fun initialize(): GatewayResult<Unit>
     suspend fun shutdown(): GatewayResult<Unit>
@@ -17,12 +53,12 @@ interface SovereignGateway {
     /** Blocking engine diagnostic; implementations must not call it on Main. */
     suspend fun selfCheck(): GatewayResult<SelfCheckUi>
 
-    suspend fun requestLoginCode(phoneE164: String): GatewayResult<Unit>
-    suspend fun verifyLoginCode(phoneE164: String, code: String): GatewayResult<Unit>
+    suspend fun startPhoneLogin(phone: PhoneInput): GatewayResult<LoginChallenge>
+    suspend fun verifyLoginCode(challenge: LoginChallenge, code: CodeInput): GatewayResult<LoginResultUi>
 
-    /** The password is never retained by implementations beyond the call. */
-    suspend fun submitTwoFactorPassword(password: String): GatewayResult<Unit>
-    suspend fun requestQrToken(): GatewayResult<String>
+    /** The secret is never retained, logged or persisted beyond the call. */
+    suspend fun submitLoginPassword(challenge: LoginChallenge, password: SecretInput): GatewayResult<LoginResultUi>
+    suspend fun startQrLogin(): GatewayResult<QrChallenge>
     suspend fun dialogs(): GatewayResult<List<DialogUi>>
     suspend fun driveSummary(): GatewayResult<DriveSummaryUi>
     suspend fun galleryItems(): GatewayResult<List<GalleryItemUi>>
@@ -94,7 +130,7 @@ sealed interface UiError {
      * wave that will provide it ("G1", "G2", "G3") or null when the G0
      * contract does not carry it yet (0.3.0 adds targetWave, see Issue #4).
      */
-    data class NotImplemented(val operation: String, val targetWave: String?) : UiError
+    data class NotImplemented(val operation: String, val targetWave: String) : UiError
 
     data object InvalidState : UiError
     data class Internal(val code: String) : UiError

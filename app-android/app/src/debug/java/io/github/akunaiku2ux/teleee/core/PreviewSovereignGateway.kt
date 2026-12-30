@@ -42,32 +42,37 @@ class PreviewSovereignGateway : SovereignGateway {
         return GatewayResult.Success(SelfCheckUi(storage = true, pqc = true, tls = true))
     }
 
-    override suspend fun requestLoginCode(phoneE164: String): GatewayResult<Unit> {
+    override suspend fun startPhoneLogin(phone: PhoneInput): GatewayResult<LoginChallenge> {
         delay(250)
-        return GatewayResult.Success(Unit)
+        return GatewayResult.Success(LoginChallenge("preview-challenge-do-not-use-in-production"))
     }
 
-    override suspend fun verifyLoginCode(phoneE164: String, code: String): GatewayResult<Unit> {
+    override suspend fun verifyLoginCode(challenge: LoginChallenge, code: CodeInput): GatewayResult<LoginResultUi> {
         delay(250)
-        return if (code == "00000") {
+        return if (code.code == "00000") {
             GatewayResult.Failure(UiError.Authentication)
         } else {
-            GatewayResult.Success(Unit)
+            GatewayResult.Success(LoginResultUi.PasswordRequired)
         }
     }
 
-    override suspend fun submitTwoFactorPassword(password: String): GatewayResult<Unit> {
+    override suspend fun submitLoginPassword(challenge: LoginChallenge, password: SecretInput): GatewayResult<LoginResultUi> {
         delay(250)
-        return if (password.isEmpty()) {
+        return if (password.reveal().isEmpty()) {
             GatewayResult.Failure(UiError.InvalidArgument)
         } else {
-            GatewayResult.Success(Unit)
+            GatewayResult.Success(LoginResultUi.Authenticated("preview-account-ref-do-not-use"))
         }
     }
 
-    override suspend fun requestQrToken(): GatewayResult<String> {
+    override suspend fun startQrLogin(): GatewayResult<QrChallenge> {
         delay(200)
-        return GatewayResult.Success("tg-login-preview-token-do-not-use-in-production")
+        return GatewayResult.Success(
+            QrChallenge(
+                loginUrl = "https://t.me/preview-qr-do-not-use-in-production",
+                expiresInSeconds = 120,
+            ),
+        )
     }
 
     override suspend fun dialogs(): GatewayResult<List<DialogUi>> = GatewayResult.Success(

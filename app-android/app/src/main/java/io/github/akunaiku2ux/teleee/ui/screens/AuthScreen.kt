@@ -72,8 +72,8 @@ fun AuthScreen(
     var resendCountdown by remember { mutableStateOf(0) }
 
     LaunchedEffect(Unit) { vm.resetAuth() }
-    LaunchedEffect(auth.qrToken) {
-        if (auth.qrToken != null) {
+    LaunchedEffect(auth.qrChallenge) {
+        if (auth.qrChallenge != null) {
             while (true) {
                 delay(1_000)
                 vm.tickQrCountdown()
@@ -137,7 +137,7 @@ fun AuthScreen(
                     selected = !phoneTab,
                     onClick = {
                         phoneTab = false
-                        if (auth.qrToken == null && !auth.busy) vm.refreshQrToken()
+                        if (auth.qrChallenge == null && !auth.busy) vm.refreshQrToken()
                     },
                     shape = SegmentedButtonDefaults.itemShape(1, 2),
                 ) { Text(stringResource(R.string.auth_tab_qr)) }
@@ -160,13 +160,13 @@ fun AuthScreen(
                 )
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Text(
-                        auth.qrToken ?: "—",
+                        auth.qrChallenge?.loginUrl ?: "—",
                         fontFamily = FontFamily.Monospace,
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(16.dp),
                     )
                 }
-                if (auth.qrToken != null) {
+                if (auth.qrChallenge != null) {
                     Text(
                         stringResource(R.string.auth_qr_expires_in, auth.qrCountdownSeconds),
                         style = MaterialTheme.typography.labelMedium,

@@ -98,31 +98,41 @@ class UniFFIGateway : SovereignGateway {
             onFailure = { GatewayResult.Failure(it) },
         )
 
+    /**
+     * Engine ownership: this gateway is the single owner of the [StgEngine]
+     * handle. Restart swaps [handle] FIRST (concurrent callers immediately
+     * see the fresh engine, never the closing one), then closes the old
+     * engine exactly once — the old reference is dropped right after, so no
+     * second close path exists. `shutdown()` (state transition) and
+     * `close()` (pointer release) are deliberately distinct calls.
+     */
     override suspend fun restartEngine(): GatewayResult<Unit> {
         shutdown()
         val old = handle
-        if (old is EngineHandle.Ready) {
-            runCatching { (old.engine as? AutoCloseable)?.close() }
-        }
         handle = createHandle()
+        if (old is EngineHandle.Ready) {
+            runCatching { old.engine.close() }
+        }
         return initialize()
     }
 
     // --- Operations not present in the G0 contract yet (BAB 2.2 waves). ---
 
-    override suspend fun requestLoginCode(phoneE164: String): GatewayResult<Unit> =
-        GatewayResult.Failure(UiError.NotImplemented("request_login_code", "G1"))
+    // Auth operations follow the challenge-based target signatures
+    // (ui-handoff-map §3). The 0.3.0 FFI surface has no auth methods yet,
+    // so production returns typed NotImplemented(NI-G1) — never a fake
+    // success, and secrets are never touched beyond the call boundary.
+    override suspend fun startPhoneLogin(phone: PhoneInput): GatewayResult<LoginChallenge> =
+        GatewayResult.Failure(UiError.NotImplemented("start_phone_login", "G1"))
 
-    override suspend fun verifyLoginCode(phoneE164: String, code: String): GatewayResult<Unit> =
+    override suspend fun verifyLoginCode(challenge: LoginChallenge, code: CodeInput): GatewayResult<LoginResultUi> =
         GatewayResult.Failure(UiError.NotImplemented("verify_login_code", "G1"))
 
-    override suspend fun submitTwoFactorPassword(password: String): GatewayResult<Unit> =
-        // The password argument is intentionally not stored, logged or sent
-        // anywhere in this build; the operation simply does not exist yet.
-        GatewayResult.Failure(UiError.NotImplemented("submit_two_factor_password", "G1"))
+    override suspend fun submitLoginPassword(challenge: LoginChallenge, password: SecretInput): GatewayResult<LoginResultUi> =
+        GatewayResult.Failure(UiError.NotImplemented("submit_login_password", "G1"))
 
-    override suspend fun requestQrToken(): GatewayResult<String> =
-        GatewayResult.Failure(UiError.NotImplemented("request_qr_token", "G1"))
+    override suspend fun startQrLogin(): GatewayResult<QrChallenge> =
+        GatewayResult.Failure(UiError.NotImplemented("start_qr_login", "G1"))
 
     override suspend fun dialogs(): GatewayResult<List<DialogUi>> =
         GatewayResult.Failure(UiError.NotImplemented("dialogs", "G3"))

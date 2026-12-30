@@ -276,7 +276,6 @@
     <string name="err_invalid_argument">Periksa field yang ditandai lalu coba lagi.</string>
     <string name="err_unsupported">Operasi ini tidak didukung pada platform atau build ini.</string>
     <string name="err_not_implemented">“%1$s” belum tersedia pada build ini (Gelombang core %2$s). Operasi ini tidak dianggap selesai.</string>
-    <string name="err_not_implemented_no_wave">“%1$s” belum tersedia pada build ini. Operasi ini tidak dianggap selesai.</string>
     <string name="err_invalid_state">Engine berada pada status yang tidak mengizinkan ini sekarang. Mulai ulang aplikasi atau periksa Protocol Lab.</string>
     <string name="err_internal">Terjadi kesalahan di dalam engine (kode %1$s). Data Anda tidak diubah. Anda dapat menyalin laporan Lab untuk membagikannya.</string>
     <string name="err_native_missing">Pustaka native engine tidak dapat dimuat di perangkat ini. Pasang ulang build arm64-v8a; katalog lokal Anda tidak tersentuh.</string>

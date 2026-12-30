@@ -17,7 +17,6 @@ enum class ErrorMessageKey {
     INVALID_ARGUMENT,
     UNSUPPORTED,
     NOT_IMPLEMENTED,
-    NOT_IMPLEMENTED_NO_WAVE,
     INVALID_STATE,
     INTERNAL,
     NATIVE_MISSING,
@@ -44,12 +43,7 @@ object ErrorLocalizer {
         UiError.Cancelled -> ErrorMessageKey.CANCELLED
         UiError.InvalidArgument -> ErrorMessageKey.INVALID_ARGUMENT
         UiError.Unsupported -> ErrorMessageKey.UNSUPPORTED
-        is UiError.NotImplemented ->
-            if (error.targetWave.isNullOrBlank()) {
-                ErrorMessageKey.NOT_IMPLEMENTED_NO_WAVE
-            } else {
-                ErrorMessageKey.NOT_IMPLEMENTED
-            }
+        is UiError.NotImplemented -> ErrorMessageKey.NOT_IMPLEMENTED
         UiError.InvalidState -> ErrorMessageKey.INVALID_STATE
         is UiError.Internal -> ErrorMessageKey.INTERNAL
         UiError.NativeLibraryMissing -> ErrorMessageKey.NATIVE_MISSING

@@ -28,7 +28,6 @@ class ErrorAndCacheTest {
             UiError.InvalidArgument to (ErrorMessageKey.INVALID_ARGUMENT to "INVALID_ARGUMENT"),
             UiError.Unsupported to (ErrorMessageKey.UNSUPPORTED to "UNSUPPORTED"),
             UiError.NotImplemented("op", "G2") to (ErrorMessageKey.NOT_IMPLEMENTED to "NOT_IMPLEMENTED"),
-            UiError.NotImplemented("op", null) to (ErrorMessageKey.NOT_IMPLEMENTED_NO_WAVE to "NOT_IMPLEMENTED"),
             UiError.InvalidState to (ErrorMessageKey.INVALID_STATE to "INVALID_STATE"),
             UiError.Internal("X1") to (ErrorMessageKey.INTERNAL to "X1"),
             UiError.NativeLibraryMissing to (ErrorMessageKey.NATIVE_MISSING to "NATIVE_LIBRARY_MISSING"),

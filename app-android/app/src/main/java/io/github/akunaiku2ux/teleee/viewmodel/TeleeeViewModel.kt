@@ -9,6 +9,12 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.akunaiku2ux.teleee.TeleeeApplication
 import io.github.akunaiku2ux.teleee.core.ErrorLocalizer
+import io.github.akunaiku2ux.teleee.core.SecretInput
+import io.github.akunaiku2ux.teleee.core.QrChallenge
+import io.github.akunaiku2ux.teleee.core.PhoneInput
+import io.github.akunaiku2ux.teleee.core.LoginResultUi
+import io.github.akunaiku2ux.teleee.core.LoginChallenge
+import io.github.akunaiku2ux.teleee.core.CodeInput
 import io.github.akunaiku2ux.teleee.core.DialogUi
 import io.github.akunaiku2ux.teleee.core.DriveSummaryUi
 import io.github.akunaiku2ux.teleee.core.EngineUiState
@@ -38,9 +44,11 @@ enum class AuthStep { PHONE, CODE, PASSWORD, DONE }
 data class AuthUi(
     val step: AuthStep = AuthStep.PHONE,
     val phone: String = "",
+    /** Opaque challenge for the in-flight login attempt; never logged/persisted. */
+    val challenge: LoginChallenge? = null,
     val busy: Boolean = false,
     val error: UiError? = null,
-    val qrToken: String? = null,
+    val qrChallenge: QrChallenge? = null,
     val qrCountdownSeconds: Int = 120,
     val needsPassword: Boolean = false,
 )
@@ -243,8 +251,8 @@ class TeleeeViewModel(
         val current = _auth.value
         viewModelScope.launch {
             _auth.value = current.copy(busy = true, error = null)
-            gateway.requestLoginCode(current.phone).onSuccess {
-                _auth.value = _auth.value.copy(step = AuthStep.CODE, busy = false)
+            gateway.startPhoneLogin(PhoneInput(current.phone)).onSuccess { challenge ->
+                _auth.value = _auth.value.copy(step = AuthStep.CODE, challenge = challenge, busy = false)
                 addLabLog("auth.request_code -> sent")
             }.onFailure {
                 _auth.value = _auth.value.copy(busy = false, error = it as UiError)
@@ -255,13 +263,20 @@ class TeleeeViewModel(
 
     fun verifyLoginCode(code: String) {
         val current = _auth.value
+        val challenge = current.challenge
+        if (challenge == null) {
+            _auth.value = current.copy(error = UiError.InvalidArgument)
+            return
+        }
         viewModelScope.launch {
-            _auth.value = current.copy(busy = true, error = null)
-            gateway.verifyLoginCode(current.phone, code).onSuccess {
-                _auth.value = _auth.value.copy(
-                    step = if (_auth.value.needsPassword) AuthStep.PASSWORD else AuthStep.DONE,
-                    busy = false,
-                )
+            _auth.value = _auth.value.copy(busy = true, error = null)
+            gateway.verifyLoginCode(challenge, CodeInput(code)).onSuccess { result ->
+                _auth.value = when (result) {
+                    LoginResultUi.PasswordRequired ->
+                        _auth.value.copy(step = AuthStep.PASSWORD, needsPassword = true, busy = false)
+                    is LoginResultUi.Authenticated ->
+                        _auth.value.copy(step = AuthStep.DONE, busy = false)
+                }
             }.onFailure {
                 _auth.value = _auth.value.copy(busy = false, error = it as UiError)
             }
@@ -269,10 +284,20 @@ class TeleeeViewModel(
     }
 
     fun submitPassword(password: String) {
+        val challenge = _auth.value.challenge
+        if (challenge == null) {
+            _auth.value = _auth.value.copy(error = UiError.InvalidArgument)
+            return
+        }
         viewModelScope.launch {
             _auth.value = _auth.value.copy(busy = true, error = null)
-            gateway.submitTwoFactorPassword(password).onSuccess {
-                _auth.value = _auth.value.copy(step = AuthStep.DONE, busy = false)
+            gateway.submitLoginPassword(challenge, SecretInput(password)).onSuccess { result ->
+                _auth.value = when (result) {
+                    LoginResultUi.PasswordRequired ->
+                        _auth.value.copy(step = AuthStep.PASSWORD, busy = false, error = UiError.Internal("LOGIN_SEQUENCE"))
+                    is LoginResultUi.Authenticated ->
+                        _auth.value.copy(step = AuthStep.DONE, busy = false)
+                }
             }.onFailure {
                 _auth.value = _auth.value.copy(busy = false, error = it as UiError)
             }
@@ -282,8 +307,12 @@ class TeleeeViewModel(
     fun refreshQrToken() {
         viewModelScope.launch {
             _auth.value = _auth.value.copy(busy = true, error = null)
-            gateway.requestQrToken().onSuccess { token ->
-                _auth.value = _auth.value.copy(qrToken = token, qrCountdownSeconds = 120, busy = false)
+            gateway.startQrLogin().onSuccess { qr ->
+                _auth.value = _auth.value.copy(
+                    qrChallenge = qr,
+                    qrCountdownSeconds = qr.expiresInSeconds.coerceAtLeast(1),
+                    busy = false,
+                )
             }.onFailure {
                 _auth.value = _auth.value.copy(busy = false, error = it as UiError)
             }
@@ -295,7 +324,7 @@ class TeleeeViewModel(
         if (current.qrCountdownSeconds > 0) {
             _auth.value = current.copy(qrCountdownSeconds = current.qrCountdownSeconds - 1)
         } else {
-            _auth.value = current.copy(qrToken = null)
+            _auth.value = current.copy(qrChallenge = null)
         }
     }
 

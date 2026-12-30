@@ -276,7 +276,6 @@
     <string name="err_invalid_argument">Please check the highlighted field and try again.</string>
     <string name="err_unsupported">This operation is not supported on this platform or build.</string>
     <string name="err_not_implemented">“%1$s” is not available in this build yet (core wave %2$s). It is not treated as done.</string>
-    <string name="err_not_implemented_no_wave">“%1$s” is not available in this build yet. It is not treated as done.</string>
     <string name="err_invalid_state">The engine is in a state that does not allow this right now. Restart the app or check Protocol Lab.</string>
     <string name="err_internal">Something went wrong inside the engine (code %1$s). Your data was not changed. You can copy a Lab report to share it.</string>
     <string name="err_native_missing">The native engine library could not be loaded on this device. Reinstall the arm64-v8a build; your local catalog was not touched.</string>

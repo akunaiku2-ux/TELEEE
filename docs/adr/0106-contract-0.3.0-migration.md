@@ -61,3 +61,32 @@ dropped error metadata on the floor.
 - `UiError.NotImplemented.targetWave` remains nullable in type (local
   stubs/preview), but the production gateway never emits null anymore;
   a grep for `targetWave = null` in production mapping must stay empty.
+
+## Addendum G0.5b — auth challenge alignment + no-wave removal (CORE G4 actions 1–3)
+
+Responding to the CORE G4 checklist on Issue #4 (audit of UI head
+`30f0a18`, predating the 0.3.0 migration above):
+
+1. **No-wave fallback eliminated.** `UiError.NotImplemented.targetWave`
+   is now non-nullable `String`; `NOT_IMPLEMENTED_NO_WAVE` key and its
+   string resources (EN+ID) are deleted. The production gateway always
+   fills `targetWave` from the native payload; local pre-wave stubs
+   fill their explicit wave (`G1`/`G2`/`G3`).
+2. **Challenge-based auth signatures (UI side).** `SovereignGateway`
+   now uses `startPhoneLogin(PhoneInput) -> LoginChallenge`,
+   `verifyLoginCode(LoginChallenge, CodeInput) -> LoginResultUi`,
+   `submitLoginPassword(LoginChallenge, SecretInput) -> LoginResultUi`,
+   `startQrLogin() -> QrChallenge` (ui-handoff-map §3). The ViewModel
+   carries the opaque challenge in auth state (never logged/persisted);
+   `SecretInput.toString()` is redacted. Production implementations
+   remain typed `NotImplemented(NI-G1)` stubs because the 0.3.0 FFI
+   surface exposes no auth methods yet — no endpoint is invented.
+   The debug preview gateway exercises the full challenge flow
+   (debug source set only).
+3. **Ownership.** The gateway is the single owner of the `StgEngine`
+   handle. `restartEngine()` swaps the handle before closing the old
+   engine exactly once (`close()` = pointer release, distinct from
+   `shutdown()` state transition). No FD/listener/stream APIs exist in
+   UI scope until the G2 viewer waves; their ownership rules will be
+   recorded then. Physical-device lifecycle verification remains on
+   `docs/device-test-checklist.md`.
