@@ -17,7 +17,7 @@ device, GitHub Release, or `core-ready-v1.0.0` claim is made here.
   1,998 lines plus final newline. The prompt itself is not edited by this work.
 - Brand `TELEEE`; Android applicationId `io.github.akunaiku2ux.teleee`; Rust `1.89.0`;
   local TL pin `237`; Android `arm64-v8a` / `aarch64-linux-android`, minimum API 26.
-- ADR `0001`–`0024` are the current core decision set. ADR-0023 records the G0/G3
+- ADR `0001`–`0025` are the current core decision set. ADR-0023 records the G0/G3
   DoD boundary, the non-compliant historical tag, and the new contract-version rule;
   ADR-0024 records the separate manual MTProto object codec and its remaining gates.
 
@@ -105,6 +105,28 @@ complete `stg-net`/`stg-lab`/`stg-probe` integration remain open. The remaining
 record-layer, session, network, Lab/probe, service-message, and live Test DC work is
 tracked in Issue #9. Live Test DC requires `STG_TEST_DC_ONLY=1` and explicit
 authorization and remains unverified. No `core-wave1-ready` claim is made.
+
+### G1 record-layer source checkpoint — 2026-12-29
+
+- `stg-wire::record` is now written as an uncompiled source checkpoint: MTProto
+  2.0 KDF, AES-256-IGE over audited AES block primitives, constant-time `msg_key`
+  verification, opaque record bodies, injected CSPRNG/time, mandatory expected
+  session validation, direction/length/padding checks, and bounded replay handling.
+- The module is exported from `stg-wire`; direct pinned dependencies are `aes
+  0.9.1`, `sha2 0.11.3`, `subtle 2.6.1`, and `zeroize 1.8.1`. No `SessionStore`
+  redefinition or `app-android/**` change is included.
+- Independent synthetic KDF/IGE/full-envelope fixtures and tests beside the
+  implementation cover tamper, direction, session, length, padding, time, RNG,
+  duplicate, and replay-outside-window cases. ADR-0025 and
+  `docs/self-review-g1-record-layer.md` contain the static BAB 28 review and
+  fixture provenance. Python/OpenSSL independently decrypted both full fixtures;
+  this is not Rust test or CI evidence.
+- **No CI run has been triggered for this record-layer change yet.** Historical
+  run IDs above verify only their old SHAs. Compilation, tests, exact-head CI,
+  Obfuscated2, auth-key handshakes, PFS/SRP, session/network integration, and
+  live Test DC remain open. Live Test DC still requires `STG_TEST_DC_ONLY=1` and
+  explicit authorization. No `core-wave1-ready`, release, physical-device, or
+  G1–G5 completion claim is made.
 
 ## G2 — Storage, PQC, cloud drive, and synchronization
 
