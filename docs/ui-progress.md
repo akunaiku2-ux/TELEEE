@@ -58,7 +58,8 @@ A local edit is never evidence of a passing build; only GitHub Actions runs coun
 
 | Wave | Batch | Run ID | Result |
 | :--- | :--- | :--- | :--- |
-| G0 | #1 | triggered on PR #6 head after `21c7771` | running — record run ID on completion |
+| G0 | #1 | `52733124719` (PR #6) | substantive steps green incl. assemble+APK verify; gradle outcome failure hidden by continue-on-error, APK upload skipped — see repair #1 |
+| G0 | #2 (repair) | triggered after `394a73f` | split test/lint/assemble outcomes + evidence summary |
 
 Budget per wave: 1 full run + at most 2 repair runs (BAB 3.6). Report actuals here.
 
