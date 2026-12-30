@@ -31,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import android.content.ClipData
 import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -57,6 +59,7 @@ fun LabScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
     val prefs by vm.prefsUi.collectAsState()
     val log by vm.labLog.collectAsState()
     val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     val semantics = LocalSemanticColors.current
 
     Scaffold(
@@ -149,7 +152,9 @@ fun LabScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
             item {
                 Button(
                     onClick = {
-                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("TELEEE", vm.buildLabReport())))
+                        scope.launch {
+                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("TELEEE", vm.buildLabReport())))
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(R.string.lab_copy_report)) }

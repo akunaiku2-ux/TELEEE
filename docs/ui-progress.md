@@ -73,7 +73,8 @@ A local edit is never evidence of a passing build; only GitHub Actions runs coun
 | G0 | #13 (evidence-v4) | `52751129990` | compile errors visible: all cascade from `Unresolved reference 'uniffi'` — generated bindings not in Kotlin source set (AGP 9 ignores extra java.srcDirs). Gateway mapping itself verified correct against rust/stg-ffi (StgException, UInt pinnedTlLayer, ULong seconds). |
 | G0 | #14 (bindings-copy) | `52752842218` | bindings compile now. Remaining main errors (full list from PR evidence): Prefs MutablePreferences import (x11), ClipboardManager.setPrimaryClip -> setText (x3), Gallery Column import, AuthScreen resetAuthPhoneStep -> resetAuth, + 8 missing ViewModel setters (selectEnvironment, setThemeMode/DynamicColor/CacheQuotaMb/FlagSecure/ReadOnly/AutoClear/AccountLabel). |
 | G0 | #15 (api-alignment) | `52754607500` | all run-#14 errors fixed; sole remaining class: `setText` unresolved on modern `LocalClipboard` (Clipboard interface has setClipEntry, not setText) x3 sites. |
-| G0 | #16 (clipboard) | triggered after `5b8a8fd` | migrate 3 call sites to setClipEntry(ClipEntry(ClipData.newPlainText(...))) |
+| G0 | #16 (clipboard) | `52756510205` | sole remaining class: setClipEntry is suspend — called from onClick (x3). |
+| G0 | #17 (clipboard-scope) | triggered after `5197ce4` | wrap 3 clipboard writes in rememberCoroutineScope().launch |
 
 Root-cause note (run #5 evidence): the Gradle steps never executed —
 exit 127 (command not found) in all four, zero report files, no APK.

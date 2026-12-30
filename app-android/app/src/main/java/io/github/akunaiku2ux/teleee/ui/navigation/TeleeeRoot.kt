@@ -21,6 +21,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import android.content.ClipData
 import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -231,6 +233,7 @@ private fun SharedTextDialog() {
     val app = context.applicationContext as TeleeeApplication
     val pending by app.pendingSharedText.collectAsState()
     val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     val text = pending
     if (text != null) {
         AlertDialog(
@@ -240,8 +243,10 @@ private fun SharedTextDialog() {
             confirmButton = {
                 TextButton(
                     onClick = {
-                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("TELEEE", text)))
-                        app.consumeSharedText()
+                        scope.launch {
+                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("TELEEE", text)))
+                            app.consumeSharedText()
+                        }
                     },
                 ) { Text(stringResource(R.string.common_copy)) }
             },

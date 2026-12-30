@@ -49,6 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import android.content.ClipData
 import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -279,6 +281,7 @@ private fun QuotaChips(vm: TeleeeViewModel) {
 fun SecurityScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
     val prefs by vm.prefsUi.collectAsState()
     val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     var exported by remember { mutableStateOf(false) }
     SubScreenScaffold(title = stringResource(R.string.security_title), onBack = onBack) {
         ToggleRow(
@@ -301,8 +304,10 @@ fun SecurityScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
         )
         Button(
             onClick = {
-                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("TELEEE", vm.buildRedactedConfig())))
-                exported = true
+                scope.launch {
+                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("TELEEE", vm.buildRedactedConfig())))
+                    exported = true
+                }
             },
             modifier = Modifier.fillMaxWidth(),
         ) { Text(stringResource(R.string.security_export_config)) }
