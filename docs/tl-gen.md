@@ -1,11 +1,13 @@
 # TL schema parser and registry generator
 
-Status: **G1 implementation draft**. Rust code checkpoint `59da125` passed core
-run `52697353406` and Android run `52697353415`; final PR-head verification is
-tracked separately in PR #3. This document describes the host-side parser/registry
-and the first build-time constructor-metadata integration in `rust/stg-tl`; it is
-not a claim of typed field serialization, a completed MTProto protocol, live Test
-DC access, Android device verification, or a release tag.
+Status: **G1 implementation draft**. PR #3 was merged at
+`172455715f777320db27325cae5f4d8b6d79cafd`; its source head `9f4bc55` passed
+core run `52712756269` and Android run `52712766571`. This document describes
+the host-side parser/registry, build-time constructor metadata, and the
+descriptor-driven typed codec in `rust/stg-tl`; it is not a claim of generated
+field structs, a completed MTProto protocol, live Test DC access, Android device
+verification, or a release tag. The subsequent bare-constructor hardening draft
+requires separate verification.
 
 ## Scope and input coverage
 
@@ -101,10 +103,11 @@ The generated `no_std` module contains stable category/name/ID/computed-ID/
 explicit-ID records, deterministic profile names, and lookup functions by ID or
 name. `stg-tl` uses those lookups for constructor-ID read/write operations and
 rejects unknown or ambiguous IDs. Duplicate definitions with different semantics
-and different constructors sharing one ID fail generation. This is constructor
-identity integration, **not** generated field structs or a complete typed TL
-serializer; field-level encoding, flags, generics, and MTProto objects remain G1
-work. Host profile tests and bare-metal profile builds are wired into `ci-core`.
+and different constructors sharing one ID fail generation. The runtime also provides
+descriptor-driven field encoding for bare/boxed values, vectors, flags, generics,
+and dynamic `Object` values, with focused wire tests. Generated typed field structs
+and complete MTProto objects remain G1 work. Host profile tests and bare-metal
+profile builds are wired into `ci-core`.
 
 ## Source and license review
 
@@ -123,23 +126,21 @@ work. Host profile tests and bare-metal profile builds are wired into `ci-core`.
 
 ## Verification limits and remaining G1 work
 
-Local checks for the Rust code checkpoint `59da125` are static only: delimiter
-review, TOML parsing, source inspection, and independent Python schema/ID
-calculations. No local `cargo`, `rustc`, or `rustfmt` execution is claimed. The
-code checkpoint passed remote core run `52697353406` (host `163088232578`, no_std
-`163088232254`, supply-chain `163088232591`) and Android run `52697353415` (job
-`163088232438`). A later documentation-only PR head is identified separately in
-PR #3 and Status Board #2; no older run is used as evidence for a new Rust change.
-PR #3 remains open pending G0 review.
+The merged PR #3 source head `9f4bc55` passed remote core run `52712756269`
+(host `163138806108`, no_std `163138805942`, supply-chain `163138805607`) and
+Android run `52712766571` (job `163138830466`). The subsequent
+bare-constructor hardening Rust code head `2ed66af` passed core run `52714917896`
+(host `163146023204`, no_std `163146023552`, supply-chain `163146023494`) and
+Android run `52714917917` (job `163146024267`). The earlier `8ee2f9c` rustfmt
+failure was repaired. These results do not cover a later documentation-only
+checkpoint. No local `cargo`, `rustc`, or `rustfmt` execution is claimed.
 
-The registry generator and the new build-time metadata are not yet a typed field
-serializer. The parser/registry increment includes transitive closure and golden
-tests; the runtime now consumes generated constructor identity, and the full BAB
-7.3 profile closure implementation passed the remote code-checkpoint tests. The
-manual MTProto objects are listed in `docs/mtproto-spec-notes.md`; they are not
-silently included in the
-active schema count or presented as generated/runtime support. G1 still requires
-canonical field-encoding tests, generated typed constructors, MTProto 2.0
+The parser/registry increment includes transitive closure and golden tests; the
+runtime consumes generated constructor identity and provides the descriptor-driven
+typed codec described above. The manual MTProto objects are listed in
+`docs/mtproto-spec-notes.md`; they are not silently included in the active schema
+count or presented as generated/runtime support. G1 still requires broader
+canonical field-encoding coverage, generated typed constructors, MTProto 2.0
 authorization-key derivation, RSA fingerprint verification, AES/CTR/IGE transport,
 session/container handling, network/lab/probe integration, and the applicable
 live/device gates.

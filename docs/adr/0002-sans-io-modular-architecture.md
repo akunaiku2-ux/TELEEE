@@ -1,7 +1,7 @@
 # ADR-0002: Arsitektur Sans-I/O no_std dan TL modular
 
-- Status: **DRAFT G0 — scaffold tertulis, kompilasi remote belum dijalankan**.
-- Tanggal: 2026-12-29 UTC.
+- Status: **G0 REVIEW — scaffold ditinjau; exact-head evidence: Status Board #2**.
+- Tanggal: 2026-12-30 UTC.
 
 ## Keputusan
 

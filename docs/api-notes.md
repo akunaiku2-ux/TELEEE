@@ -1,8 +1,8 @@
 # Catatan API dependensi yang diverifikasi
 
-Tanggal: 2026-12-29 UTC. Semua entri di bawah adalah inspeksi source/metadata,
-bukan bukti kompilasi. Pin dan feature harus cocok dengan `Cargo.lock` setelah
-bootstrap remote.
+Tanggal: 2026-12-30 UTC. Semua entri di bawah adalah inspeksi source/metadata,
+bukan bukti kompilasi. Pin dan feature harus cocok dengan `Cargo.lock`; job bootstrap
+sementara yang pernah dipakai telah dihapus.
 
 ## PQC
 
@@ -19,7 +19,7 @@ bootstrap remote.
 - `x25519-dalek 2.0.1`, tag `x25519-2.0.1`: `StaticSecret::from([u8; 32])`,
   `PublicKey::from(&StaticSecret)`, `diffie_hellman`, `was_contributory`.
   Feature yang dipakai: `alloc`, `precomputed-tables`, `static_secrets`, `zeroize`.
-- `rustls 0.23.49`, tag `v/0.23.49`: `RootCertStore::from_iter`, `roots`,
+- `rustls 0.23.47`, tag `v/0.23.47` (pin aktual pada `Cargo.toml`/`Cargo.lock`): `RootCertStore::from_iter`, `roots`,
   `ClientConfig::builder_with_provider(Arc<CryptoProvider>)`,
   `with_safe_default_protocol_versions`, `with_root_certificates`,
   `with_no_client_auth`, dan `crypto::ring::default_provider`.
@@ -64,11 +64,14 @@ bootstrap remote.
   Checks yang di-skip dapat tetap `Pending`; karena itu checkpoint tidak boleh
   dianggap bukti hijau dan tag tidak boleh dibuat pada commit `[skip ci]`.
 - `cargo-ndk 4.1.2`, tag `v4.1.2`: menetapkan `CC`, `CXX`, `AR`, `RANLIB`, linker,
-  sysroot, dan flags target berdasarkan NDK. NDK r27+ didukung; CI tetap memasang
-  `-Wl,-z,max-page-size=16384` secara eksplisit.
+sysroot, dan flags target berdasarkan NDK. NDK r27+ didukung; CI tetap memasang
+`-Wl,-z,max-page-size=16384` dan `-Wl,-z,common-page-size=16384` secara eksplisit.
 
 ## Belum diverifikasi
 
-Hasil kompilasi host/Android, graph fitur transitif final, advisory, lisensi,
-binding Kotlin, dan handshake runtime masih menunggu CI. Jangan menganggap entri
-ini sebagai bukti `CI PASSED`.
+Code head `877c3d1` telah lulus host/Android, graph fitur transitif, advisory,
+lisensi, binding Kotlin, dan alignment pada run `52722135756`/`52722135748`; hasil
+ini historis dan tidak memverifikasi kontrak 0.3.0. Exact-head 0.3.0 dan binding Kotlin
+baru dicatat di Status Board #2/PR #5. AGENT-UI telah menjalankan scaffold; peta
+pemetaan ada di `docs/contracts/ui-handoff-map.md`, tetapi konfirmasi UI tetap Issue
+#4/G4. Live Test DC dan perangkat fisik belum dilakukan dan tidak diklaim dari CI.

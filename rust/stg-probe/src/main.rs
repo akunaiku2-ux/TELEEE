@@ -10,7 +10,10 @@ use stg_lab::LabError;
 enum ProbeError {
     Core(CoreError),
     Lab(LabError),
-    NotImplemented(&'static str),
+    NotImplemented {
+        operation: &'static str,
+        target_wave: &'static str,
+    },
     InvalidArgument(&'static str),
     DiagnosticFailed(&'static str),
 }
@@ -20,7 +23,10 @@ impl fmt::Display for ProbeError {
         match self {
             Self::Core(error) => write!(f, "core error: {error}"),
             Self::Lab(error) => write!(f, "lab error: {error}"),
-            Self::NotImplemented(operation) => write!(f, "not implemented: {operation}"),
+            Self::NotImplemented {
+                operation,
+                target_wave,
+            } => write!(f, "not implemented: {operation} (target {target_wave})"),
             Self::InvalidArgument(message) => f.write_str(message),
             Self::DiagnosticFailed(message) => f.write_str(message),
         }
@@ -67,7 +73,10 @@ fn live_test_dc(operation: &'static str) -> Result<(), ProbeError> {
             "live probes require STG_TEST_DC_ONLY=1",
         ));
     }
-    Err(ProbeError::NotImplemented(operation))
+    Err(ProbeError::NotImplemented {
+        operation,
+        target_wave: "G1",
+    })
 }
 
 fn run() -> Result<(), ProbeError> {

@@ -14,7 +14,10 @@ pub struct SegmentCount(u8);
 pub enum DownloadError {
     InvalidSegmentCount,
     Overflow,
-    NotImplemented,
+    NotImplemented {
+        operation: &'static str,
+        target_wave: &'static str,
+    },
     TlsConfiguration,
 }
 
@@ -56,7 +59,10 @@ impl SegmentRange {
 /// Returns a typed unsupported result instead of hiding an unimplemented
 /// torrent operation behind a successful download result.
 pub fn torrent_not_implemented() -> Result<(), DownloadError> {
-    Err(DownloadError::NotImplemented)
+    Err(DownloadError::NotImplemented {
+        operation: "torrent transfer",
+        target_wave: "G2",
+    })
 }
 
 /// Returns the exact librqbit package version used by the isolated spike.
@@ -110,7 +116,10 @@ mod tests {
     fn torrent_is_explicitly_unsupported() {
         assert_eq!(
             torrent_not_implemented(),
-            Err(DownloadError::NotImplemented)
+            Err(DownloadError::NotImplemented {
+                operation: "torrent transfer",
+                target_wave: "G2",
+            })
         );
     }
 

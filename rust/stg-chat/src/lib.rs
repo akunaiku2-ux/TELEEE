@@ -9,6 +9,7 @@ use stg_store_api::{AccountScope, StoreError};
 
 pub const MAX_GHOST_RECIPIENTS: usize = 32;
 pub const GHOST_ENVELOPE_VERSION: u8 = 1;
+pub const CHAT_TARGET_WAVE: &str = "G3";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GhostChatMode {
@@ -30,7 +31,10 @@ pub enum ChatError {
     InvalidArgument,
     ReadOnly,
     Integrity,
-    NotImplemented(ChatOperation),
+    NotImplemented {
+        operation: ChatOperation,
+        target_wave: &'static str,
+    },
     Storage(StoreError),
 }
 
@@ -46,8 +50,14 @@ impl core::fmt::Display for ChatError {
             Self::InvalidArgument => f.write_str("invalid chat argument"),
             Self::ReadOnly => f.write_str("chat is in safe read-only mode"),
             Self::Integrity => f.write_str("chat integrity check failed"),
-            Self::NotImplemented(operation) => {
-                write!(f, "chat operation is not implemented: {operation:?}")
+            Self::NotImplemented {
+                operation,
+                target_wave,
+            } => {
+                write!(
+                    f,
+                    "chat operation is not implemented: {operation:?} (target {target_wave})"
+                )
             }
             Self::Storage(error) => write!(f, "chat storage error: {error}"),
         }
@@ -86,7 +96,10 @@ impl GhostEnvelopeHeader {
 }
 
 pub fn not_implemented(operation: ChatOperation) -> ChatError {
-    ChatError::NotImplemented(operation)
+    ChatError::NotImplemented {
+        operation,
+        target_wave: CHAT_TARGET_WAVE,
+    }
 }
 
 #[cfg(test)]
@@ -123,7 +136,11 @@ mod tests {
         assert_eq!(chat.account, scope());
         assert_eq!(
             not_implemented(ChatOperation::SendMessage),
-            ChatError::NotImplemented(ChatOperation::SendMessage)
+            ChatError::NotImplemented {
+                operation: ChatOperation::SendMessage,
+                target_wave: "G3",
+            }
         );
+        assert_eq!(CHAT_TARGET_WAVE, "G3");
     }
 }

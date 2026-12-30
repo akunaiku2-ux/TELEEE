@@ -23,7 +23,12 @@ ML-DSA-65 dipilih untuk tanda tangan delta/sync setelah audit; ML-KEM-768 untuk 
 
 Semua crate harus melewati `cargo-audit`/`cargo-deny`. Status “teraudit” tidak boleh
 diinfer dari nama RustCrypto; audit independen, CVE/errata, dan dukungan target harus
-dicatat dari evidence aktual.
+dicatat dari evidence aktual. Halaman final NIST FIPS 203/204 mempunyai catatan
+errata potensial (`https://csrc.nist.gov/pubs/fips/203/final` dan
+`https://csrc.nist.gov/pubs/fips/204/final`), tetapi isi spreadsheet errata belum diverifikasi pada akses ini;
+status tersebut tetap **belum diketahui** dan harus diperiksa sebelum klaim kepatuhan
+errata. Cadangan aman adalah tidak mengklaim errata selesai dan menahan fitur PQC
+produksi sampai tinjauan sumber primer selesai.
 
 ## Format dan keamanan
 
