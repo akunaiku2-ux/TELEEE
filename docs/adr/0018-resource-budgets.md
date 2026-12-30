@@ -1,7 +1,7 @@
 # ADR-0018: Anggaran sumber daya
 
-- Status: **DRAFT G0 — angka desain, benchmark perangkat belum ada**.
-- Tanggal: 2026-12-29 UTC.
+- Status: **G0 REVIEW — angka desain ditinjau; benchmark perangkat tetap gerbang terpisah**.
+- Tanggal: 2026-12-30 UTC.
 
 ## Keputusan
 

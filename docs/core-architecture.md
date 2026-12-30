@@ -1,7 +1,10 @@
 # Arsitektur core TELEEE — G0
 
-Status: **DRAFT scaffold**. Dokumen ini menjelaskan batas tanggung jawab, bukan
-menyatakan bahwa seluruh fitur master prompt sudah selesai.
+Status: **G0 contract `0.3.0` candidate — static-review checkpoint; exact-head CI and
+tag evidence are recorded separately in Status Board #2.** AGENT-UI telah menjalankan
+scaffold; pemetaan core terdapat di `contracts/ui-handoff-map.md`, sedangkan konfirmasi
+UI tetap Issue #4/G4. Keputusan gerbang dan versi tag dicatat di ADR-0023. Dokumen ini
+menjelaskan batas tanggung jawab, bukan menyatakan seluruh fitur Master Prompt selesai.
 
 ## DAG 19 crate
 
@@ -21,10 +24,10 @@ menyatakan bahwa seluruh fitur master prompt sudah selesai.
 | Domain | `stg-stream` | range/read-ahead arithmetic | belum ada loopback server/FD |
 | Domain | `stg-downloader` | segment/range; isolated spike | bukan HTTP/torrent produksi |
 | Domain | `stg-chat` | identity/envelope bounds | bukan messaging/Ghost Chat |
-| Lab | `stg-lab` | experiment state/diagnostic | live probe `NotImplemented` |
+| Lab | `stg-lab` | experiment state/diagnostic | live probe `NotImplemented { operation, target_wave = G1 }` |
 | Host | `stg-probe` | CLI diagnostic | live Test DC belum dijalankan |
 | Facade | `stg-core` | lifecycle/version/self-check | bukan seluruh engine |
-| FFI | `stg-ffi` | UniFFI object/error boundary | binding/device belum diverifikasi |
+| FFI | `stg-ffi` | UniFFI object/error boundary | binding CI exact-head evidence: Status Board #2; perangkat fisik belum diverifikasi |
 | Host | `stg-uniffi-bindgen` | generator entry point | harus memakai UniFFI yang sama |
 
 ## Anggaran performa dan memori
@@ -54,9 +57,11 @@ Invarian Telegram/PQC/sync yang lebih kompleks menunggu implementasi dan test-ny
 
 Rust 1.89.0, edition 2024, target release hanya `aarch64-linux-android`, minimum
 API 26. CI host Linux hanya lingkungan verifikasi. Flag linker
-`-Wl,-z,max-page-size=16384` dipasang eksplisit; `llvm-readelf` memeriksa setiap
-LOAD segment minimal `0x4000`. Profil release memakai LTO thin, satu codegen unit,
-opt-level z, strip debuginfo, dan panic unwind.
+`-Wl,-z,max-page-size=16384` dan `-Wl,-z,common-page-size=16384` dipasang eksplisit;
+`llvm-readelf` memeriksa setiap LOAD segment minimal `0x4000`, akhir GNU_RELRO yang
+16 KiB-aligned, arsitektur `AArch64`, simbol ekspor UniFFI/core, checksum artifact, dan
+ukuran `libstg_ffi.so` terhadap batas scaffold 64 MiB pada ADR-0022. Profil release
+memakai LTO thin, satu codegen unit, opt-level z, strip debuginfo, dan panic unwind.
 
 Tidak ada GUI desktop, Windows/macOS/iOS CI, Web/Electron/Tauri/WebView, atau WASM
 UI. `app-android/**` tetap milik AGENT-UI dan tidak diubah oleh AGENT-CORE.
@@ -102,4 +107,5 @@ sudah berjalan pada G0.
 
 Hanya primitive/scaffold yang tercantum memiliki test statis. Semua klaim
 `CI PASSED`, Android link, binding, live Test DC, dan perangkat fisik harus diisi
-from run evidence pada `docs/core-progress.md`; jangan disimpulkan dari source.
+from exact-head run evidence pada Status Board #2 dan `docs/core-progress.md`;
+jangan disimpulkan dari source.

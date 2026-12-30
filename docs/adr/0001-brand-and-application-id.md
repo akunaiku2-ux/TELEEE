@@ -1,7 +1,7 @@
 # ADR-0001: Nama brand dan applicationId
 
-- Status: **DRAFT G0 — diputuskan untuk scaffold, ketersediaan store belum diverifikasi**.
-- Tanggal: 2026-12-29 UTC.
+- Status: **G0 REVIEW — keputusan scaffold ditinjau; exact-head evidence: Status Board #2**.
+- Tanggal: 2026-12-30 UTC.
 
 ## Keputusan
 

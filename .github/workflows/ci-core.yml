@@ -4,6 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - 'rust/**'
+      - 'schemas/**'
   pull_request:
     branches: [main]
     types: [opened, ready_for_review, synchronize, reopened]
@@ -25,9 +28,13 @@ jobs:
   host:
     name: host fmt / clippy / tests
     if: >-
-      github.event_name != 'push' ||
-      !contains(github.event.head_commit.message, '[skip ci]')
+      (github.event_name == 'workflow_dispatch') ||
+      (github.event_name == 'push' &&
+        !contains(github.event.head_commit.message, '[skip ci]')) ||
+      (github.event_name == 'pull_request' &&
+        github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Install pinned Rust components
@@ -104,6 +111,21 @@ jobs:
             SSL_CERT_FILE="$empty_certs/empty.pem" SSL_CERT_DIR="$empty_certs" \
               cargo test -p stg-downloader --features torrent-rqbit --locked --offline
           '
+      - id: g0_spike_tests
+        continue-on-error: true
+        working-directory: rust
+        # Execute the real storage/PQC/TLS diagnostics on the host. Android
+        # cross-builds below prove target compatibility; neither is a device test.
+        run: |
+          python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" bash -c '
+            set -e
+            cargo test -p stg-store --lib --locked
+            cargo test -p stg-pqc --lib --locked
+            cargo test -p stg-net --lib --locked
+          '
+      - id: contract_audit
+        continue-on-error: true
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" python3 .github/scripts/verify_g0_contract.py
       - name: Upload complete host command logs
         id: host_logs
         if: always()
@@ -127,6 +149,8 @@ jobs:
             "${{ steps.surrealkv_hash_compat.outcome }}" \
             "${{ steps.torrent_fetch.outcome }}" \
             "${{ steps.torrent_test.outcome }}" \
+            "${{ steps.g0_spike_tests.outcome }}" \
+            "${{ steps.contract_audit.outcome }}" \
             "${{ steps.host_logs.outcome }}"; do
             if [ "$outcome" != "success" ]; then
               echo "FAILED host check outcome: $outcome"
@@ -138,9 +162,13 @@ jobs:
   supply_chain:
     name: deny / audit / dependency gates
     if: >-
-      github.event_name != 'push' ||
-      !contains(github.event.head_commit.message, '[skip ci]')
+      (github.event_name == 'workflow_dispatch') ||
+      (github.event_name == 'push' &&
+        !contains(github.event.head_commit.message, '[skip ci]')) ||
+      (github.event_name == 'pull_request' &&
+        github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Install pinned Rust components
@@ -207,9 +235,13 @@ jobs:
   no_std:
     name: pure no_std crates on bare metal target
     if: >-
-      github.event_name != 'push' ||
-      !contains(github.event.head_commit.message, '[skip ci]')
+      (github.event_name == 'workflow_dispatch') ||
+      (github.event_name == 'push' &&
+        !contains(github.event.head_commit.message, '[skip ci]')) ||
+      (github.event_name == 'pull_request' &&
+        github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Install pinned Rust target

@@ -4,7 +4,8 @@
 
 use stg_net::NetError;
 use stg_pqc::PqcError;
-use stg_store::StoreError;
+use stg_store::StoreError as BackendStoreError;
+use stg_store_api::StoreError as ApiStoreError;
 
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const BRAND: &str = "TELEEE";
@@ -13,10 +14,107 @@ pub const PINNED_TL_LAYER: u32 = 237;
 pub const ANDROID_TARGET: &str = "aarch64-linux-android";
 pub const RUST_TOOLCHAIN: &str = "1.89.0";
 
+/// Stable, UI-independent error categories. The wrapper variants below retain
+/// their concrete cause; this enum describes only the category exposed to callers.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ErrorCode {
+    Network,
+    RateLimit,
+    Authentication,
+    Permission,
+    NotFound,
+    Conflict,
+    Integrity,
+    Crypto,
+    StorageFull,
+    Database,
+    ReadOnly,
+    Cancelled,
+    InvalidArgument,
+    Unsupported,
+    NotImplemented,
+    InvalidState,
+    Internal,
+}
+
+impl ErrorCode {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Network => "NETWORK",
+            Self::RateLimit => "RATE_LIMIT",
+            Self::Authentication => "AUTHENTICATION",
+            Self::Permission => "PERMISSION",
+            Self::NotFound => "NOT_FOUND",
+            Self::Conflict => "CONFLICT",
+            Self::Integrity => "INTEGRITY",
+            Self::Crypto => "CRYPTO",
+            Self::StorageFull => "STORAGE_FULL",
+            Self::Database => "DATABASE",
+            Self::ReadOnly => "READ_ONLY",
+            Self::Cancelled => "CANCELLED",
+            Self::InvalidArgument => "INVALID_ARGUMENT",
+            Self::Unsupported => "UNSUPPORTED",
+            Self::NotImplemented => "NOT_IMPLEMENTED",
+            Self::InvalidState => "INVALID_STATE",
+            Self::Internal => "INTERNAL",
+        }
+    }
+}
+
+/// Stable metadata attached to every core error. `retry` is `yes`, `no`,
+/// `conditional`, or `after_delay`; `action` is a stable recovery token.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ErrorInfo {
+    pub code: ErrorCode,
+    pub retry: &'static str,
+    pub action: &'static str,
+}
+
+const fn error_info(code: ErrorCode, retry: &'static str, action: &'static str) -> ErrorInfo {
+    ErrorInfo {
+        code,
+        retry,
+        action,
+    }
+}
+
+fn api_store_info(error: &ApiStoreError) -> ErrorInfo {
+    match error {
+        ApiStoreError::NotFound => error_info(ErrorCode::NotFound, "no", "check_identity"),
+        ApiStoreError::Conflict => error_info(ErrorCode::Conflict, "yes", "reload_and_retry"),
+        ApiStoreError::Integrity => {
+            error_info(ErrorCode::Integrity, "no", "recover_from_last_known_good")
+        }
+        ApiStoreError::ReadOnly => error_info(ErrorCode::ReadOnly, "no", "explicit_mode_change"),
+        ApiStoreError::Cancelled => error_info(ErrorCode::Cancelled, "yes", "start_new_operation"),
+        ApiStoreError::InvalidArgument => error_info(ErrorCode::InvalidArgument, "no", "fix_input"),
+        ApiStoreError::Backend => {
+            error_info(ErrorCode::Database, "conditional", "inspect_redacted_cause")
+        }
+    }
+}
+
+fn backend_store_info(error: &BackendStoreError) -> ErrorInfo {
+    match error {
+        BackendStoreError::Sqlite(_)
+        | BackendStoreError::Kv(_)
+        | BackendStoreError::Io(_)
+        | BackendStoreError::Runtime(_) => {
+            error_info(ErrorCode::Database, "conditional", "inspect_redacted_cause")
+        }
+        BackendStoreError::Integrity => {
+            error_info(ErrorCode::Integrity, "no", "recover_from_last_known_good")
+        }
+        BackendStoreError::UnsupportedSchemaVersion => {
+            error_info(ErrorCode::Unsupported, "no", "use_another_feature")
+        }
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum CoreError {
     #[error("network error")]
-    Network,
+    Network(NetError),
     #[error("rate limited for {seconds} seconds")]
     RateLimit { seconds: u64 },
     #[error("authentication required")]
@@ -30,7 +128,7 @@ pub enum CoreError {
     #[error("integrity verification failed")]
     Integrity,
     #[error("cryptographic operation failed")]
-    Crypto,
+    Crypto(PqcError),
     #[error("storage is full")]
     StorageFull,
     #[error("database error")]
@@ -43,29 +141,83 @@ pub enum CoreError {
     InvalidArgument,
     #[error("unsupported operation")]
     Unsupported,
-    #[error("operation is not implemented: {operation}")]
-    NotImplemented { operation: String },
+    #[error("operation is not implemented: {operation} (target {target_wave})")]
+    NotImplemented {
+        operation: String,
+        target_wave: &'static str,
+    },
     #[error("invalid engine state")]
     InvalidState,
     #[error("internal error")]
     Internal,
+    /// Database-agnostic storage cause, retained until the stable category is selected.
+    #[error("storage operation failed")]
+    Storage(ApiStoreError),
+    /// Concrete storage backend cause, retained until the stable category is selected.
+    #[error("storage backend operation failed")]
+    Backend(BackendStoreError),
 }
 
-impl From<StoreError> for CoreError {
-    fn from(_error: StoreError) -> Self {
-        Self::Database
+impl CoreError {
+    /// Returns stable metadata without exposing backend strings or secrets.
+    pub fn info(&self) -> ErrorInfo {
+        match self {
+            Self::Network(_) => error_info(ErrorCode::Network, "yes", "check_network"),
+            Self::RateLimit { .. } => {
+                error_info(ErrorCode::RateLimit, "after_delay", "wait_seconds")
+            }
+            Self::Authentication => error_info(ErrorCode::Authentication, "no", "relogin"),
+            Self::Permission => error_info(ErrorCode::Permission, "no", "check_permission"),
+            Self::NotFound => error_info(ErrorCode::NotFound, "no", "check_identity"),
+            Self::Conflict => error_info(ErrorCode::Conflict, "yes", "reload_and_retry"),
+            Self::Integrity => {
+                error_info(ErrorCode::Integrity, "no", "recover_from_last_known_good")
+            }
+            Self::Crypto(_) => error_info(ErrorCode::Crypto, "no", "do_not_fallback_plaintext"),
+            Self::StorageFull => error_info(ErrorCode::StorageFull, "conditional", "free_space"),
+            Self::Database => {
+                error_info(ErrorCode::Database, "conditional", "inspect_redacted_cause")
+            }
+            Self::ReadOnly => error_info(ErrorCode::ReadOnly, "no", "explicit_mode_change"),
+            Self::Cancelled => error_info(ErrorCode::Cancelled, "yes", "start_new_operation"),
+            Self::InvalidArgument => error_info(ErrorCode::InvalidArgument, "no", "fix_input"),
+            Self::Unsupported => error_info(ErrorCode::Unsupported, "no", "use_another_feature"),
+            Self::NotImplemented { .. } => {
+                error_info(ErrorCode::NotImplemented, "no", "do_not_assume_success")
+            }
+            Self::InvalidState => error_info(ErrorCode::InvalidState, "no", "check_lifecycle"),
+            Self::Internal => error_info(
+                ErrorCode::Internal,
+                "conditional",
+                "report_redacted_diagnostic",
+            ),
+            Self::Storage(error) => api_store_info(error),
+            Self::Backend(error) => backend_store_info(error),
+        }
+    }
+}
+
+impl From<BackendStoreError> for CoreError {
+    fn from(error: BackendStoreError) -> Self {
+        Self::Backend(error)
+    }
+}
+
+impl From<ApiStoreError> for CoreError {
+    fn from(error: ApiStoreError) -> Self {
+        Self::Storage(error)
     }
 }
 
 impl From<PqcError> for CoreError {
-    fn from(_error: PqcError) -> Self {
-        Self::Crypto
+    fn from(error: PqcError) -> Self {
+        Self::Crypto(error)
     }
 }
 
 impl From<NetError> for CoreError {
-    fn from(_error: NetError) -> Self {
-        Self::Network
+    fn from(error: NetError) -> Self {
+        Self::Network(error)
     }
 }
 
@@ -188,5 +340,46 @@ mod tests {
         let report = engine.self_check()?;
         assert!(report.storage && report.pqc && report.tls);
         Ok(())
+    }
+
+    #[test]
+    fn not_implemented_retains_operation_and_target_wave() {
+        let error = CoreError::NotImplemented {
+            operation: "future drive operation".to_owned(),
+            target_wave: "G2",
+        };
+        assert!(matches!(&error, CoreError::NotImplemented { .. }));
+        if let CoreError::NotImplemented {
+            operation,
+            target_wave,
+        } = &error
+        {
+            assert_eq!(operation.as_str(), "future drive operation");
+            assert_eq!(*target_wave, "G2");
+        }
+        assert_eq!(error.info().code, ErrorCode::NotImplemented);
+    }
+
+    #[test]
+    fn error_metadata_and_causes_are_preserved() {
+        let backend = CoreError::from(BackendStoreError::Integrity);
+        assert!(matches!(backend, CoreError::Backend(_)));
+        assert_eq!(backend.info().code, ErrorCode::Integrity);
+
+        let api = CoreError::from(ApiStoreError::ReadOnly);
+        assert!(matches!(api, CoreError::Storage(_)));
+        assert_eq!(api.info().code, ErrorCode::ReadOnly);
+
+        let network = CoreError::from(NetError::EmptyRoots);
+        assert!(matches!(network, CoreError::Network(_)));
+        assert_eq!(network.info().code, ErrorCode::Network);
+
+        let crypto = CoreError::from(PqcError::SignatureFailed);
+        assert!(matches!(crypto, CoreError::Crypto(_)));
+        assert_eq!(crypto.info().code, ErrorCode::Crypto);
+
+        let limited = CoreError::RateLimit { seconds: 9 };
+        assert_eq!(limited.info().code, ErrorCode::RateLimit);
+        assert_eq!(limited.info().retry, "after_delay");
     }
 }

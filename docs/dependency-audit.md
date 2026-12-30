@@ -1,15 +1,21 @@
 # Inventory dependensi G0
 
-Tanggal metadata: 2026-12-29 UTC. Tabel ini mencatat dependensi langsung dan
+Tanggal metadata: 2026-12-30 UTC. Tabel ini mencatat dependensi langsung dan
 beberapa transitif kunci. “Belum diketahui” berarti belum ada bukti; CI lockfile,
 `cargo-deny`, `cargo-audit`, dan build Android harus melengkapi/validasi bidang itu.
 Metadata registry bukan bukti kompilasi.
+
+Bukti code head `877c3d1b42ed1afeff54e74a3311bbcaa2d3fb58`: core run
+`52722135756` (host/no_std/supply-chain) dan Android run `52722135748` berhasil.
+Status per baris yang bertuliskan `menunggu CI` adalah snapshot sebelum run
+tersebut. Hasil ini historis dan tidak memverifikasi head 0.3.0; exact-head CI dan
+status tag baru dicatat di Status Board #2.
 
 | Crate | Versi/pin | Feature yang diaktifkan | MSRV | Lisensi | C/C++/assembly | Status Android/advisory |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `thiserror` | 2.0.18 | default | 1.68 | MIT OR Apache-2.0 | tidak | host/Android belum diuji; audit menunggu |
 | `tokio` | 1.53.5 | fs, io-util, macros, rt, rt-multi-thread, sync, time | 1.71 | MIT | transitif native | RUSTSEC-2026-0386 diperbaiki; build target menunggu CI |
-| `rustls` | 0.23.49 | default-features=false; ring, std, tls12 | 1.71 | Apache-2.0 OR ISC OR MIT | ring: C/assembly | provider ring; build target menunggu |
+| `rustls` | 0.23.47 | default-features=false; ring, std, tls12 | 1.71 | Apache-2.0 OR ISC OR MIT | ring: C/assembly | provider ring; build target menunggu |
 | `webpki-roots` | 1.0.12 | default | 1.71 | CDLA-Permissive-2.0 | tidak | roots eksplisit; audit lisensi menunggu |
 | `rusqlite` | 0.43.0 | default-features=false; bundled | 1.89.0 | MIT | SQLite C bundled | FTS5/Android cross-link menunggu CI |
 | `surrealkv` | 1.4.0, vendor tag `v1.4.0` (`b0e974d…`) | default-features=false; patch hash lokal | 1.86 | Apache-2.0 | transitif native | tulis/baca/baca-versi Android menunggu CI |

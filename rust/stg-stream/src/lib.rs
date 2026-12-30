@@ -16,7 +16,10 @@ pub enum StreamError {
     Overflow,
     Empty,
     TooLarge,
-    NotImplemented,
+    NotImplemented {
+        operation: &'static str,
+        target_wave: &'static str,
+    },
     Integrity,
 }
 
@@ -26,7 +29,7 @@ impl StreamError {
             Self::Overflow => "byte range overflow",
             Self::Empty => "empty byte range",
             Self::TooLarge => "byte range exceeds the configured bound",
-            Self::NotImplemented => "streaming server is not implemented",
+            Self::NotImplemented { .. } => "streaming server is not implemented",
             Self::Integrity => "stream integrity check failed",
         }
     }
@@ -61,6 +64,14 @@ impl RangeSpec {
         // Construction checks the addition and the u64 conversion.
         self.offset + self.length as u64
     }
+}
+
+/// Returns an explicit G2 target instead of pretending that a socket exists.
+pub fn stream_not_implemented() -> Result<(), StreamError> {
+    Err(StreamError::NotImplemented {
+        operation: "loopback range server",
+        target_wave: "G2",
+    })
 }
 
 /// Implemented by the G2 range reader; no implementation is claimed in G0.
@@ -119,6 +130,17 @@ mod tests {
             Err(StreamError::TooLarge)
         );
         Ok(())
+    }
+
+    #[test]
+    fn streaming_stub_has_operation_and_target_wave() {
+        assert_eq!(
+            stream_not_implemented(),
+            Err(StreamError::NotImplemented {
+                operation: "loopback range server",
+                target_wave: "G2",
+            })
+        );
     }
 
     #[test]

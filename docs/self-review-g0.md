@@ -1,6 +1,10 @@
 # Self-review G0 — BAB 28
 
-Tanggal: 2026-12-29 UTC. Status: **DRAFT — PR #1 telah di-merge pada `8806559571bff8807151c2a2d8f86b0cf8d343d6`; code checkpoint `66a7f76` lulus CI dan compatibility test; review G0, tag kontrak, serta live/device gate masih terbuka**.
+Tanggal: 2026-12-29 UTC; review kontrak 0.3.0: 2026-12-29 UTC. Status: **G0 0.3.0 static-review checkpoint; exact-head CI and tag evidence are tracked in Status Board #2.** AGENT-UI telah menjalankan scaffold; handoff map telah ditulis, tetapi konfirmasi UI tetap Issue #4/G4. Historical `core-contract-v0.1.0` was published prematurely at `7fcc9eb` and its target contains a forbidden AI co-author trailer; it remains non-compliant and must not be used or moved.
+
+> Bagian riwayat di bawah mempertahankan bukti checkpoint sebelumnya. Checkbox pada
+> bagian tersebut tidak mengklaim bahwa head kontrak 0.3.0 telah lulus CI; hasil
+> exact-head hanya dibaca dari Status Board #2.
 
 ## 28.1 Kompilasi (review statis)
 
@@ -31,7 +35,11 @@ Tanggal: 2026-12-29 UTC. Status: **DRAFT — PR #1 telah di-merge pada `88065595
 
 ## 28.4 Kebersihan
 
-- [x] Scan tidak menemukan `unwrap`, `expect`, `todo!`, `unimplemented!`, `panic!`, atau `dbg!`.
+- [x] Scan non-vendor untuk cakupan G0 (`stg-core`, `stg-ffi`, dan stub G1/G2/G3)
+  tidak menemukan `todo!`, `unimplemented!`, `panic!`, `unwrap`, `expect`, atau
+  `dbg!`. Test-only `unwrap`/`expect` pada crate G1/G2 (`stg-tl`, `stg-store`)
+  dicatat untuk review gelombang tersebut; tidak ada klaim bahwa seluruh tree
+  non-vendor bebas dari macro tersebut.
 - [x] Delimiter Rust dan parse TOML/YAML/Python lulus secara statis.
 - [x] Tidak ada file `app-android/**`, UI inventory, design system, atau ADR 0100+ yang diubah.
 - [x] Referensi eksternal hanya digunakan sebagai studi banding/provenance.
@@ -85,10 +93,15 @@ Tanggal: 2026-12-29 UTC. Status: **DRAFT — PR #1 telah di-merge pada `88065595
 ## Pasca-merge dan review G1 parsial
 
 - PR #1 berstatus **MERGED** pada `2026-12-29T23:23:34Z`; merge commit `8806559571bff8807151c2a2d8f86b0cf8d343d6` mempunyai tree yang sama dengan HEAD hijau `7fcc9eb`. Tidak ada klaim run CI terpisah untuk merge commit tersebut.
-- `core-contract-v0.1.0` belum dibuat. Tag tidak boleh dibuat pada commit dengan pesan `[skip ci]`; tidak ada otorisasi tag/release yang disimpulkan dari merge.
+- `core-contract-v0.1.0` telah diterbitkan terlalu cepat pada
+  `7fcc9ebe13be9ac728d7a5a51df70c87b3a873c6`. CI exact-head core PR `52635345973`
+  dan Android PR `52635345946`, dispatch core `52635351033` dan Android
+  `52635354765`, serta tag-push Android `52719521022` berhasil, tetapi hasil CI itu
+  tidak menutup review/kontrak G0 yang masih terbuka. Tag tidak boleh digunakan atau
+  dipindahkan; perbaikan memerlukan tag versi baru setelah seluruh gerbang terpenuhi.
 - Increment G1 non-live pada `rust/stg-tl-gen` menambahkan parser TL, validasi CRC32 strict/pinned, registry deterministik, pemeriksaan simbol profil, closure transitif, semantic diff, dan laporan simbol wajib hilang. Ini belum merupakan typed serializer, handshake MTProto, atau implementasi G1 lengkap.
 - Review statis parser mencakup seluruh baris aktif `api.tl` (2.718 definisi) dan `mtproto.tl` (69 definisi), termasuk vector, repeated type, generic reference, flags, dan layer marker. Lima ID legacy unik (delapan occurrence pada dua file) tetap dilaporkan; strict validation menolak mismatch. Fixture upstream tidak diubah.
-- Tidak ada kompilasi lokal Rust untuk increment ini. Remote PR #3 pada code checkpoint `7d35c36d4acfd1f61ec3204184c37af372504f3e` lulus: core run `52638968475` (host `162895703226`, no_std `162895703553`, supply-chain `162895703724`) dan Android run `52638968428` (job `162895702931`). Lima targeted SurrealKV test juga sukses pada host final. PR #3 tetap **OPEN** menunggu review G0; live Test DC dan perangkat fisik tetap tidak dijalankan.
+- Tidak ada kompilasi lokal Rust untuk increment ini. Remote PR #3 pada code checkpoint `7d35c36d4acfd1f61ec3204184c37af372504f3e` lulus: core run `52638968475` (host `162895703226`, no_std `162895703553`, supply-chain `162895703724`) dan Android run `52638968428` (job `162895702931`). Lima targeted SurrealKV test juga sukses pada host final. PR #3 selanjutnya **MERGED** pada `172455715f777320db27325cae5f4d8b6d79cafd`; live Test DC dan perangkat fisik tetap tidak dijalankan.
 
 ## G1 parser/registry self-review (BAB 28)
 
@@ -101,3 +114,149 @@ Tanggal: 2026-12-29 UTC. Status: **DRAFT — PR #1 telah di-merge pada `88065595
 - [x] Root fungsi dan root tipe abstrak BAB 7.3 telah ditulis untuk tiga profil; `chat-full` meng-closure seluruh fungsi pin, sementara varian empty/forbidden/service/update disertakan melalui ekspansi hasil tipe.
 - [x] `stg-tl/build.rs` dan fitur Cargo aditif telah menambahkan metadata constructor build-time yang dikonsumsi lookup ID runtime; generated source tidak di-commit. Ini bukan typed field serializer.
 - [x] Rust code checkpoint `59da125` mempunyai verifikasi remote exact-head: core run `52697353406` dan Android run `52697353415`. Commit dokumentasi berikutnya diverifikasi terpisah pada Status Board #2/PR #3. Tidak ada kompilasi lokal; live Test DC dan perangkat fisik tetap tidak dijalankan.
+
+## G1 bare-constructor hardening self-review (BAB 28)
+
+Review statis berikut mencakup diff final `rust/stg-tl/src/typed.rs`, dokumentasi
+G1, dan pengujian yang ditambahkan. Ini bukan pengganti kompilasi atau CI remote.
+
+Run `52714383029` pada checkpoint `8ee2f9c` gagal pada host aggregate karena
+rustfmt meminta signature `exact_constructor_by_name` ditulis satu baris; no_std,
+supply-chain, Android run `52714383401`, dan lima targeted SurrealKV test lain
+sudah sukses. Signature telah dirapikan sesuai diagnostik tersebut. Run perbaikan
+`52714917896` (host `163146023204`, no_std `163146023552`, supply-chain
+`163146023494`) dan Android `52714917917` (job `163146024267`) kemudian sukses
+pada kode head `2ed66af`; kegagalan run pertama tetap tercatat di histori.
+
+### 28.1 Kompilasi dan dependensi
+
+- [x] `exact_constructor_by_name` menggunakan `GENERATED_CONSTRUCTORS` dan
+  `GeneratedConstructor` yang sudah diimpor; tidak ada dependensi, fitur Cargo,
+  modul, atau re-export baru. Pemeriksaan simbol dilakukan secara statis.
+- [x] Tidak ada perubahan async, `unsafe`, Android `cfg`, atau fitur `no_std`;
+  produksi `stg-tl` tetap memakai `alloc`, bukan `std`.
+- [x] Kompilasi, rustfmt, clippy, dan seluruh profil diverifikasi remote oleh
+  core run `52714917896` dan Android run `52714917917` pada kode head `2ed66af`;
+  tidak ada hasil lokal yang diklaim.
+
+### 28.2 Kebenaran dan batas masukan
+
+- [x] Pencarian nama eksak menolak duplikat dengan `UnsupportedType` alih-alih
+  kembali ke fallback yang dapat memilih constructor lain.
+- [x] `resolve_bare_constructor` menolak constructor fungsi pada jalur bare Type;
+  pencocokan hasil abstrak tetap mensyaratkan tepat satu constructor Type.
+- [x] Uji `%FutureSalt` memeriksa penulisan body tanpa ID dan pembacaan ulang.
+  Uji `%IpPort` memeriksa penulisan dan pembacaan gagal dengan
+  `UnsupportedType`, termasuk bahwa pembacaan ambigu tidak mengonsumsi ID.
+- [x] Jalur baru tidak menambah alokasi atau aritmetika; batas kedalaman,
+  ukuran, dan rollback writer yang sudah ada tetap digunakan.
+
+### 28.3–28.4 Keamanan dan kebersihan
+
+- [x] Tidak ada rahasia, `unsafe`, `todo!`, `unimplemented!`, atau debug print
+  baru. Tidak ada dependensi atau berkas AGENT-UI yang berubah.
+- [x] Tidak ada perubahan pada batas vector/depth atau kebijakan fail-closed
+  constructor lain; review hanya menutup ambiguitas resolusi nama bare.
+
+### 28.5 Proses
+
+- [x] `docs/core-progress.md`, `docs/tl-gen.md`, dan Status Board #2 diperbarui
+  pada batas gelombang; PR #3 dicatat sebagai MERGED berdasarkan GitHub.
+- [x] Checkpoint memakai `[skip ci]`; pemicu CI dapat dilakukan melalui
+  `workflow_dispatch`. Tidak ada tag atau klaim live/device.
+- Run ID final dan hasil agregat dicatat di Status Board #2 setelah batch CI;
+  review statis ini tidak mengklaim keberhasilan remote.
+
+## G1 transport framing self-review (BAB 28)
+
+Review statis mencakup `rust/stg-wire/src/lib.rs`, test di modul yang sama,
+`docs/adr/0021-padded-intermediate.md`, dan catatan MTProto.
+
+### 28.1 Kompilasi dan dependensi
+
+- [x] Crate tetap `no_std + alloc`, tanpa dependensi baru, `unsafe`, async, atau
+  API Android. Semua simbol yang dipakai berada pada modul yang sama.
+- [x] rustfmt, clippy, test workspace, no_std, supply-chain, dan Android
+  cross-build lulus remote pada code head `1e2730f`: core run `52717683089`
+  (host `163155327490`, no_std `163155327890`, supply-chain `163155327952`)
+  dan Android run `52717683128` (job `163155325451`). Tidak ada hasil lokal
+  yang diklaim.
+
+### 28.2 Kebenaran dan batas masukan
+
+- [x] Length field Intermediate dan Padded Intermediate adalah panjang body;
+  payload Intermediate/Padded asli harus tidak kosong dan kelipatan 4 byte.
+- [x] Padded Intermediate memotong `body_len % 4`, menolak body kurang dari 4
+  byte, dan tidak mengonsumsi frame saat quick ACK atau error lain terjadi.
+- [x] Encoder menerima padding maksimal 3 byte dari caller; tidak ada RNG,
+  padding diam-diam, atau konversi panjang yang dapat overflow tanpa checked
+  arithmetic.
+- [x] Test mencakup seluruh panjang padding, fragmentasi byte-per-byte,
+  multiple frame, vektor wire tetap, quick ACK, alignment, batas packet/buffer,
+  dan oversized input; tes buffer juga memeriksa chunk yang ditolak tidak ikut
+  tertambahkan ke decoder.
+
+### 28.3–28.5 Keamanan, kebersihan, dan proses
+
+- [x] Tidak ada rahasia, dependensi, debug print, `todo!`, atau `unimplemented!`
+  baru. Batas packet/buffer tetap 16 MiB dan input eksternal divalidasi sebelum
+  alokasi payload hasil decode.
+- [x] ADR-0021 mencatat sumber gotd pin, perbedaan varian padding, dan batas
+  bahwa Obfuscated2/encrypted records/live verification belum diimplementasikan.
+- [x] Checkpoint memakai `[skip ci]`; run ID final dicatat di Status Board #2
+  setelah batch remote. Run awal `52716577918` dan `52717251426` gagal pada
+  diagnostik formatting/clippy dan tetap tercatat sebagai histori. Tidak ada
+  tag, merge, live Test DC, atau klaim device.
+
+## G0 contract 0.3.0 self-review — reconciliation 2026-12-29 UTC
+
+Ruang lingkup: kontrak core/FFI, BAB 32, handoff UI, ADR gerbang, matriks riset BAB 29,
+workflow, dan dokumen status. Status: **static review selesai untuk checkpoint ini;
+exact-head CI dan tag evidence hanya sah bila dicatat di Status Board #2.** Run pada
+head lama tetap histori dan tidak digunakan sebagai bukti head ini.
+
+### BAB 28 — review statis non-kompilasi
+
+- [x] 19 manifest workspace dan path sumber diperiksa; tidak ada file milik AGENT-UI
+  (`app-android/**`, UI inventory, design system, ADR 0100+) yang diubah.
+- [x] Katalog BAB 32 mempunyai 124 baris operasi target dan 124/124 baris mengandung
+  `NI-`; penambahan `inject_master_key` dan penggantian operasi verifikasi kode telah
+  dicatat tanpa mengklaim implementasi G1/G2.
+- [x] `LoginChallenge`, `CodeInput`, `LoginResult`, QR challenge, dan ownership auth
+  dinyatakan eksplisit; `operation` tidak disamakan dengan `target_wave`.
+- [x] `ui-handoff-map.md` memetakan scaffold UI ke kontrak core dan menandai alias
+  tanpa padanan satu-ke-satu sebagai kebutuhan UI/handoff, bukan endpoint palsu.
+- [x] `CoreError`/`StgError` mempertahankan metadata `code`, `retry`, `action`,
+  `seconds`, `operation`, dan `target_wave`; Kotlin wajib membaca `targetWave`.
+- [x] Scan non-vendor menemukan nol `todo!`, `unimplemented!`, dan `dbg!`. `panic!`
+  hanya ditemukan pada test store; `unwrap`/`expect` test-only pada crate G1/G2 tetap
+  dicatat untuk wave tersebut. Klaim lama bahwa seluruh tree bebas macro terlalu luas
+  dan tidak dipakai.
+- [x] Manifest TOML, workflow YAML, dan skrip Python diperiksa secara statis;
+  `.github/scripts/verify_g0_contract.py` juga lulus lokal (19 crate, 3 workflow,
+  124 baris operasi). Ini bukan kompilasi Rust dan tidak menggantikan CI.
+- [x] Flag Android `max-page-size` dan `common-page-size` serta pemeriksaan LOAD,
+  GNU_RELRO, simbol, checksum, dan ukuran ditulis pada workflow core.
+- [x] Setiap pertanyaan BAB 29 mempunyai status, rencana verifikasi, dan fallback pada
+  `docs/g0-research-matrix.md`; unknown tidak diubah menjadi fakta.
+
+### Gerbang yang belum diklaim
+
+- [ ] Exact-head `cargo fmt`, clippy, workspace tests, no_std, supply-chain, dan Android:
+  `CI-EVIDENCE` harus dibaca dari Status Board #2 setelah batch pada SHA final.
+- [ ] Binding Kotlin dari library exact-head memuat `targetWave` dan seluruh metadata:
+  `CI-EVIDENCE` Status Board #2/PR #5; bukan bukti perangkat fisik atau R8.
+- [ ] AGENT-UI mengonfirmasi pemetaan rich error, auth challenge, dan migrasi
+  `targetWave`: Issue #4 tetap **OPEN-G4** sampai PR/UI SHA, test, dan konfirmasi
+  eksplisit tersedia.
+- [ ] Tag kontrak baru: **TAG-EVIDENCE Status Board #2**. Tag `core-contract-v0.1.0`
+  tetap non-compliant dan tidak dipindahkan; ADR-0023 menjelaskan versi baru.
+
+### Batas gerbang menurut Master Prompt
+
+BAB 22 menempatkan live Test DC pada G1, tuntasan `stg-core`/`stg-ffi` nol stub pada G3,
+dan integrasi UI pada G4. ADR-0023 mencatat interpretasi tersebut agar DoD final crate
+tidak dipalsukan sebagai gerbang G0. Live Test DC, login/transfer nyata, perangkat
+fisik, R8 release, dan GitHub Release tetap belum diverifikasi dan tidak diklaim dari
+CI hosted. Checkpoint memakai `[skip ci]`; satu batch CI konsolidasi dijalankan setelah
+seluruh perubahan core ditulis dan di-review.
