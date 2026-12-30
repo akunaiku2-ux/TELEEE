@@ -27,8 +27,8 @@ use subtle::ConstantTimeEq;
 use zeroize::Zeroize;
 
 use crate::mtproto::{
-    is_content_related, MtprotoError, ReceiveOutcome, ReplayDecision, ReplayTracker,
-    MAX_MESSAGE_BODY_BYTES,
+    MAX_MESSAGE_BODY_BYTES, MtprotoError, ReceiveOutcome, ReplayDecision, ReplayTracker,
+    is_content_related,
 };
 
 pub const AUTH_KEY_BYTES: usize = 256;
