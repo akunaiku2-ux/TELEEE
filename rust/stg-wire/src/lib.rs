@@ -5,8 +5,8 @@
 //!
 //! The decoder owns no socket and performs no I/O. It accepts arbitrary
 //! fragmentation and multiple complete frames in one input chunk. Each declared
-//! packet is bounded by the configured limit; the aggregate incomplete-input
-//! buffer has a separate 16 MiB cap. Padded Intermediate implements the
+//! packet is bounded by the configured limit; the aggregate buffered input has
+//! a separate 16 MiB hard cap. Padded Intermediate implements the
 //! MTProxy/gotd randomized-intermediate form with 0–3 padding bytes. Quick ACK
 //! packets are rejected rather than guessed; encrypted records require a separate
 //! verified layer.
@@ -129,9 +129,7 @@ fn header(input: &[u8], transport: Transport) -> Result<Option<Header>, WireErro
             if body_len < 4 || body_len % 4 != 0 {
                 return Err(WireError::InvalidLength);
             }
-            let packet_len = body_len
-                .checked_add(4)
-                .ok_or(WireError::LengthOverflow)?;
+            let packet_len = body_len.checked_add(4).ok_or(WireError::LengthOverflow)?;
             Ok(Some(Header {
                 header_len: 4,
                 packet_len,
@@ -147,9 +145,7 @@ fn header(input: &[u8], transport: Transport) -> Result<Option<Header>, WireErro
             // Validate the removable padding as soon as the header arrives;
             // never wait for an invalid body to be buffered in full.
             padded_payload_len(body_len)?;
-            let packet_len = body_len
-                .checked_add(4)
-                .ok_or(WireError::LengthOverflow)?;
+            let packet_len = body_len.checked_add(4).ok_or(WireError::LengthOverflow)?;
             Ok(Some(Header {
                 header_len: 4,
                 packet_len,
@@ -162,6 +158,7 @@ pub struct Decoder {
     transport: Transport,
     buffer: Vec<u8>,
     max_packet: usize,
+    max_buffer: usize,
 }
 
 impl Decoder {
@@ -170,10 +167,17 @@ impl Decoder {
     }
 
     pub fn with_limit(transport: Transport, max_packet: usize) -> Self {
+        Self::with_limits(transport, max_packet, MAX_DECODER_BUFFER_BYTES)
+    }
+
+    /// Configures both the per-packet and aggregate buffered-input limits.
+    /// The aggregate limit can never exceed the global 16 MiB hard cap.
+    pub fn with_limits(transport: Transport, max_packet: usize, max_buffer: usize) -> Self {
         Self {
             transport,
             buffer: Vec::new(),
             max_packet: max_packet.min(MAX_PACKET_BYTES),
+            max_buffer: max_buffer.min(MAX_DECODER_BUFFER_BYTES),
         }
     }
 
@@ -185,7 +189,7 @@ impl Decoder {
             .len()
             .checked_add(bytes.len())
             .ok_or(WireError::LengthOverflow)?;
-        if new_len > MAX_DECODER_BUFFER_BYTES {
+        if new_len > self.max_buffer {
             return Err(WireError::BufferOverflow);
         }
         self.buffer
@@ -281,9 +285,7 @@ pub fn encode_intermediate(payload: &[u8]) -> Result<Vec<u8>, WireError> {
         return Err(WireError::InvalidLength);
     }
     let body_len = payload.len();
-    let packet_len = body_len
-        .checked_add(4)
-        .ok_or(WireError::LengthOverflow)?;
+    let packet_len = body_len.checked_add(4).ok_or(WireError::LengthOverflow)?;
     if packet_len > MAX_PACKET_BYTES || body_len > i32::MAX as usize {
         return Err(WireError::PacketTooLarge);
     }
@@ -300,10 +302,7 @@ pub fn encode_intermediate(payload: &[u8]) -> Result<Vec<u8>, WireError> {
 /// Encodes the MTProxy randomized-intermediate form. `padding` must contain
 /// caller-generated CSPRNG bytes of at most three bytes; this function does not
 /// implement or substitute a random-number generator.
-pub fn encode_padded_intermediate(
-    payload: &[u8],
-    padding: &[u8],
-) -> Result<Vec<u8>, WireError> {
+pub fn encode_padded_intermediate(payload: &[u8], padding: &[u8]) -> Result<Vec<u8>, WireError> {
     if payload.is_empty() || payload.len() % 4 != 0 {
         return Err(WireError::InvalidLength);
     }
@@ -314,9 +313,7 @@ pub fn encode_padded_intermediate(
         .len()
         .checked_add(padding.len())
         .ok_or(WireError::LengthOverflow)?;
-    let packet_len = body_len
-        .checked_add(4)
-        .ok_or(WireError::LengthOverflow)?;
+    let packet_len = body_len.checked_add(4).ok_or(WireError::LengthOverflow)?;
     if packet_len > MAX_PACKET_BYTES || body_len > i32::MAX as usize {
         return Err(WireError::PacketTooLarge);
     }
@@ -464,16 +461,32 @@ mod tests {
     }
 
     #[test]
+    fn aggregate_buffer_limit_rejects_without_appending() -> Result<(), WireError> {
+        let payload = [0x66_u8; 4];
+        let frame = encode_intermediate(&payload)?;
+        let mut decoder = Decoder::with_limits(Transport::Intermediate, 16, 20);
+        decoder.push(&frame)?;
+        assert_eq!(decoder.buffered_len(), frame.len());
+        assert_eq!(
+            decoder.push(&[0_u8; 13]),
+            Err(WireError::BufferOverflow)
+        );
+        assert_eq!(decoder.buffered_len(), frame.len());
+        assert_eq!(decoder.next_frame()?.as_deref(), Some(payload.as_slice()));
+        Ok(())
+    }
+
+    #[test]
     fn invalid_and_oversized_packets_fail_closed() -> Result<(), WireError> {
         let mut decoder = Decoder::with_limit(Transport::Intermediate, 16);
         assert_eq!(
             decoder.push(&20_i32.to_le_bytes()),
             Err(WireError::PacketTooLarge)
         );
-        for body_len in 0..4 {
+        for body_len in 0_i32..4 {
             let mut decoder = Decoder::new(Transport::PaddedIntermediate);
             assert_eq!(
-                decoder.push(&(body_len as i32).to_le_bytes()),
+                decoder.push(&body_len.to_le_bytes()),
                 Err(WireError::InvalidLength)
             );
         }
