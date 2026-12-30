@@ -39,9 +39,9 @@ Tidak ada Run ID historis yang boleh dipindahkan ke head 0.3.0.
 
 | ID | Kriteria | Bukti/lokasi | Status saat penulisan |
 | :--- | :--- | :--- | :--- |
-| G0-C01 | Binding Kotlin non-kosong dari library yang sama | Job `android`; steps `ffi_build`, `locate_so`, `generate_bindings` | PENDING-CI |
+| G0-C01 | Binding Kotlin non-kosong dari library release yang sama | Job `android`; steps `ffi_build`, `locate_so`, `generate_bindings` | PENDING-CI |
 | G0-C02 | Simbol binding dan property Kotlin `targetWave` serta metadata diperiksa | Step `generate_bindings`; property `operation`, `seconds`, `code`, `retry`, `action` | PENDING-CI |
-| G0-C03 | `libstg_ffi.so` arm64-v8a/API 26, LOAD segment minimal `0x4000` | Steps `ffi_build`, `align_elf`; `llvm-readelf` | PENDING-CI |
+| G0-C03 | `libstg_ffi.so` release arm64-v8a/API 26, LOAD segment minimal `0x4000` | Steps `ffi_build`, `align_elf`; `llvm-readelf` | PENDING-CI |
 | G0-C04 | SQLite + FTS5 dan SurrealKV dikompilasi untuk Android | Step `storage_build` | PENDING-CI |
 | G0-C05 | PQC dan TLS dikompilasi untuk Android | Steps `pqc_build`, `net_build` | PENDING-CI |
 | G0-C06 | Downloader isolated spike dikompilasi/link | Step `downloader_build`; tanpa session/transfer | PENDING-CI |

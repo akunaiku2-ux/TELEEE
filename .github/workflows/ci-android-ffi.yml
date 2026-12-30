@@ -81,7 +81,7 @@ jobs:
         working-directory: rust
         env:
           RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
-        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 -o "$GITHUB_WORKSPACE/bindings/native" build -p stg-ffi --locked
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 -o "$GITHUB_WORKSPACE/bindings/native" build -p stg-ffi --release --locked
       - id: storage_build
         if: always()
         continue-on-error: true
@@ -89,21 +89,21 @@ jobs:
         env:
           RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
         # Real SQLite/FTS5 and SurrealKV code is compiled for the Android target.
-        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 build -p stg-store --lib --locked
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 build -p stg-store --lib --release --locked
       - id: pqc_build
         if: always()
         continue-on-error: true
         working-directory: rust
         env:
           RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
-        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 build -p stg-pqc --lib --locked
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 build -p stg-pqc --lib --release --locked
       - id: net_build
         if: always()
         continue-on-error: true
         working-directory: rust
         env:
           RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
-        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 build -p stg-net --lib --locked
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 build -p stg-net --lib --release --locked
       - id: downloader_build
         if: always()
         continue-on-error: true
@@ -111,7 +111,7 @@ jobs:
         env:
           RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
         # Isolated compile/link spike only; no torrent session is started.
-        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 build -p stg-downloader --lib --features torrent-rqbit --locked
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 build -p stg-downloader --lib --release --features torrent-rqbit --locked
       - id: locate_so
         if: steps.ffi_build.outcome == 'success'
         run: |
@@ -131,7 +131,7 @@ jobs:
         if: steps.locate_so.outcome == 'success'
         continue-on-error: true
         run: |
-          python3 - "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" bindings/native <<'PY'
+          python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" python3 - "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" bindings/native <<'PY'
           import re
           import subprocess
           import sys

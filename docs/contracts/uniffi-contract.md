@@ -91,7 +91,7 @@ Binding Kotlin harus dihasilkan dari library yang sama yang di-upload, non-koson
 dan memuat simbol `StgEngine`, `FfiVersionInfo`, `FfiSelfCheckReport`,
 `FfiErrorInfo`, `StgError`, serta field `target_wave` (property Kotlin `targetWave`).
 Workflow dirancang untuk menerbitkan `SHA256SUMS` untuk library dan file Kotlin;
-artifact tersebut belum diverifikasi pada exact head. Target build adalah
+artifact tersebut belum diverifikasi pada exact head. Target build release adalah
 arm64-v8a API 26 dengan flag linker `-Wl,-z,max-page-size=16384`; setiap LOAD segment
 diperiksa minimal `0x4000` menggunakan `llvm-readelf`, bersama arsitektur `AArch64`,
 simbol ekspor, dan batas ukuran scaffold 64 MiB pada ADR-0022.

@@ -54,7 +54,10 @@ impl core::fmt::Display for ChatError {
                 operation,
                 target_wave,
             } => {
-                write!(f, "chat operation is not implemented: {operation:?} (target {target_wave})")
+                write!(
+                    f,
+                    "chat operation is not implemented: {operation:?} (target {target_wave})"
+                )
             }
             Self::Storage(error) => write!(f, "chat storage error: {error}"),
         }

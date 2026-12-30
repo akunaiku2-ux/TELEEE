@@ -28,8 +28,9 @@ Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-r
   exact head. Unit tests cover lifecycle, cause preservation, metadata, and rate-limit
   mapping; their execution is pending CI.
 - The three workflows now have job timeouts; the temporary bootstrap workflow is
-  removed. Android CI separately builds storage, PQC, TLS, and the isolated downloader
-  spike, executes host diagnostics, and checks binding, ELF, size, and checksums.
+  removed. Android CI separately builds release storage, PQC, TLS, and the isolated
+  downloader spike, executes host diagnostics, and checks binding, ELF, size, and
+  checksums on the exact head.
 - Review found and corrected the documentation pin mismatch: rustls is `0.23.47`
   in the actual manifest/lockfile, not `0.23.49`.
 - Event bus, persistent outbox, listener API, and allowlist redactor remain

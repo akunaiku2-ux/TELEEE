@@ -6,7 +6,7 @@
 ## Keputusan
 
 CI Android menolak `libstg_ffi.so` arm64-v8a yang lebih besar dari **64 MiB**
-(`67.108.864` byte) pada build scaffold yang diperiksa. CI mencatat ukuran byte,
+(`67.108.864` byte) pada build release scaffold yang diperiksa. CI mencatat ukuran byte,
 memeriksa ELF `AArch64`, simbol ekspor UniFFI/core, dan setiap LOAD segment minimal
 `0x4000`. Angka ini adalah batas awal yang dipilih untuk mencegah regresi ukuran
 tak terkendali; BAB 20.2 mensyaratkan perbandingan dengan ambang tetapi tidak
