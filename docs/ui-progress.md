@@ -75,7 +75,8 @@ A local edit is never evidence of a passing build; only GitHub Actions runs coun
 | G0 | #15 (api-alignment) | `52754607500` | all run-#14 errors fixed; sole remaining class: `setText` unresolved on modern `LocalClipboard` (Clipboard interface has setClipEntry, not setText) x3 sites. |
 | G0 | #16 (clipboard) | `52756510205` | sole remaining class: setClipEntry is suspend — called from onClick (x3). |
 | G0 | #17 (clipboard-scope) | `52758445488` | **test=success asmDebug=success asmRelease=success** — APK artifact `teleee-android-18` uploaded. Only lint=failure remains: 5 errors/32 warnings (1 identified: UseTomlInstead for direct JNA coordinate). |
-| G0 | #18 (lint-evidence+jna) | triggered after `70b9daf` | JNA moved to TOML shorthand `@aar`; evidence captures all lint Error blocks |
+| G0 | #18 (lint-evidence+jna) | `52760525401` | REGRESSION: TOML shorthand treats `@aar` as part of version (`Could not find net.java.dev.jna:jna:5.17.0@aar`) — all steps failed at resolution. |
+| G0 | #19 (jna-direct) | triggered after `e65c122` | revert to direct `@aar` coordinate (proven in run #17) + scoped `disable UseTomlInstead` with documented rationale |
 
 Root-cause note (run #5 evidence): the Gradle steps never executed —
 exit 127 (command not found) in all four, zero report files, no APK.
