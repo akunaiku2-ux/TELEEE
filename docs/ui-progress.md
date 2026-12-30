@@ -74,7 +74,8 @@ A local edit is never evidence of a passing build; only GitHub Actions runs coun
 | G0 | #14 (bindings-copy) | `52752842218` | bindings compile now. Remaining main errors (full list from PR evidence): Prefs MutablePreferences import (x11), ClipboardManager.setPrimaryClip -> setText (x3), Gallery Column import, AuthScreen resetAuthPhoneStep -> resetAuth, + 8 missing ViewModel setters (selectEnvironment, setThemeMode/DynamicColor/CacheQuotaMb/FlagSecure/ReadOnly/AutoClear/AccountLabel). |
 | G0 | #15 (api-alignment) | `52754607500` | all run-#14 errors fixed; sole remaining class: `setText` unresolved on modern `LocalClipboard` (Clipboard interface has setClipEntry, not setText) x3 sites. |
 | G0 | #16 (clipboard) | `52756510205` | sole remaining class: setClipEntry is suspend — called from onClick (x3). |
-| G0 | #17 (clipboard-scope) | triggered after `5197ce4` | wrap 3 clipboard writes in rememberCoroutineScope().launch |
+| G0 | #17 (clipboard-scope) | `52758445488` | **test=success asmDebug=success asmRelease=success** — APK artifact `teleee-android-18` uploaded. Only lint=failure remains: 5 errors/32 warnings (1 identified: UseTomlInstead for direct JNA coordinate). |
+| G0 | #18 (lint-evidence+jna) | triggered after `70b9daf` | JNA moved to TOML shorthand `@aar`; evidence captures all lint Error blocks |
 
 Root-cause note (run #5 evidence): the Gradle steps never executed —
 exit 127 (command not found) in all four, zero report files, no APK.

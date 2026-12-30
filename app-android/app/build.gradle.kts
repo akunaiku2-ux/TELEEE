@@ -105,7 +105,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     // UniFFI 0.32.2 Kotlin bindings require JNA; 5.17.0 ships a
     // 16 KiB-aligned libjnidispatch.so (verified CLA in CI readelf gate).
-    implementation("net.java.dev.jna:jna:5.17.0@aar")
+    implementation(libs.net.java.dev.jna)
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation(libs.junit)

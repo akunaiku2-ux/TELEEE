@@ -212,6 +212,9 @@ jobs:
             GEN="$(find app-android/app/build/generated/source/uniffi -name '*.kt' -print -quit)"
             echo "--- generated bindings API surface ($GEN) ---"
             if [ -n "$GEN" ]; then grep -E "^(open |public |internal )?(sealed )?(data )?(class|interface|fun|val|constructor)|^package " "$GEN" | head -60 || true; fi
+            LINT_TXT="$(find app-android/app/build/reports -name 'lint-results-*.txt' 2>/dev/null | head -1)"
+            echo "--- lint ERROR blocks ($LINT_TXT) ---"
+            if [ -n "$LINT_TXT" ]; then grep -B2 -A6 ": Error:" "$LINT_TXT" | head -60 || true; fi
             echo "--- lint/test report tails ---"
             for f in $(find app-android/app/build/reports -name 'lint-results-*.txt' 2>/dev/null | head -1) $(find app-android/app/build/test-results -name '*.txt' 2>/dev/null | head -3); do
               [ -f "$f" ] || continue
@@ -224,6 +227,8 @@ jobs:
           emit "CI-EVIDENCE run=$GITHUB_RUN_ID test=$TEST_OUTCOME lint=$LINT_OUTCOME asmDebug=$ASM_DEBUG_OUTCOME asmRelease=$ASM_RELEASE_OUTCOME"
           grep -E "\.kt:[0-9]+:[0-9]+|^e: " "$GITHUB_WORKSPACE/gradle-assemble-release.log" 2>/dev/null | head -14 | while IFS= read -r line; do emit "asmRelease: $line"; done
           grep -E "Caused by:" "$GITHUB_WORKSPACE/gradle-assemble-release.log" 2>/dev/null | head -3 | while IFS= read -r line; do emit "cause: $line"; done
+          LINT_TXT2="$(find app-android/app/build/reports -name 'lint-results-*.txt' 2>/dev/null | head -1)"
+          if [ -n "$LINT_TXT2" ]; then grep ": Error:" "$LINT_TXT2" | head -8 | while IFS= read -r line; do emit "lint: $line"; done; fi
           for log in "$GITHUB_WORKSPACE"/gradle-test.log "$GITHUB_WORKSPACE"/gradle-lint.log "$GITHUB_WORKSPACE"/gradle-assemble-debug.log; do
             [ -f "$log" ] || continue
             grep -E "\.kt:[0-9]+:[0-9]+|^e: " "$log" | head -6 | while IFS= read -r line; do emit "$(basename "$log"): $line"; done
