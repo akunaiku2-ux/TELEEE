@@ -11,7 +11,7 @@ Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-r
 
 ## G0 — Contract and toolchain foundation
 
-**State: G0 contract tag PUBLISHED — `core-contract-v0.1.0` points to `7fcc9ebe13be9ac728d7a5a51df70c87b3a873c6`; G1 remains in progress. Exact-head core/Android CI and the tag-push Android run passed; live Test DC and physical-device gates remain separate.**
+**State: RELEASE COMPLIANCE BLOCKED — `core-contract-v0.1.0` was published prematurely at `7fcc9eb`. G0 contract freeze/review was not complete and the tagged commit contains a forbidden AI co-author trailer. Do not use or move the tag; a corrected new tag requires the full G0 review and exact-head CI.**
 
 - Workspace draft lists 19 crates under `rust/`.
 - Target is Android `arm64-v8a` only (`aarch64-linux-android`), Rust 1.89, minimum Android API 26, with 16 KiB ELF page alignment checks.
@@ -82,8 +82,9 @@ workflow-dispatch runs report `success` for every required G0 gate:
 Compatibility is claimed only for the reviewed upstream vectors and fixtures,
 not for untested database versions or formats. Live Test DC and physical-device
 checks remain unrun. At that checkpoint G0 was **DRAFT** and no release tag was
-implied. The later publication of `core-contract-v0.1.0` at `7fcc9eb` is recorded
-separately; it does not imply live Test DC or physical-device verification. PR #1 was merged at `8806559571bff8807151c2a2d8f86b0cf8d343d6`
+implied. The later publication of `core-contract-v0.1.0` at `7fcc9eb` was premature
+and is not a compliant G0 release; it does not imply live Test DC or physical-device
+verification. PR #1 was merged at `8806559571bff8807151c2a2d8f86b0cf8d343d6`
 after the user's full-continuation instruction. Its tree is identical to the
 proven-green head `7fcc9eb`; the merge commit itself has not been claimed as a
 separate CI execution. The evidence above applies to code checkpoint `66a7f76`;
@@ -92,9 +93,10 @@ verified Rust graph or fixtures.
 
 Remaining queue:
 
-1. RESOLVED: `core-contract-v0.1.0` was published at `7fcc9eb`, whose message does
-   not contain `[skip ci]` and whose exact-head core/Android CI is green. Do not move
-   the tag; later contract changes require the contract-change/handoff procedure.
+1. BLOCKED: `core-contract-v0.1.0` was published before the G0 contract freeze/review
+   was complete, and its target commit contains a forbidden AI co-author trailer.
+   Do not use or move the tag. Complete BAB 2.3 and BAB 28, prepare a clean commit,
+   run exact-head CI, and publish a new tag version.
 2. Keep remote host, no_std, supply-chain, and Android CI evidence for every subsequent
    parser/registry code change; the current increment's exact commit and run IDs are
    recorded in Status Board #2 and PR #3 before any success claim.

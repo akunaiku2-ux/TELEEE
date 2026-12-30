@@ -1,6 +1,6 @@
 # Self-review G0 — BAB 28
 
-Tanggal: 2026-12-29 UTC. Status: **`core-contract-v0.1.0` telah diterbitkan pada `7fcc9eb`**; riwayat review di bawah tetap dipertahankan, sedangkan live Test DC dan perangkat fisik tetap menjadi gerbang terpisah.
+Tanggal: 2026-12-29 UTC. Status: **RELEASE COMPLIANCE BLOCKED — `core-contract-v0.1.0` diterbitkan terlalu cepat pada `7fcc9eb` sebelum kontrak G0 dibekukan dan review selesai; commit target juga memuat trailer AI co-author terlarang. Tag tidak boleh digunakan atau dipindahkan; perbaikan memerlukan tag versi baru setelah gerbang lengkap.**
 
 ## 28.1 Kompilasi (review statis)
 
@@ -85,11 +85,12 @@ Tanggal: 2026-12-29 UTC. Status: **`core-contract-v0.1.0` telah diterbitkan pada
 ## Pasca-merge dan review G1 parsial
 
 - PR #1 berstatus **MERGED** pada `2026-12-29T23:23:34Z`; merge commit `8806559571bff8807151c2a2d8f86b0cf8d343d6` mempunyai tree yang sama dengan HEAD hijau `7fcc9eb`. Tidak ada klaim run CI terpisah untuk merge commit tersebut.
-- `core-contract-v0.1.0` telah diterbitkan pada `7fcc9ebe13be9ac728d7a5a51df70c87b3a873c6`.
-  Exact-head core PR `52635345973` dan Android PR `52635345946`, serta dispatch core
-  `52635351033` dan Android `52635354765`, berhasil. Tag-push Android `52719521022`
-  juga berhasil. Tag tidak boleh dipindahkan; perubahan kontrak berikutnya mengikuti
-  prosedur `contract-change`.
+- `core-contract-v0.1.0` telah diterbitkan terlalu cepat pada
+  `7fcc9ebe13be9ac728d7a5a51df70c87b3a873c6`. CI exact-head core PR `52635345973`
+  dan Android PR `52635345946`, dispatch core `52635351033` dan Android
+  `52635354765`, serta tag-push Android `52719521022` berhasil, tetapi hasil CI itu
+  tidak menutup review/kontrak G0 yang masih terbuka. Tag tidak boleh digunakan atau
+  dipindahkan; perbaikan memerlukan tag versi baru setelah seluruh gerbang terpenuhi.
 - Increment G1 non-live pada `rust/stg-tl-gen` menambahkan parser TL, validasi CRC32 strict/pinned, registry deterministik, pemeriksaan simbol profil, closure transitif, semantic diff, dan laporan simbol wajib hilang. Ini belum merupakan typed serializer, handshake MTProto, atau implementasi G1 lengkap.
 - Review statis parser mencakup seluruh baris aktif `api.tl` (2.718 definisi) dan `mtproto.tl` (69 definisi), termasuk vector, repeated type, generic reference, flags, dan layer marker. Lima ID legacy unik (delapan occurrence pada dua file) tetap dilaporkan; strict validation menolak mismatch. Fixture upstream tidak diubah.
 - Tidak ada kompilasi lokal Rust untuk increment ini. Remote PR #3 pada code checkpoint `7d35c36d4acfd1f61ec3204184c37af372504f3e` lulus: core run `52638968475` (host `162895703226`, no_std `162895703553`, supply-chain `162895703724`) dan Android run `52638968428` (job `162895702931`). Lima targeted SurrealKV test juga sukses pada host final. PR #3 tetap **OPEN** menunggu review G0; live Test DC dan perangkat fisik tetap tidak dijalankan.
