@@ -39,7 +39,7 @@ fn run() -> Result<(), Box<dyn Error>> {
 
     let output = generate_constructor_metadata(&schemas, &profiles, PRIMITIVE_CONSTRUCTORS)?;
     let out_dir = PathBuf::from(std::env::var("OUT_DIR")?);
-    std::fs::write(out_dir.join("tl_constructors.rs"), output)?;
+    std::fs::write(out_dir.join("tl_constructors.rs"), output.as_bytes())?;
     Ok(())
 }
 

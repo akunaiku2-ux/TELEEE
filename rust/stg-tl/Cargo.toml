@@ -16,7 +16,7 @@ drive-only = []
 chat-full = []
 
 [build-dependencies]
-stg-tl-gen = { path = "../stg-tl-gen" }
+stg-tl-gen = { path = "../stg-tl-gen", version = "0.1.0" }
 
 [lints.rust]
 unsafe_code = "forbid"

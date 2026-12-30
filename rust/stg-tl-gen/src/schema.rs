@@ -9,6 +9,8 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
+use crate::SchemaProfile;
+
 /// Maximum accepted schema size. The pinned API schema is well below this bound.
 pub const MAX_SCHEMA_BYTES: usize = 4 * 1024 * 1024;
 const MAX_TYPE_BYTES: usize = 64 * 1024;
@@ -1107,7 +1109,7 @@ fn insert_metadata_definition<'a>(
 ) -> Result<(), SchemaError> {
     let key = (definition.category, definition.name.clone());
     if let Some(previous) = definitions.get(&key) {
-        if !same_definition_semantics(previous, definition) {
+        if !same_definition_semantics(*previous, definition) {
             return Err(SchemaError::DuplicateDefinition {
                 name: definition.name.clone(),
             });
@@ -1159,7 +1161,7 @@ pub fn generate_constructor_metadata<'a>(
     // A constructor ID is the wire lookup key. Silently choosing one of two
     // different constructors would make decoding ambiguous.
     let mut ids: BTreeMap<u32, &Definition> = BTreeMap::new();
-    for definition in definitions.values() {
+    for &definition in definitions.values() {
         if let Some(previous) = ids.insert(definition.id, definition) {
             if previous.category != definition.category
                 || previous.name.as_str() != definition.name.as_str()
@@ -1202,7 +1204,7 @@ pub fn generate_constructor_metadata<'a>(
     }
     output.push_str(" ];\n\n");
     output.push_str("pub static GENERATED_CONSTRUCTORS: &[GeneratedConstructor] = &[\n");
-    for definition in definitions.values() {
+    for &definition in definitions.values() {
         output.push_str("    GeneratedConstructor {\n");
         output.push_str(&format!(
             "        category: GeneratedCategory::{},\n",
@@ -1680,9 +1682,8 @@ mod tests {
 
     #[test]
     fn abstract_type_roots_include_all_variants() -> Result<(), SchemaError> {
-        let schema = parse_schema(
-            "int ? = Int;\ninputEmpty = Input;\ninputFull value:int = Input;\n",
-        )?;
+        let schema =
+            parse_schema("int ? = Int;\ninputEmpty = Input;\ninputFull value:int = Input;\n")?;
         let definitions = transitive_closure(&[&schema], &["Input"])?;
         for name in ["inputEmpty", "inputFull", "int"] {
             assert!(

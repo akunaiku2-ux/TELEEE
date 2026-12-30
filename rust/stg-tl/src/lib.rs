@@ -14,7 +14,9 @@ pub mod generated {
     include!(concat!(env!("OUT_DIR"), "/tl_constructors.rs"));
 }
 
-pub use generated::{GeneratedConstructor, generated_constructor_by_id, generated_constructor_by_name};
+pub use generated::{
+    GeneratedConstructor, generated_constructor_by_id, generated_constructor_by_name,
+};
 
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -321,20 +323,12 @@ impl<'a> Reader<'a> {
             },
             TlType::String => self.read_string().map(TlValue::String),
             TlType::Bytes => self.read_bytes().map(TlValue::Bytes),
-            TlType::Vector(element) => self
-                .read_vector(element, true)
-                .map(TlValue::Vector),
-            TlType::BareVector(element) => self
-                .read_vector(element, false)
-                .map(TlValue::Vector),
+            TlType::Vector(element) => self.read_vector(element, true).map(TlValue::Vector),
+            TlType::BareVector(element) => self.read_vector(element, false).map(TlValue::Vector),
         }
     }
 
-    fn read_vector(
-        &mut self,
-        element: &TlType,
-        boxed: bool,
-    ) -> Result<Vec<TlValue<'a>>, TlError> {
+    fn read_vector(&mut self, element: &TlType, boxed: bool) -> Result<Vec<TlValue<'a>>, TlError> {
         self.enter()?;
         let result = self.read_vector_body(element, boxed);
         self.leave();
@@ -463,8 +457,7 @@ impl Writer {
 
     /// Writes a constructor ID looked up in the generated pinned-schema registry.
     pub fn write_constructor(&mut self, name: &str) -> Result<(), TlError> {
-        let constructor =
-            generated_constructor_by_name(name).ok_or(TlError::InvalidConstructor)?;
+        let constructor = generated_constructor_by_name(name).ok_or(TlError::InvalidConstructor)?;
         self.write_u32(constructor.id)
     }
 
@@ -718,8 +711,14 @@ mod tests {
             TlValue::Long(0x0102_0304_0506_0708)
         );
         assert_eq!(reader.read_value(&TlType::Double)?, TlValue::Double(1.5));
-        assert_eq!(reader.read_value(&TlType::Int128)?, TlValue::Int128([3; 16]));
-        assert_eq!(reader.read_value(&TlType::Int256)?, TlValue::Int256([4; 32]));
+        assert_eq!(
+            reader.read_value(&TlType::Int128)?,
+            TlValue::Int128([3; 16])
+        );
+        assert_eq!(
+            reader.read_value(&TlType::Int256)?,
+            TlValue::Int256([4; 32])
+        );
         assert_eq!(reader.read_value(&TlType::Bool)?, TlValue::Bool(true));
         assert_eq!(reader.read_value(&TlType::Bool)?, TlValue::Bool(false));
         assert_eq!(
@@ -819,10 +818,9 @@ mod tests {
     }
 
     #[test]
-    fn generated_constructor_ids_round_trip_and_reject_unknown_names(
-    ) -> Result<(), TlError> {
-        let expected = generated_constructor_by_name("boolTrue")
-            .ok_or(TlError::InvalidConstructor)?;
+    fn generated_constructor_ids_round_trip_and_reject_unknown_names() -> Result<(), TlError> {
+        let expected =
+            generated_constructor_by_name("boolTrue").ok_or(TlError::InvalidConstructor)?;
         let mut writer = Writer::new();
         writer.write_constructor("boolTrue")?;
         assert_eq!(writer.as_slice(), &0x9972_75b5_u32.to_le_bytes());
