@@ -11,7 +11,7 @@ Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-r
 
 ## G0 — Contract and toolchain foundation
 
-**State: DRAFT — PR #1 is merged at `8806559571bff8807151c2a2d8f86b0cf8d343d6`; G0 CI and SurrealKV compatibility checks passed on code checkpoint `66a7f76`; contract tag, review closure, and live/device gates remain.**
+**State: G0 contract tag PUBLISHED — `core-contract-v0.1.0` points to `7fcc9ebe13be9ac728d7a5a51df70c87b3a873c6`; G1 remains in progress. Exact-head core/Android CI and the tag-push Android run passed; live Test DC and physical-device gates remain separate.**
 
 - Workspace draft lists 19 crates under `rust/`.
 - Target is Android `arm64-v8a` only (`aarch64-linux-android`), Rust 1.89, minimum Android API 26, with 16 KiB ELF page alignment checks.
@@ -81,8 +81,9 @@ workflow-dispatch runs report `success` for every required G0 gate:
 
 Compatibility is claimed only for the reviewed upstream vectors and fixtures,
 not for untested database versions or formats. Live Test DC and physical-device
-checks remain unrun. G0 therefore remains **DRAFT**; no release tag or
-READY/RELEASED status is implied. PR #1 was merged at `8806559571bff8807151c2a2d8f86b0cf8d343d6`
+checks remain unrun. At that checkpoint G0 was **DRAFT** and no release tag was
+implied. The later publication of `core-contract-v0.1.0` at `7fcc9eb` is recorded
+separately; it does not imply live Test DC or physical-device verification. PR #1 was merged at `8806559571bff8807151c2a2d8f86b0cf8d343d6`
 after the user's full-continuation instruction. Its tree is identical to the
 proven-green head `7fcc9eb`; the merge commit itself has not been claimed as a
 separate CI execution. The evidence above applies to code checkpoint `66a7f76`;
@@ -91,9 +92,9 @@ verified Rust graph or fixtures.
 
 Remaining queue:
 
-1. Complete the G0 contract review and decide whether to publish
-   `core-contract-v0.1.0`; do not tag a commit whose message contains `[skip ci]`.
-   No tag or release authorization is inferred from the PR merge.
+1. RESOLVED: `core-contract-v0.1.0` was published at `7fcc9eb`, whose message does
+   not contain `[skip ci]` and whose exact-head core/Android CI is green. Do not move
+   the tag; later contract changes require the contract-change/handoff procedure.
 2. Keep remote host, no_std, supply-chain, and Android CI evidence for every subsequent
    parser/registry code change; the current increment's exact commit and run IDs are
    recorded in Status Board #2 and PR #3 before any success claim.
