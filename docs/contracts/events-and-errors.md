@@ -1,8 +1,10 @@
 # Event, error, log, dan diagnostik — G0 0.3.0
 
-Status: **G0 contract `0.3.0` candidate — static review; exact-head CI/tag evidence is
-recorded separately in Status Board #2; UI acknowledgment remains Issue #4/G4. Event bus
-dan allowlist redactor `NotImplemented` (target G3/G5)**. Tanggal: 2026-12-29 UTC.
+Status: **G0 contract `0.3.0` — static review; exact-head CI/tag evidence is recorded
+separately in Status Board #2; UI acknowledgment remains Issue #4/G4. Event bus dan
+allowlist redactor `NotImplemented` (target G3/G5)**. Tag
+`core-contract-v0.3.0` menunjuk `a725dc8` dan tidak dipindahkan oleh koordinasi berikutnya.
+Tanggal: 2026-12-30 UTC.
 
 Tidak ada event yang dipancarkan, tidak ada persistent outbox/acknowledgement, dan
 tidak ada ring buffer/redaktor yang sudah berjalan pada scaffold aktual. Tabel di

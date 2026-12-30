@@ -13,11 +13,15 @@ envelope hybrid, atau CSPRNG produksi.
 
 ## Status audit dan ukuran
 
-Source FIPS 203/204 dan API crate telah diperiksa secara statis. Untuk ML-DSA-65,
-source mencatat signing key 4032 byte, verifying key 1952 byte, dan signature 3309
-byte. Ukuran dan behavior pada `aarch64`, constant-time, serta audit independen
-tiap crate belum dibuktikan oleh build atau audit remote. Tidak ada klaim bahwa
-crate telah diaudit independen hanya karena berasal dari RustCrypto.
+Source FIPS 203/204 dan API crate telah diperiksa secara statis. Spreadsheet primer
+NIST juga telah dibaca pada 2026-12-30 UTC: FIPS 203 mempunyai 2 potential updates,
+FIPS 204 mempunyai 12 potential-update rows (last updated 2026-07-31). NIST menyebut
+koreksi tersebut potensial, bukan perubahan resmi; daftar errata tidak membuktikan
+audit atau kepatuhan implementasi crate. Untuk ML-DSA-65, source mencatat signing key
+4032 byte, verifying key 1952 byte, dan signature 3309 byte. Ukuran dan behavior pada
+`aarch64`, constant-time, serta audit independen tiap crate belum dibuktikan oleh build
+atau audit remote. Tidak ada klaim bahwa crate telah diaudit independen hanya karena
+berasal dari RustCrypto.
 
 ## Konsekuensi dan gerbang
 

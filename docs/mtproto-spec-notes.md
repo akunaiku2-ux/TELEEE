@@ -1,7 +1,7 @@
 # Catatan spesifikasi MTProto — riset G0
 
 Status: **pin sumber dan pertanyaan terbuka**, bukan implementasi protokol lengkap.
-Tanggal akses: 2026-12-29 UTC. Label: **terkonfirmasi** = source lokal/pin;
+Tanggal akses: 2026-12-30 UTC. Label: **terkonfirmasi** = source lokal/pin;
 **tersirat** = inferensi dari source; **belum diketahui** = memerlukan verifikasi.
 
 ## Layer dan constructor

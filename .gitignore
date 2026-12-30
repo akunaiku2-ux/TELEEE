@@ -20,8 +20,9 @@ credentials.json
 **/api_hash
 /test-fixtures/private/
 
-# === Agent-UI territory (CORE-HC-20) — do not touch ===
-/app-android/
+# === Agent-UI territory (CORE-HC-20) — source ownership, not an ignore rule ===
+# app-android/** is owned by AGENT-UI. Do not ignore its source files; AGENT-UI
+# keeps build outputs, native libraries, APKs, and local secrets in app-android/.gitignore.
 
 # === Editor / OS ===
 .idea/

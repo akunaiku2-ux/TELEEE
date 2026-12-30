@@ -22,10 +22,12 @@ device, GitHub Release, or `core-ready-v1.0.0` claim is made here.
 
 ## G0 — Research, ADR, contract, and scaffold
 
-**Scope: G0 contract `0.3.0` source checkpoint. CI/tag completion is not asserted by
-this file; read Status Board #2 for the exact-head batch and actual tag.** The user has
-run AGENT-UI. The core handoff is written in `docs/contracts/ui-handoff-map.md`; UI
-acknowledgment remains Issue #4/G4 and is not invented by core.
+**Scope: G0 contract `0.3.0` source/coordination checkpoint. CI/tag completion is not
+asserted by this file; read Status Board #2 for the exact-head batch and actual tag.**
+The contract tag remains `core-contract-v0.3.0` at `a725dc8`; later coordination commits
+do not move it. The user has run AGENT-UI. The core handoff is written in
+`docs/contracts/ui-handoff-map.md`; UI acknowledgment remains Issue #4/G4 and is not
+invented by core.
 
 - `docs/contracts/core-api-spec.md`, `uniffi-contract.md`, and `events-and-errors.md`
   define the actual Android surface, future BAB 32 operations, lifecycle/thread/
@@ -40,12 +42,18 @@ acknowledgment remains Issue #4/G4 and is not invented by core.
   `stg-ffi` carries `FfiErrorInfo` on every error variant. `NotImplemented` carries
   `operation` and `target_wave`; generated Kotlin must expose `targetWave`. `operation`
   is not the target wave.
-- The three workflows have job timeouts; the temporary bootstrap workflow is removed.
-  Android CI builds release storage, PQC, TLS, and the isolated downloader spike,
-  executes host diagnostics, and checks bindings, ELF, size, and checksums. Both
-  16 KiB linker flags are explicit; LOAD alignment, GNU_RELRO end alignment, and
-  `sha256sum -c` are gates. `.github/scripts/verify_g0_contract.py` makes the
-  non-compiling contract/configuration audit a `ci-core` gate.
+- The three **core** workflows have job timeouts; the temporary bootstrap workflow is
+  removed. UI-owned `ci-android-apk.yml` and `release.yml` are recognized separately,
+  not counted as core workflows. Android CI builds release storage, PQC, TLS, and the
+  isolated downloader spike, executes host diagnostics, and checks bindings, ELF, size,
+  and checksums. Both 16 KiB linker flags are explicit; LOAD alignment, GNU_RELRO end
+  alignment, and `sha256sum -c` are gates. `.github/scripts/verify_g0_contract.py`
+  makes the non-compiling contract/configuration audit a `ci-core` gate and now accepts
+  the two explicitly UI-owned workflow files without weakening the three-core inventory.
+- On PR #6 merge ref `0ef29cd…`, the old audit falsely rejected the five-file workflow
+  directory; the patched audit passes that same tree in a non-compiling static check.
+  This is a reproduced root cause, not a claim that PR #6 CI is green or that Issue #4
+  is closed. Current exact-head results remain in Status Board #2.
 - `docs/g0-research-matrix.md` answers every BAB 29 question with a confidence label,
   verification plan, and fail-closed fallback. Unknown server values remain unknown;
   no live Test DC or physical-device result is inferred from source or CI.
@@ -57,8 +65,9 @@ acknowledgment remains Issue #4/G4 and is not invented by core.
 - Dependency decisions are drafted: SurrealKV 1.4.0 without default encryption,
   UniFFI 0.32.2, Rusqlite 0.43.0 bundled, and rustls ring + explicit webpki-roots.
   Registry metadata alone is not Android compatibility evidence.
-- `Cargo.lock` historical bootstrap run `52623420302` produced 480 packages; the
-  reviewed pins and vendored SurrealKV remain subject to exact-head supply-chain CI.
+- `Cargo.lock` historical bootstrap run `52623420302` produced 480 packages; the reviewed
+  pins and vendored SurrealKV are checked by exact-head supply-chain CI, with results
+  recorded in Status Board #2 rather than cached here.
 - `docs/self-review-g0.md` contains the non-compiling static review and explicitly
   separates historical checkboxes from current evidence.
 
@@ -122,8 +131,11 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
 3. Historical `core-contract-v0.1.0` at `7fcc9eb` was published prematurely and its
    target contains a forbidden AI co-author trailer. Do not use or move it. Tag
    `core-contract-v0.2.0` is a historical candidate, not the 0.3.0 migration baseline.
-   ADR-0023 defines the new `core-contract-v0.3.0` target; actual publication is
-   recorded only in Status Board #2 after its gates pass.
+   `core-contract-v0.3.0` is already published at `a725dc8` after the prior exact-head
+   gates; do not move it. The Master Prompt's BAB 22 name `core-contract-v0.1.0` is
+   reconciled by ADR-0023 as a documented naming deviation. Later non-contract
+   coordination commits do not require moving that tag; Status Board #2 records the
+   current exact-head CI and any subsequent contract decision.
 4. Issue #4 remains open until explicit UI mapping evidence exists. Live Test DC and
    physical-device verification remain separate G1/release gates and are not hidden by
    CI success. Stop before merging the active session PR and ask the user to choose

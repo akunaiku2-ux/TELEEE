@@ -71,6 +71,28 @@ Operasi drive, transfer, chat, dan lab lainnya mengikuti nama persis pada
 `core-api-spec.md` BAB 4. Setiap `NI-Gx` berarti target `NotImplemented` dengan wave
 `Gx`; bukan implementasi dan bukan alasan untuk menampilkan data palsu.
 
+## 4.1 Observasi head aktual PR #6 (bukan acknowledgment)
+
+Audit statis pada **2026-12-30 UTC** memakai PR #6 head
+`0a8537f08e091d28703b3a623093ae9b92bcee94` dan merge ref CI
+`0ef29cd4937edacba2904965cfe4218ae7e9ca9d` (parents `912e3b49…` dan head UI
+tersebut). Temuan pada tree tersebut:
+
+- `UniFFIGateway.kt` masih memetakan native
+  `StgException.NotImplemented` menjadi `UiError.NotImplemented(..., targetWave = null)`.
+- `requestLoginCode(phoneE164)` dan `verifyLoginCode(phoneE164, code)` mengembalikan
+  `GatewayResult<Unit>`; tidak ada `LoginChallenge`/`LoginResult` pada signature aktual.
+- `submitTwoFactorPassword(password)` tidak menerima challenge yang sama;
+  `requestQrToken()` mengembalikan `String`, bukan `QrChallenge`.
+- Scan source `app-android/app/src` tidak menemukan implementasi ownership FD,
+  listener/`Weak`, atau raw stream. `EngineStore.kt` hanya menyebut listener sebagai
+  rencana; `restartEngine()` memanggil `AutoCloseable.close()` tetapi tidak menyediakan
+  bukti ownership resource kontrak. Ini bukan klaim bahwa seluruh UI bebas resource;
+  ini berarti bukti yang diminta Issue #4 belum tersedia.
+
+Karena itu observasi ini **mempertahankan Issue #4 sebagai OPEN-G4**, bukan menutupnya.
+Pemilik UI harus menyediakan perbaikan dan test exact-head; core tidak mengedit file UI.
+
 ## 5. Bukti yang diperlukan untuk menutup Issue #4
 
 Pemilik AGENT-UI wajib menyediakan tautan PR, full UI commit SHA, dan hasil test yang

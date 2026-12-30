@@ -67,11 +67,11 @@ sementara yang pernah dipakai telah dihapus.
 sysroot, dan flags target berdasarkan NDK. NDK r27+ didukung; CI tetap memasang
 `-Wl,-z,max-page-size=16384` dan `-Wl,-z,common-page-size=16384` secara eksplisit.
 
-## Belum diverifikasi
+## Batas bukti
 
-Code head `877c3d1` telah lulus host/Android, graph fitur transitif, advisory,
-lisensi, binding Kotlin, dan alignment pada run `52722135756`/`52722135748`; hasil
-ini historis dan tidak memverifikasi kontrak 0.3.0. Exact-head 0.3.0 dan binding Kotlin
-baru dicatat di Status Board #2/PR #5. AGENT-UI telah menjalankan scaffold; peta
-pemetaan ada di `docs/contracts/ui-handoff-map.md`, tetapi konfirmasi UI tetap Issue
-#4/G4. Live Test DC dan perangkat fisik belum dilakukan dan tidak diklaim dari CI.
+Code head `877c3d1` lulus host/Android, graph fitur transitif, advisory, lisensi,
+binding Kotlin, dan alignment pada run `52722135756`/`52722135748`; hasil itu historis
+dan tidak memverifikasi head berikutnya. Exact-head 0.3.0 dan binding Kotlin dicatat di
+Status Board #2/PR #5. AGENT-UI telah menjalankan scaffold; observasi mapping aktual PR
+#6 ada di `docs/contracts/ui-handoff-map.md`, sedangkan konfirmasi UI tetap Issue #4/G4.
+Live Test DC dan perangkat fisik belum dilakukan dan tidak diklaim dari CI.

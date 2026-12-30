@@ -1,10 +1,11 @@
 # Kontrak UniFFI `stg-ffi` — G0 0.3.0
 
-Status: **G0 contract `0.3.0` candidate — source/static review; binding/Android
-exact-head CI and tag evidence are recorded separately in Status Board #2.** AGENT-UI
-telah menjalankan scaffold; handoff map ada di `ui-handoff-map.md`, sedangkan konfirmasi
-UI tetap Issue #4/G4. Ini bukan GitHub Release atau klaim live/device verification.
-Tanggal: 2026-12-29 UTC. UniFFI dikunci pada `0.32.2` untuk runtime `stg-ffi` dan
+Status: **G0 contract `0.3.0` — source/static review; binding/Android exact-head CI
+and tag evidence are recorded separately in Status Board #2.** AGENT-UI telah menjalankan
+scaffold; handoff map ada di `ui-handoff-map.md`, sedangkan konfirmasi UI tetap Issue
+#4/G4. Ini bukan GitHub Release atau klaim live/device verification. Tag
+`core-contract-v0.3.0` menunjuk `a725dc8` dan tidak dipindahkan oleh koordinasi berikutnya.
+Tanggal: 2026-12-30 UTC. UniFFI dikunci pada `0.32.2` untuk runtime `stg-ffi` dan
 generator `stg-uniffi-bindgen`. Target hanya `arm64-v8a` /
 `aarch64-linux-android`, API 26.
 
@@ -12,7 +13,7 @@ generator `stg-uniffi-bindgen`. Target hanya `arm64-v8a` /
 
 `StgEngine` diekspos sebagai UniFFI object dengan constructor `new()`. Semua method
 berikut adalah permukaan aktual; tidak ada method login, drive, chat, stream, raw FD,
-event listener, atau live Test DC yang diekspos pada kandidat ini.
+event listener, atau live Test DC yang diekspos pada kontrak `0.3.0`.
 
 | Method | Parameter / kembalian | Error yang mungkin | Thread, pembatalan, idempotensi | Event dan ownership |
 | :--- | :--- | :--- | :--- | :--- |
@@ -113,8 +114,8 @@ perubahan breaking terhadap kandidat `0.2.0`. Kotlin harus mematch field tersebu
 (sebagai `targetWave`); Issue #4 memuat diff, alasan, dan migrasi, dengan peta eksplisit
 pada `ui-handoff-map.md`. Tag `core-contract-v0.1.0` tetap **non-compliant, tidak boleh
 dipakai, dan tidak boleh dipindahkan**. Tag `core-contract-v0.2.0` adalah kandidat
-sebelumnya, bukan baseline untuk migrasi baru. Nama tag baru dan batas G0 dicatat di
-ADR-0023; status publikasi hanya sah bila tercatat di Status Board #2. Perubahan
-breaking berikutnya wajib melalui issue
-`handoff:core-to-ui` + `contract-change` dengan diff, alasan, migrasi, dan kenaikan
-versi.
+sebelumnya, bukan baseline untuk migrasi berikutnya. Nama dan batas G0 dicatat di
+ADR-0023. Tag `core-contract-v0.3.0` telah diterbitkan pada target `a725dc8` dan tidak
+dipindahkan oleh commit koordinasi berikutnya. Perubahan breaking berikutnya wajib
+melalui issue `handoff:core-to-ui` + `contract-change` dengan diff, alasan, migrasi,
+dan kenaikan versi.

@@ -1,6 +1,6 @@
 # Self-review G0 — BAB 28
 
-Tanggal: 2026-12-29 UTC; review kontrak 0.3.0: 2026-12-29 UTC. Status: **G0 0.3.0 static-review checkpoint; exact-head CI and tag evidence are tracked in Status Board #2.** AGENT-UI telah menjalankan scaffold; handoff map telah ditulis, tetapi konfirmasi UI tetap Issue #4/G4. Historical `core-contract-v0.1.0` was published prematurely at `7fcc9eb` and its target contains a forbidden AI co-author trailer; it remains non-compliant and must not be used or moved.
+Tanggal: 2026-12-30 UTC; review kontrak 0.3.0 dan koordinasi PR #6: 2026-12-30 UTC. Status: **G0 0.3.0 static-review checkpoint; exact-head CI and tag evidence are tracked in Status Board #2.** AGENT-UI telah menjalankan scaffold; handoff map telah ditulis dan observasi head aktual dicatat, tetapi konfirmasi UI tetap Issue #4/G4. Historical `core-contract-v0.1.0` was published prematurely at `7fcc9eb` and its target contains a forbidden AI co-author trailer; it remains non-compliant and must not be used or moved.
 
 > Bagian riwayat di bawah mempertahankan bukti checkpoint sebelumnya. Checkbox pada
 > bagian tersebut tidak mengklaim bahwa head kontrak 0.3.0 telah lulus CI; hasil
@@ -240,6 +240,11 @@ head lama tetap histori dan tidak digunakan sebagai bukti head ini.
 - [x] Setiap pertanyaan BAB 29 mempunyai status, rencana verifikasi, dan fallback pada
   `docs/g0-research-matrix.md`; unknown tidak diubah menjadi fakta.
 
+Status tag (riwayat publikasi, bukan bukti CI head koordinasi): `core-contract-v0.3.0`
+telah diterbitkan pada target `a725dc8aabd49af00e8bec481fe1afde03bdb5e1` setelah gate
+sebelumnya lulus. Tag tersebut tidak dipindahkan; tidak ada tag baru untuk commit
+koordinasi ini.
+
 ### Gerbang yang belum diklaim
 
 - [ ] Exact-head `cargo fmt`, clippy, workspace tests, no_std, supply-chain, dan Android:
@@ -249,8 +254,6 @@ head lama tetap histori dan tidak digunakan sebagai bukti head ini.
 - [ ] AGENT-UI mengonfirmasi pemetaan rich error, auth challenge, dan migrasi
   `targetWave`: Issue #4 tetap **OPEN-G4** sampai PR/UI SHA, test, dan konfirmasi
   eksplisit tersedia.
-- [ ] Tag kontrak baru: **TAG-EVIDENCE Status Board #2**. Tag `core-contract-v0.1.0`
-  tetap non-compliant dan tidak dipindahkan; ADR-0023 menjelaskan versi baru.
 
 ### Batas gerbang menurut Master Prompt
 
@@ -260,3 +263,32 @@ tidak dipalsukan sebagai gerbang G0. Live Test DC, login/transfer nyata, perangk
 fisik, R8 release, dan GitHub Release tetap belum diverifikasi dan tidak diklaim dari
 CI hosted. Checkpoint memakai `[skip ci]`; satu batch CI konsolidasi dijalankan setelah
 seluruh perubahan core ditulis dan di-review.
+
+## Koordinasi G0/PR #6 — review statis 2026-12-30 UTC
+
+Ruang lingkup batch ini adalah perbaikan audit workflow inventory, `.gitignore`, dan
+dokumen status. Tidak ada kompilasi Rust lokal; tidak ada file `app-android/**` atau
+workflow milik AGENT-UI yang diubah.
+
+- [x] Merge ref CI PR #6 `0ef29cd4937edacba2904965cfe4218ae7e9ca9d` diperiksa,
+  bukan hanya head branch `0a8537f…`. Tree tersebut mempunyai 3 workflow core plus
+  `ci-android-apk.yml` dan `release.yml` milik UI.
+- [x] Audit asli direproduksi pada tree merge ref dan menolak karena menghitung
+  workflow UI sebagai workflow core. Audit yang diperbaiki tetap mewajibkan ketiga
+  workflow core dan hanya mengakui dua workflow UI yang sudah didefinisikan; regresi
+  statis `workflow_inventory` menguji kasus core-only, core+UI, missing-core, dan
+  unexpected-file. Hasil statis lokal: **19 crate, 3 CORE workflows, 124 BAB 32 rows**.
+- [x] `.gitignore` tidak lagi meng-ignore source `app-android/**`; build output,
+  native library, APK, dan secret tetap diatur oleh `.gitignore` milik UI. Pemeriksaan
+  `git check-ignore --no-index` pada source UI tidak menemukan aturan ignore.
+- [x] Observasi mapping UI pada head/merge ref dicatat di
+  `docs/contracts/ui-handoff-map.md`: `targetWave = null`, signature auth tanpa
+  challenge, QR sebagai `String`, dan bukti ownership resource belum lengkap. Issue
+  #4 tetap **OPEN-G4**; ini bukan konfirmasi UI.
+- [x] Spreadsheet errata primer FIPS 203/204 dibaca pada 2026-12-30 UTC. Daftar
+  potential updates dicatat; koreksi potensial tidak disamakan dengan perubahan resmi
+  atau bukti audit implementasi crate.
+- [ ] Exact-head CI untuk commit koordinasi ini harus dibaca dari Status Board #2
+  setelah batch konsolidasi. Hasil run PR #6 lama tidak dipakai sebagai bukti head ini.
+- [ ] Issue #4, live Test DC, perangkat fisik, R8/JNA release, dan GitHub Release
+  tetap terbuka/belum diverifikasi; tidak ada klaim penutupan oleh batch ini.

@@ -7,13 +7,53 @@ import tomllib
 
 
 ROOT = Path(__file__).resolve().parents[2]
+CORE_WORKFLOWS = ["ci-android-ffi.yml", "ci-core.yml", "ci-testdc-manual.yml"]
+UI_OWNED_WORKFLOWS = {"ci-android-apk.yml", "release.yml"}
 
 
 def fail(errors: list[str], message: str) -> None:
     errors.append(message)
 
 
+def workflow_inventory(workflows: list[str]) -> tuple[list[str], list[str]]:
+    """Return inventory errors and the CORE subset for a workflow directory."""
+    workflow_set = set(workflows)
+    errors: list[str] = []
+    missing_core = [name for name in CORE_WORKFLOWS if name not in workflow_set]
+    if missing_core:
+        errors.append(f"missing required CORE workflows: {missing_core}")
+    allowed = set(CORE_WORKFLOWS) | UI_OWNED_WORKFLOWS
+    unexpected = [name for name in workflows if name not in allowed]
+    if unexpected:
+        errors.append(f"unexpected workflow files: {unexpected}")
+    core_workflows = [name for name in workflows if name in CORE_WORKFLOWS]
+    return errors, core_workflows
+
+
+def self_test() -> int:
+    """Regression tests for CORE/UI workflow ownership without compiling Rust."""
+    cases = [
+        (list(CORE_WORKFLOWS), 0, 3),
+        (sorted(CORE_WORKFLOWS + list(UI_OWNED_WORKFLOWS)), 0, 3),
+        (["ci-core.yml"], 1, 1),
+        (list(CORE_WORKFLOWS) + ["unexpected.yml"], 1, 3),
+    ]
+    for workflows, expected_errors, expected_core_count in cases:
+        errors, core_workflows = workflow_inventory(workflows)
+        if len(errors) != expected_errors or len(core_workflows) != expected_core_count:
+            print(
+                f"workflow inventory self-test FAILED for {workflows}: "
+                f"errors={errors}, core={core_workflows}",
+                file=sys.stderr,
+            )
+            return 1
+    print("workflow inventory self-test: PASS (CORE/UI ownership and fail-closed cases)")
+    return 0
+
+
 def main() -> int:
+    if self_test() != 0:
+        return 1
     errors: list[str] = []
 
     workspace = tomllib.loads((ROOT / "rust/Cargo.toml").read_text())
@@ -26,10 +66,15 @@ def main() -> int:
 
     workflow_dir = ROOT / ".github/workflows"
     workflows = sorted(path.name for path in workflow_dir.glob("*.yml"))
-    expected_workflows = ["ci-android-ffi.yml", "ci-core.yml", "ci-testdc-manual.yml"]
-    if workflows != expected_workflows:
-        fail(errors, f"expected exactly {expected_workflows}, found {workflows}")
-    for name in workflows:
+    # AGENT-UI owns the two additional workflow files. They are not part of
+    # CORE's three-workflow inventory, but must not make CORE's audit fail merely
+    # because the UI scaffold is present in the same pull request.
+    inventory_errors, core_workflows = workflow_inventory(workflows)
+    for message in inventory_errors:
+        fail(errors, message)
+    # The BAB G0 timeout inventory applies to CORE's three workflows. UI-owned
+    # reusable/release jobs have their own workflow contract and ownership.
+    for name in core_workflows:
         text = (workflow_dir / name).read_text()
         if "timeout-minutes:" not in text:
             fail(errors, f"{name} has no job timeout")
@@ -98,7 +143,7 @@ def main() -> int:
             print(f"ERROR: {error}", file=sys.stderr)
         return 1
     print(
-        f"G0 contract audit OK: {len(members)} crates, {len(workflows)} workflows, "
+        f"G0 contract audit OK: {len(members)} crates, {len(core_workflows)} CORE workflows, "
         f"{len(rows)} BAB 32 rows, auth/master-key/handoff/Android gates present"
     )
     return 0

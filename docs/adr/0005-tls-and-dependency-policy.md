@@ -24,9 +24,11 @@ harus diaudit secara terpisah; ia tidak boleh menggantikan provider ring pada TL
 Inspeksi source reqwest 0.12.24 menunjukkan `rustls-tls-webpki-roots` mengaktifkan
 `__rustls-ring` dan roots webpki tanpa platform verifier. `use_preconfigured_tls`
 menerima `rustls::ClientConfig` dan memakai branch `BuiltRustls`. Ini adalah bukti
-source, bukan bukti runtime atau Android. CI harus memeriksa lockfile, membangun
-host/Android, dan menjalankan diagnostic tanpa network. Audit independen seluruh
-transitive dependency dan status unmaintained masih menunggu hasil remote.
+source, bukan bukti runtime atau perangkat fisik. Hasil lockfile, host/Android build,
+diagnostic tanpa network, `cargo-deny`, dan `cargo-audit` pada exact head dicatat di
+Status Board #2; hasil historis tidak dipakai sebagai bukti head berikutnya. Audit
+independen seluruh transitive dependency dan status unmaintained tetap memerlukan
+review sumber, bukan diasumsikan dari job hijau.
 
 Detail versi/feature/MSRV/lisensi/C-toolchain dicatat pada
 `docs/dependency-audit.md`; nilai yang belum diketahui ditandai eksplisit rather
