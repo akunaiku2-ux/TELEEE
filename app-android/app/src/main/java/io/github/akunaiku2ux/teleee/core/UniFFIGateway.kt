@@ -4,16 +4,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import uniffi.stg_ffi.StgEngine
 import uniffi.stg_ffi.StgException
+import uniffi.stg_ffi.FfiErrorInfo
 
 /**
  * Production gateway over the generated UniFFI 0.32.2 bindings.
  *
- * Contract baseline is docs/contracts at G0 0.1.0 on main: StgEngine exposes
- * new/initialize/shutdown/state/versionInfo/selfCheck, and StgError is mapped
- * without loss (including RateLimit.seconds and NotImplemented.operation).
- * When core-contract 0.3.0 (Issue #4, targetWave + FfiErrorInfo) is merged,
- * only this file changes: NotImplemented gains `targetWave` and the mapping
- * below keeps [UiError.NotImplemented.targetWave] populated.
+ * Contract baseline is docs/contracts at 0.3.0 (tag `core-contract-v0.3.0`,
+ * merged PR #5): StgEngine exposes new/initialize/shutdown/state/versionInfo/
+ * selfCheck, and every StgException variant carries stable FfiErrorInfo
+ * metadata (code/retry/action) plus its payload (RateLimit.seconds,
+ * NotImplemented.operation + targetWave). The mapping below preserves all of
+ * it: targetWave always comes from the native payload (never null, never
+ * inferred from the calling screen — ui-handoff-map §2), and metadata rides
+ * along in [GatewayResult.Failure.meta]. Migrated in the G0.5 batch; see
+ * docs/adr/0106-contract-0.3.0-migration.md.
  *
  * Everything beyond the G0 surface does not exist in the generated binding
  * yet, so it returns an explicit NotImplemented for its target wave instead
@@ -45,7 +49,7 @@ class UniFFIGateway : SovereignGateway {
                 is EngineHandle.Ready -> try {
                     GatewayResult.Success(block(current.engine))
                 } catch (e: StgException) {
-                    GatewayResult.Failure(e.toUiError())
+                    e.toGatewayFailure()
                 } catch (e: Exception) {
                     GatewayResult.Failure(UiError.Internal("FFI_CALL"))
                 }
@@ -140,23 +144,57 @@ class UniFFIGateway : SovereignGateway {
         }
     }
 
-    private fun StgException.toUiError(): UiError = when (this) {
-        is StgException.Network -> UiError.Network
-        is StgException.RateLimit -> UiError.RateLimit(seconds.toLong())
-        is StgException.Authentication -> UiError.Authentication
-        is StgException.Permission -> UiError.Permission
-        is StgException.NotFound -> UiError.NotFound
-        is StgException.Conflict -> UiError.Conflict
-        is StgException.Integrity -> UiError.Integrity
-        is StgException.Crypto -> UiError.Crypto
-        is StgException.StorageFull -> UiError.StorageFull
-        is StgException.Database -> UiError.Database
-        is StgException.ReadOnly -> UiError.ReadOnly
-        is StgException.Cancelled -> UiError.Cancelled
-        is StgException.InvalidArgument -> UiError.InvalidArgument
-        is StgException.Unsupported -> UiError.Unsupported
-        is StgException.NotImplemented -> UiError.NotImplemented(operation = operation, targetWave = null)
-        is StgException.InvalidState -> UiError.InvalidState
-        is StgException.Internal -> UiError.Internal("ENGINE_INTERNAL")
-    }
 }
+
+/**
+ * Production mapping from generated UniFFI exceptions (contract 0.3.0) to UI
+ * errors. `NotImplemented.targetWave` is read from the native payload and
+ * stable metadata is preserved into [GatewayResult.Failure.meta]; nothing is
+ * guessed from the calling screen (ui-handoff-map §2, ADR 0106).
+ */
+internal fun StgException.toGatewayFailure(): GatewayResult.Failure =
+    GatewayResult.Failure(error = toUiError(), meta = toMeta())
+
+internal fun StgException.toUiError(): UiError = when (this) {
+    is StgException.Network -> UiError.Network
+    is StgException.RateLimit -> UiError.RateLimit(seconds = seconds.toLong())
+    is StgException.Authentication -> UiError.Authentication
+    is StgException.Permission -> UiError.Permission
+    is StgException.NotFound -> UiError.NotFound
+    is StgException.Conflict -> UiError.Conflict
+    is StgException.Integrity -> UiError.Integrity
+    is StgException.Crypto -> UiError.Crypto
+    is StgException.StorageFull -> UiError.StorageFull
+    is StgException.Database -> UiError.Database
+    is StgException.ReadOnly -> UiError.ReadOnly
+    is StgException.Cancelled -> UiError.Cancelled
+    is StgException.InvalidArgument -> UiError.InvalidArgument
+    is StgException.Unsupported -> UiError.Unsupported
+    is StgException.NotImplemented ->
+        UiError.NotImplemented(operation = operation, targetWave = targetWave)
+    is StgException.InvalidState -> UiError.InvalidState
+    is StgException.Internal -> UiError.Internal(code = info.code)
+}
+
+internal fun StgException.toMeta(): ErrorMetaUi = when (this) {
+    is StgException.Network -> info.toMetaUi()
+    is StgException.RateLimit -> info.toMetaUi()
+    is StgException.Authentication -> info.toMetaUi()
+    is StgException.Permission -> info.toMetaUi()
+    is StgException.NotFound -> info.toMetaUi()
+    is StgException.Conflict -> info.toMetaUi()
+    is StgException.Integrity -> info.toMetaUi()
+    is StgException.Crypto -> info.toMetaUi()
+    is StgException.StorageFull -> info.toMetaUi()
+    is StgException.Database -> info.toMetaUi()
+    is StgException.ReadOnly -> info.toMetaUi()
+    is StgException.Cancelled -> info.toMetaUi()
+    is StgException.InvalidArgument -> info.toMetaUi()
+    is StgException.Unsupported -> info.toMetaUi()
+    is StgException.NotImplemented -> info.toMetaUi()
+    is StgException.InvalidState -> info.toMetaUi()
+    is StgException.Internal -> info.toMetaUi()
+}
+
+private fun FfiErrorInfo.toMetaUi(): ErrorMetaUi =
+    ErrorMetaUi(code = code, retry = retry, action = action)

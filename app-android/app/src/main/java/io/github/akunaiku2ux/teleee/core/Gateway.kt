@@ -106,9 +106,21 @@ sealed interface UiError {
  * carries `Throwable`, and [UiError] deliberately is not an exception
  * (it must never be thrown across the FFI boundary or logged raw).
  */
+/**
+ * Stable error metadata mirrored from the native `FfiErrorInfo` record
+ * (contract 0.3.0): machine codes and recovery tokens only — never raw
+ * backend text (ui-handoff-map §2). `null` only for non-native failures
+ * (preview gateway, local validation).
+ */
+data class ErrorMetaUi(
+    val code: String,
+    val retry: String,
+    val action: String,
+)
+
 sealed interface GatewayResult<out T> {
     data class Success<T>(val value: T) : GatewayResult<T>
-    data class Failure(val error: UiError) : GatewayResult<Nothing>
+    data class Failure(val error: UiError, val meta: ErrorMetaUi? = null) : GatewayResult<Nothing>
 }
 
 inline fun <T> GatewayResult<T>.onSuccess(block: (T) -> Unit): GatewayResult<T> {

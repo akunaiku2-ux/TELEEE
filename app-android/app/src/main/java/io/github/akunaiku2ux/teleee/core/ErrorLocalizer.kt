@@ -55,6 +55,13 @@ object ErrorLocalizer {
         UiError.NativeLibraryMissing -> ErrorMessageKey.NATIVE_MISSING
     }
 
+    /**
+     * Stable machine code for display/diagnostics. Native metadata code
+     * (contract 0.3.0) wins when present; the variant-derived code is the
+     * fallback for non-native failures (preview/local validation).
+     */
+    fun codeFor(error: UiError, meta: ErrorMetaUi?): String = meta?.code ?: codeFor(error)
+
     /** Stable machine code shown with internal errors (never a raw message). */
     fun codeFor(error: UiError): String = when (error) {
         UiError.Network -> "NETWORK"

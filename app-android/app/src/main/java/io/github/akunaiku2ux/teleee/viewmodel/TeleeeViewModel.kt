@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.akunaiku2ux.teleee.TeleeeApplication
+import io.github.akunaiku2ux.teleee.core.ErrorLocalizer
 import io.github.akunaiku2ux.teleee.core.DialogUi
 import io.github.akunaiku2ux.teleee.core.DriveSummaryUi
 import io.github.akunaiku2ux.teleee.core.EngineUiState
@@ -123,7 +124,7 @@ class TeleeeViewModel(
                 addLabLog("engine.initialize -> ready")
             }.onFailure { error ->
                 store.setError(error as UiError)
-                addLabLog("engine.initialize -> ${error.javaClass.simpleName}")
+                addLabLog("engine.initialize -> ${ErrorLocalizer.codeFor(error)}")
             }
             gateway.versionInfo().onSuccess { version ->
                 store.setVersion(version)
@@ -144,7 +145,7 @@ class TeleeeViewModel(
                 )
             }.onFailure {
                 store.setError(it as UiError)
-                addLabLog("self_check -> ${it.javaClass.simpleName}")
+                addLabLog("self_check -> ${ErrorLocalizer.codeFor(it)}")
             }
         }
     }
@@ -247,7 +248,7 @@ class TeleeeViewModel(
                 addLabLog("auth.request_code -> sent")
             }.onFailure {
                 _auth.value = _auth.value.copy(busy = false, error = it as UiError)
-                addLabLog("auth.request_code -> ${it.javaClass.simpleName}")
+                addLabLog("auth.request_code -> ${ErrorLocalizer.codeFor(it)}")
             }
         }
     }

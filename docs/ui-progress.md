@@ -31,6 +31,7 @@ A local edit is never evidence of a passing build; only GitHub Actions runs coun
 | Wave | State | Evidence |
 | :--- | :--- | :--- |
 | G0 Audit/Design/Scaffold | CI GREEN (PR #6, run `52774837695`) | all steps success incl. aggregate; artifacts `teleee-android-31`/`teleee-reports-31`; physical-device verification pending (see checklist) |
+| G0.5 Contract 0.3.0 migration | IN BATCH (post PR #5 merge) | targetWave + FfiErrorInfo preserved (ADR 0106); Issue #4 items 1/2/5 evidence + item 4 handoff; item 3 (challenge auth) pending G1 FFI surface |
 | G1 Shell/Auth/Lab live | BLOCKED on `core-wave1-ready` | Auth/Lab UI exists over G0 contract; live ops return explicit NotImplemented(G1) |
 | G2 Drive/Viewers/Downloads | BLOCKED on `core-wave2-ready` | screens show honest unavailable states; no fake data in release |
 | G3 Chat/Ghost/Bridge | BLOCKED on `core-wave3-ready` | dialog list shell only |
