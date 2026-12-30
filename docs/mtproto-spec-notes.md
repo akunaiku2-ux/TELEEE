@@ -29,34 +29,36 @@ yang dicatat di bawah; provenance dan hash ada pada `schemas/PROVENANCE.md`. Sch
 **tidak** di-uncomment ke `mtproto.tl` dan tidak digabungkan ke registry API karena API
 sudah mempunyai constructor `message` dengan ID berbeda.
 
-| Objek | Bentuk referensi/canonical lokal | Status increment ini (baseline CI `06fcb12…`; edit berikutnya belum CI) |
+| Objek | Bentuk referensi/canonical lokal | Status increment ini (code head CI `fcbf49d…`; dokumentasi berikutnya tanpa CI baru) |
 | :--- | :--- | :--- |
 | `rpc_result` | `rpc_result#f35c6d01 req_msg_id:long result:Object = RpcResult;` | Schema/CRC dan codec `stg-wire::mtproto` ditulis. `req_msg_id` diverifikasi; result `Object` disimpan sebagai byte mentah sampai batas input, sesuai `proto/rpc_result.go`. |
 | `message` | `message msg_id:long seqno:int bytes:int body:Object = Message;` | ID computed `0x5bb8e511` diverifikasi dari canonical definition. Codec bare (container element) dan boxed ditulis; `bytes` menjadi batas body yang eksplisit, bukan tebakan panjang Object. |
 | `msg_container` | Referensi gotd memakai `vector<%message>`; canonical lokal memakai `vector<message>` (`vector message` pada CRC) | Vector bare dan CRC `0x73f1f8dc` diverifikasi secara independen. Canonicalizer tidak menghapus `%Name`; varian legacy tetap mismatch. Codec menolak simple container langsung yang bersarang dan menerapkan batas lokal master prompt. |
 | `msg_copy` | `msg_copy#e06046b2 orig_message:Message = MessageCopy;` | Schema/CRC dan codec boxed original message ditulis untuk preservasi. Pemakaian runtime dan validasi rekursif payload tersembunyi belum diklaim. |
-| `gzip_packed` | Referensi legacy memakai `bytes`; canonical lokal memakai `string` (`packed_data:string`) | CRC `0x3072cfa1` diverifikasi secara independen. Codec menyimpan byte terkompresi; dekompresi raw-DEFLATE bertahap, header opsional, CRC32/ISIZE, trailing rejection, batas 32 MiB, serta validasi container terkompresi sudah ditulis. Belum ada hasil compile/test/live. |
+| `gzip_packed` | Referensi legacy memakai `bytes`; canonical lokal memakai `string` (`packed_data:string`) | CRC `0x3072cfa1` diverifikasi secara independen. Codec menyimpan byte terkompresi; dekompresi raw-DEFLATE bertahap, header opsional, CRC32/ISIZE, trailing rejection, batas 32 MiB, serta validasi container terkompresi sudah ditulis. Code head `fcbf49d…` lulus remote Rust tests; live belum diuji. |
 
 Codec manual ditulis bersama test deterministik untuk round-trip, panjang body
 negatif/truncated/trailing, batas jumlah container, container
 bersarang, urutan `msg_id`/`seq_no`, parity `seq_no`, duplicate/reordered replay,
 gzip optional header/checksum/trailing/32 MiB batas, dan container terkompresi.
-Baseline `06fcb12574d07c485dcc79da15d413dbba992f8b` telah lulus ketiga workflow
-remote exact-head. Edit lokal setelah baseline belum memiliki hasil compile/test;
-dokumen ini bukan bukti CI untuk edit tersebut. Canonicalizer saat ini tetap
-mempertahankan `%Name` agar varian yang tidak cocok tidak disamarkan.
+Code head `fcbf49d0b6f36d9d02014502024db2a0dca27f1f` telah lulus ketiga workflow
+remote exact-head: `ci-core` `52836127434`, `ci-android-ffi` `52836131729`, dan
+`ci-android-apk` `52836135985`, semuanya **SUCCESS**. Commit dokumentasi-only
+berikutnya tidak memiliki hasil CI baru; dokumen ini bukan bukti CI untuk commit
+tersebut. Canonicalizer saat ini tetap mempertahankan `%Name` agar varian yang
+tidak cocok tidak disamarkan.
 
-### Service-message Sans-I/O draft (baseline CI; edit terbaru belum CI)
+### Service-message Sans-I/O (code head CI PASSED; integration gates open)
 
-`rust/stg-wire/src/service.rs` adalah draft modul Sans-I/O dengan 27 entri
-constructor dan dua sumbu independen: policy outgoing (`ContentRelated`,
-`NonContentRelated`, `Either`, `Unverified`) serta aturan ACK incoming (`Parity`,
-`Always`, `Never`, `Unverified`). Unknown constructor dan policy yang belum
-terverifikasi gagal tertutup. Baseline `06fcb12…` telah lulus CI remote; edit
-policy/test setelah baseline belum dikompilasi atau dijalankan. API-level RPC
-memakai `OutgoingSeqNo::next_api_rpc`; alokasi otomatis constructor `Either`
-ditolak dan caller harus memilih parity secara eksplisit. Test expected-classification
-memeriksa seluruh 27 entri serta alokasi otomatis untuk setiap policy.
+`rust/stg-wire/src/service.rs` adalah modul Sans-I/O dengan 27 entri constructor
+dan dua sumbu independen: policy outgoing (`ContentRelated`, `NonContentRelated`,
+`Either`, `Unverified`) serta aturan ACK incoming (`Parity`, `Always`, `Never`,
+`Unverified`). Unknown constructor dan policy yang belum terverifikasi gagal
+tertutup. Code head `fcbf49d…` telah lulus remote CI, termasuk workspace tests
+untuk policy/test final. API-level RPC memakai `OutgoingSeqNo::next_api_rpc`;
+alokasi otomatis constructor `Either` ditolak dan caller harus memilih parity
+secara eksplisit. Test expected-classification memeriksa seluruh 27 entri serta
+alokasi otomatis untuk setiap policy.
 
 Bukti primer yang digunakan adalah dokumentasi resmi MTProto serta gotd pin
 `fa000d40b71cadc554e5129ba2612ab11d46d9ea` dan tdesktop pin
@@ -75,7 +77,7 @@ bahwa parity tersebut satu-satunya cara yang diizinkan server.
 Allocator `msg_id` client menggunakan yield bits `00`, fraksi detik dalam unit
 2^-32, XOR 22-bit jitter, low word nonzero, dan fallback monotonic. Vektor gotd
 `0x5bbe8e4e0000e428` (2018-10-10 23:42:06.000013600 UTC) serta vektor rollback,
-exact-second, high-jitter, dan low-word overflow lokal dicatat dalam test draft.
+exact-second, high-jitter, dan low-word overflow lokal dicatat dalam test deterministik.
 Vektor fallback baru `0x6553f100fffffff8` → `0x6553f100fffffffc` →
 `0x6553f10100000004` memastikan fallback yang melintasi low word nol tetap
 memenuhi aturan resmi; guard ini sengaja lebih ketat daripada fallback gotd.
@@ -84,7 +86,7 @@ Server-side msg_id/yield handling belum diimplementasikan.
 Codec service vector `msgs_ack`, `msgs_state_req`, dan `msg_resend_req` memakai
 boxed `Vector<long>` dengan batas 8.192 ID dan menolak ID nonpositif, count
 berlebih, truncated input, serta trailing bytes. `bad_msg_notification` dan
-`bad_server_salt` mempunyai codec fixed-size yang terbatas. ACK draft memakai
+`bad_server_salt` mempunyai codec fixed-size yang terbatas. ACK pada modul ini memakai
 batch default 16 ID/2.000 ms dengan interval dari ID pertama yang pending,
 session-tagged batch, dan pembuangan queue lama pada session change.
 Constructor-specific ACK exceptions tidak boleh dihapus
@@ -92,11 +94,11 @@ oleh parity generik; integrasi pengiriman batch masih menjadi ownership
 session owner.
 
 Container tetap memakai batas lokal 1.020 pesan/1 MiB, bukan diam-diam mengubah
-batas resmi 1.024. Draft terbaru menolak `msg_id <= 0` (termasuk container kosong
+batas resmi 1.024. Decoder saat ini menolak `msg_id <= 0` (termasuk container kosong
 dengan ID nonpositif) dan memperbaiki perhitungan byte encoded container agar
 constructor dan vector count dihitung tepat satu kali.
-Test batas tepat 1 MiB dan satu byte lebih ditambahkan, tetapi belum memiliki
-hasil Rust test.
+Test batas tepat 1 MiB dan satu byte lebih disertakan; workspace tests pada code
+head `fcbf49d…` lulus dalam remote CI, tetapi uji server/live tetap terbuka.
 
 Planner bad-message mencakup kode 16/17/18/19/20/32/33/34/35/48/64 sesuai master
 prompt dan resend budget caller-owned. `ResendBudget::for_bad_message` memberikan
@@ -107,8 +109,8 @@ hanya merencanakan update+resend bila `was_sent_recently=true`; aturan resmi dan
 pencocokan tetap dicatat sebagai divergensi yang sengaja tidak diadopsi. Mapping
 kode 16/17 mengikuti master prompt, sedangkan `failSession` gotd untuk kode 17
 tetap memerlukan uji integrasi. Tidak ada live-DC, physical-device, release, atau
-wave-ready yang diklaim. Baseline `06fcb12…` memiliki tiga run exact-head
-**SUCCESS**; edit setelah baseline belum diklaim lulus CI.
+wave-ready yang diklaim. Code head `fcbf49d…` memiliki tiga run exact-head
+**SUCCESS**; commit dokumentasi-only berikutnya tidak memiliki hasil CI baru.
 
 ## Transport framing G1 (draft)
 
@@ -192,11 +194,11 @@ aktual melalui RPC dan fail closed saat batas tidak diketahui.
 ## Verifikasi berikutnya
 
 G1 wajib membaca sumber primer yang dapat diakses, membuat diff layer, vektor RSA
-live yang diizinkan, vektor Obfuscated2, exact-head compile/test CI untuk edit
-policy/test terbaru, validasi `thumbv7em-none-eabi`, serta uji live yang diizinkan.
-Baseline `06fcb12…` sudah lulus CI untuk codec/gzip/replay sebelum edit tersebut;
-uji live tetap terpisah. Setiap nilai “belum diketahui” harus mempunyai rencana
-uji dan cadangan fail-closed.
+live yang diizinkan, vektor Obfuscated2, exact-head compile/test CI untuk setiap
+perubahan code berikutnya, validasi `thumbv7em-none-eabi`, serta uji live yang
+diizinkan. Code head `fcbf49d…` sudah lulus CI untuk codec/gzip/replay/policy/test
+final; uji live tetap terpisah. Setiap nilai “belum diketahui” harus mempunyai
+rencana uji dan cadangan fail-closed.
 
 ## Tabel batas dan asal angka
 
@@ -212,14 +214,14 @@ uji dan cadangan fail-closed.
 | `file_reference` | belum diketahui secara praktis | konteks asal belum diimplementasikan | simpan konteks asal dan refresh saat error |
 | FLOOD_WAIT/paralelisme | belum diketahui | tidak ada angka tetap | backoff terbatas dari server + jitter terkendali |
 | Admin/bot/channel | belum diketahui | tidak diasumsikan 50 sebagai aturan current | ambil rights/config aktual dan reject overflow |
-| Message/container | body maksimum 1 MiB; container maksimum 1.020 pesan dan 1 MiB | batas lokal dari master prompt; baseline codec/test `06fcb12…` lulus CI, bukan batas server/live | konfigurasi dapat diperketat; uji server masih terbuka |
-| Gzip decompression | batas target 32 MiB | streaming bertahap dan fixture batas tepat/berlebih lulus baseline CI `06fcb12…`; live belum diuji | edit berikutnya memerlukan exact-head CI; tidak ada klaim ketahanan live gzip bomb |
+| Message/container | body maksimum 1 MiB; container maksimum 1.020 pesan dan 1 MiB | batas lokal dari master prompt; codec/test code head `fcbf49d…` lulus remote CI, bukan batas server/live | konfigurasi dapat diperketat; uji server masih terbuka |
+| Gzip decompression | batas target 32 MiB | streaming bertahap dan fixture batas tepat/berlebih lulus code-head CI `fcbf49d…`; live belum diuji | perubahan code berikutnya memerlukan exact-head CI; tidak ada klaim ketahanan live gzip bomb |
 
 ## Error dan service message
 
 | Pertanyaan | Status | Rencana verifikasi/cadangan |
 | :--- | :--- | :--- |
-| Service message `content-related` | tabel 27 constructor direkonsiliasi; response/notification tanpa outgoing owner tetap fail-closed | uji edit terbaru pada exact-head CI dan integrasi session/transport |
+| Service message `content-related` | tabel 27 constructor direkonsiliasi; response/notification tanpa outgoing owner tetap fail-closed | code head `fcbf49d…` lulus remote CI; integrasi session/transport masih terbuka |
 | Kunci sementara kedaluwarsa saat transfer | belum diketahui live | uji PFS expiry pada server tiruan; retry dengan key baru tanpa plaintext fallback |
 | Error tanpa `initConnection` atau layer lama | belum diketahui | uji RPC server tiruan dengan varian init/layer; simpan katalog error resmi bila tersedia |
 | Bot method/access hash channel | sebagian simbol minimum terkonfirmasi | verifikasi izin aktual dan akses melalui RPC, bukan handle tebakan |

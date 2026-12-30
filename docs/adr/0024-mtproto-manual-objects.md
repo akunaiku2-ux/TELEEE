@@ -1,9 +1,9 @@
 # ADR-0024: Manual MTProto service objects
 
-- Status: **G1 IMPLEMENTATION — baseline exact-head CI PASSED; latest local audit
-  edits are pending CI**. Baseline `06fcb12574d07c485dcc79da15d413dbba992f8b`
-  passed `ci-core`, `ci-android-ffi`, and `ci-android-apk`. Subsequent local
-  `service.rs` policy/test edits are uncompiled and unrun. No live Test DC,
+- Status: **G1 IMPLEMENTATION — verified code head exact-head CI PASSED**. Code
+  head `fcbf49d0b6f36d9d02014502024db2a0dca27f1f` passed `ci-core`,
+  `ci-android-ffi`, and `ci-android-apk`. The subsequent documentation-only
+  `[skip ci]` checkpoint has no new CI result inferred. No live Test DC,
   physical-device result, or wave-ready claim is made.
 - Tanggal: 2026-12-29 UTC.
 
@@ -101,12 +101,14 @@ tidak boleh disamarkan dengan menghapus `%` secara diam-diam.
 
 ## Gerbang
 
-Baseline `06fcb12574d07c485dcc79da15d413dbba992f8b` telah lulus batch remote
-exact-head: `ci-core` `52826720765`, `ci-android-ffi` `52826724992`, dan
-`ci-android-apk` `52826729148`, semuanya **SUCCESS**. Hasil ini tidak mencakup
-edit policy/test lokal setelah baseline. Perubahan berikutnya memerlukan commit,
-push, dan batch exact-head baru sebelum dapat diklaim **CI PASSED**. Live Test DC
-tetap memerlukan `STG_TEST_DC_ONLY=1` dan persetujuan eksplisit.
+Code head `fcbf49d0b6f36d9d02014502024db2a0dca27f1f` telah lulus batch remote
+exact-head: `ci-core` `52836127434`, `ci-android-ffi` `52836131729`, dan
+`ci-android-apk` `52836135985`, semuanya **SUCCESS**. Hasil ini memverifikasi
+code head tersebut, termasuk policy/test MTProto final, tetapi tidak otomatis
+memverifikasi commit dokumentasi-only berikutnya. Perubahan code berikutnya
+memerlukan commit, push, dan batch exact-head baru sebelum dapat diklaim
+**CI PASSED**. Live Test DC tetap memerlukan `STG_TEST_DC_ONLY=1` dan
+persetujuan eksplisit.
 
 Masih terbuka: outgoing owner untuk response/notification yang tetap `Unverified`,
 yield-bit server-side dan jendela waktu/bootstrap, ownership/pengiriman ACK inner

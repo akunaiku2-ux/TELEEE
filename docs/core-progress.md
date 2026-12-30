@@ -92,15 +92,15 @@ the pinned API registry because the API has a different `message` constructor. B
 gzip inflation, checksum/header/trailing validation, compressed-container validation,
 and a bounded reordered-ID replay window are written with deterministic fixtures.
 
-The local `stg-wire::service` draft contains the 27-constructor policy table,
+The local `stg-wire::service` module contains the 27-constructor policy table,
 explicit/API outgoing seq_no allocation, client msg_id allocation, bounded service
 vector and bad-message codecs, session-tagged ACK batching, and bad-salt/resend
-planners. Baseline code head `06fcb12574d07c485dcc79da15d413dbba992f8b` has exact-head
-`ci-core` `52826720765`, `ci-android-ffi` `52826724992`, and `ci-android-apk`
-`52826729148`, all **SUCCESS**. Subsequent local policy/test edits are statically
-formatted and statically audited but have **no local Rust compile/test result and no
-remote CI result for those edits**. The complete response/notification outgoing-owner
-and session/integration table, authorization keys, PFS/SRP, encrypted transport, and
+planners. Code head `fcbf49d0b6f36d9d02014502024db2a0dca27f1f` has exact-head
+`ci-core` `52836127434`, `ci-android-ffi` `52836131729`, and `ci-android-apk`
+`52836135985`, all **SUCCESS**. These runs verify that code head, including the final
+policy/test edits; the subsequent documentation-only `[skip ci]` checkpoint has no
+new CI result inferred. The complete response/notification outgoing-owner and
+session/integration table, authorization keys, PFS/SRP, encrypted transport, and
 complete `stg-net`/`stg-lab`/`stg-probe` integration remain open. The remaining
 record-layer, session, network, Lab/probe, service-message, and live Test DC work is
 tracked in Issue #9. Live Test DC requires `STG_TEST_DC_ONLY=1` and explicit
@@ -159,14 +159,14 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
 
 ## Current Core coordination checkpoint
 
-- Baseline verified code head `06fcb12574d07c485dcc79da15d413dbba992f8b` has exact-head
-  `ci-core` run `52826720765`, `ci-android-ffi` run `52826724992`, and
-  `ci-android-apk` run `52826729148`, all **SUCCESS**. These runs verify that code
-  head only; they do not verify later policy/test or documentation edits.
-- Post-baseline `service.rs` policy/test and ADR/spec/progress edits require a new
-  Core-owned `[skip ci]` commit, push, and consolidated exact-head CI batch before a
-  new **CI PASSED** claim. Status Board #2 must record the actual full SHA and run
-  results when they exist; this document does not update that external board.
+- Last verified code head `fcbf49d0b6f36d9d02014502024db2a0dca27f1f` has exact-head
+  `ci-core` run `52836127434`, `ci-android-ffi` run `52836131729`, and
+  `ci-android-apk` run `52836135985`, all **SUCCESS**. These runs verify that code
+  head only; they do not verify a later documentation-only checkpoint.
+- The ADR/spec/progress edits in this synchronization are documentation-only and use
+  `[skip ci]`; no new CI result is claimed for that documentation commit. Status Board
+  #2 must record the actual full SHA and run results when they exist; this document
+  does not update that external board.
 - Issue #9 tracks the remaining G1 record-layer, session, network, Lab/probe, and live
   Test DC work. Issue #8 has a CORE decision: UI composes drive/gallery views from
   paginated contract operations, and UI application cache remains distinct from the
