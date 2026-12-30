@@ -103,10 +103,10 @@ jobs:
         continue-on-error: true
         working-directory: app-android
         run: |
-          set -e
-          gradle wrapper --gradle-version 9.4.1 --distribution-type bin
+          set -o pipefail
+          gradle wrapper --gradle-version 9.4.1 --distribution-type bin 2>&1 | tee "$GITHUB_WORKSPACE/gradle-wrapper.log"
           chmod +x gradlew
-          cat gradle/wrapper/gradle-wrapper.properties >> "$GITHUB_STEP_SUMMARY"
+          ls -la gradlew gradle/wrapper/ >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build libstg_ffi.so (arm64-v8a, 16 KiB page size)
         id: ffi_build
@@ -197,6 +197,7 @@ jobs:
           MERGED_OUTCOME: ${{ steps.merged_gate.outcome }}
           SIGN_OUTCOME: ${{ steps.ci_sign.outcome }}
           VERIFY_OUTCOME: ${{ steps.apk_verify.outcome }}
+          WRAPPER_OUTCOME: ${{ steps.gradle_wrapper.outcome }}
         run: |
           emit() {
             local msg="$1"
@@ -204,7 +205,13 @@ jobs:
             printf '%s\n' "$msg" >> "$GITHUB_STEP_SUMMARY" || true
             printf '::error::%s\n' "$msg"
           }
-          emit "CI-EVIDENCE run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT test=$TEST_OUTCOME lint=$LINT_OUTCOME asmDebug=$ASM_DEBUG_OUTCOME asmRelease=$ASM_RELEASE_OUTCOME merged=$MERGED_OUTCOME sign=$SIGN_OUTCOME verify=$VERIFY_OUTCOME"
+          emit "CI-EVIDENCE run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT wrapper=$WRAPPER_OUTCOME test=$TEST_OUTCOME lint=$LINT_OUTCOME asmDebug=$ASM_DEBUG_OUTCOME asmRelease=$ASM_RELEASE_OUTCOME merged=$MERGED_OUTCOME sign=$SIGN_OUTCOME verify=$VERIFY_OUTCOME"
+          emit "gradlew: $(ls -la app-android/gradlew 2>&1 | head -1)"
+          for wlog in "$GITHUB_WORKSPACE"/gradle-wrapper.log; do
+            [ -f "$wlog" ] || continue
+            grep -E "error:|FAILED|What went wrong|Unresolved|e: " "$wlog" | head -10 | while IFS= read -r line; do emit "wrapper-log: $line"; done
+            tail -n 8 "$wlog" | while IFS= read -r line; do emit "wrapper-tail: $line"; done
+          done
           GEN="$(find app-android/app/build/generated/source/uniffi -name '*.kt' -print -quit)"
           emit "generated-bindings: ${GEN:-NOT-FOUND}"
           if [ -n "$GEN" ]; then
@@ -212,7 +219,8 @@ jobs:
           fi
           for log in "$GITHUB_WORKSPACE"/gradle-*.log; do
             [ -f "$log" ] || continue
-            grep -E "^e: |error:|FAILED|What went wrong|> Task .*FAILED" "$log" | head -8 | while IFS= read -r line; do emit "$(basename "$log"): $line"; done
+            grep -E "^e: |error:|FAILED|What went wrong|> Task .*FAILED|No such file" "$log" | head -6 | while IFS= read -r line; do emit "$(basename "$log"): $line"; done
+            head -n 4 "$log" | while IFS= read -r line; do emit "$(basename "$log") head: $line"; done
           done
           emit "report-files: $(find app-android/app/build/reports app-android/app/build/test-results -type f 2>/dev/null | wc -l) files"
           find app-android/app/build/reports -name 'lint-results-*.txt' 2>/dev/null | head -1 | while IFS= read -r f; do

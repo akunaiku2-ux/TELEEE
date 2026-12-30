@@ -62,7 +62,16 @@ A local edit is never evidence of a passing build; only GitHub Actions runs coun
 | G0 | #2 (repair) | `52734376357` | test/lint/assemble conclusions success but assemble outcome != success (upload skipped); reports artifact empty — root cause not yet isolated |
 | G0 | #3 (repair) | `52735443940` | assemble outcome still != success; annotations emitted in an unparseable form (0 recorded) — root cause found by audit below |
 | G0 | #4 (repair) | `52736676516` | GatewayResult fix applied; upload still skipped => assembleRelease outcome != success; PR-comment evidence failed silently (no pull-requests:write) |
-| G0 | #5 (evidence) | triggered after `28c0fdf` | valid annotations + job permissions; readable outcomes/binding surface/error lines |
+| G0 | #5 (evidence) | `52738014300` | annotations readable: wrapper OK?, test/lint/asmDebug/asmRelease ALL failure, exit 127 x4, 0 report files, no APK; UniFFI bindings generated fine (StgEngine, uniffi.stg_ffi) => gradlew never existed => `gradle wrapper` failed at project configuration |
+| G0 | #6 (config) | triggered after `87dfc40` | remove AGP9-invalid script constructs (kotlin{} accessor for implicit built-in plugin, buildFeatures.compose) + wrapper-log evidence |
+
+Root-cause note (run #5 evidence): the Gradle steps never executed —
+exit 127 (command not found) in all four, zero report files, no APK.
+`gradle wrapper` must have failed during project configuration, most
+likely Kotlin-DSL script compilation of `app/build.gradle.kts`:
+the `kotlin {}` type-safe accessor does not exist for AGP 9's implicit
+built-in Kotlin plugin, and `buildFeatures.compose` is a pre-AGP-9 API.
+Both removed; JVM target now derives from `compileOptions` (17).
 
 ### BAB 3.6 stop-and-analyze (after runs #1–#3)
 

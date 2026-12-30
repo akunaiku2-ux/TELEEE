@@ -1,16 +1,12 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
 
-// AGP 9 supplies the built-in Kotlin Android plugin (Kotlin 2.2.10 line).
-kotlin {
-    compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_17)
-    }
-}
+// AGP 9 supplies the built-in Kotlin Android plugin (Kotlin 2.2.10 line) and
+// derives the Kotlin JVM target from compileOptions below (17). There is no
+// kotlin{} type-safe accessor for the implicit built-in plugin in AGP 9, so
+// no kotlin block is used here (see ADR 0105 addendum in docs/api-notes-ui.md).
 
 android {
     namespace = "io.github.akunaiku2ux.teleee"
@@ -74,7 +70,8 @@ android {
     }
 
     buildFeatures {
-        compose = true
+        // AGP 9 enables Compose by default once the Compose compiler plugin
+        // is applied; only BuildConfig is toggled explicitly.
         buildConfig = true
     }
 
