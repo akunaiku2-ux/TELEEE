@@ -113,7 +113,8 @@ jobs:
           OUT="$GITHUB_WORKSPACE/app-android/app/src/main/java"
           test -f "$SO_PATH"
           mkdir -p "$OUT"
-          cargo run -p stg-uniffi-bindgen --locked -- generate --library --language kotlin --out-dir "$OUT" --no-format "$SO_PATH"
+          test -f "$GITHUB_WORKSPACE/app-android/uniffi.toml"
+          cargo run -p stg-uniffi-bindgen --locked -- generate --library --language kotlin --out-dir "$OUT" --no-format --config "$GITHUB_WORKSPACE/app-android/uniffi.toml" "$SO_PATH"
           test -n "$(find "$OUT/uniffi/stg_ffi" -name '*.kt' -print -quit)"
           grep -R -q "class StgEngine" "$OUT/uniffi/stg_ffi"
           grep -R -q "class StgException" "$OUT"
@@ -124,6 +125,14 @@ jobs:
           for symbol in code retry action; do
             grep -R -q -w "$symbol" "$OUT"
           done
+          # The UI-owned global config must select UniFFI's JNA cleaner. Fail
+          # generation rather than allowing API-33 Cleaner references into an
+          # minSdk-26 Android source set or hiding them with a lint baseline.
+          if grep -R -F -q "java.lang.ref.Cleaner" "$OUT/uniffi"; then
+            echo "Generated binding still references API 33 java.lang.ref.Cleaner" >&2
+            exit 1
+          fi
+          grep -R -F -q "UniffiJnaCleaner" "$OUT/uniffi/stg_ffi"
           grep -R -m1 "^package " "$OUT" >> "$GITHUB_STEP_SUMMARY"
 
       - name: AGENT-UI static gates (source scan + gate self-test)

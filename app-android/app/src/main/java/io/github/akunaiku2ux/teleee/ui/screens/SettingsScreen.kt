@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import android.content.ClipData
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -164,6 +165,7 @@ private fun SubScreenScaffold(
 fun AppearanceScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
     val prefs by vm.prefsUi.collectAsState()
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
     SubScreenScaffold(title = stringResource(R.string.appearance_title), onBack = onBack) {
         SectionTitle(stringResource(R.string.appearance_theme))
         ThemeModeRadio(ThemeMode.SYSTEM, stringResource(R.string.theme_system), prefs.themeMode) { vm.setThemeMode(it) }
@@ -183,7 +185,7 @@ fun AppearanceScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
             Switch(checked = prefs.dynamicColor, onCheckedChange = { vm.setDynamicColor(it) })
         }
         Spacer(Modifier.height(8.dp))
-        SectionTitle(stringResource(R.string.appearance_language_current, java.util.Locale.getDefault().displayLanguage))
+        SectionTitle(stringResource(R.string.appearance_language_current, configuration.locales[0].displayLanguage))
         TextButton(onClick = { PermissionsHelper.openPerAppLanguageSettings(context) }) {
             Text(stringResource(R.string.appearance_open_language_settings))
         }
