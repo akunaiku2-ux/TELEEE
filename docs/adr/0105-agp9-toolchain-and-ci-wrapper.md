@@ -52,3 +52,8 @@ Gradle is pinned to **9.6.0** via setup-gradle and invoked directly
 and is unnecessary because setup-gradle provides the exact pinned
 distribution). JDK is 21 for the runner (bytecode target remains 17);
 the Kotlin catalog tracks Gradle's embedded Kotlin (2.3.0).
+
+Bindings placement (run 52751129990): AGP 9 does not include extra
+`java.srcDirs` additions in the Kotlin compile source set, so CI copies
+the generated `uniffi/` package into `src/main/java/uniffi` after the
+static gates and before Gradle compilation.

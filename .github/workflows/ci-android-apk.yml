@@ -126,6 +126,18 @@ jobs:
         continue-on-error: true
         run: python3 app-android/tools/check_gates.py app-android --self-test
 
+      - name: Place UniFFI bindings into main source root
+        if: steps.generate_bindings.outcome == 'success'
+        continue-on-error: true
+        run: |
+          set -e
+          SRC="$GITHUB_WORKSPACE/app-android/app/build/generated/source/uniffi/kotlin/uniffi"
+          DST="$GITHUB_WORKSPACE/app-android/app/src/main/java/uniffi"
+          test -d "$SRC"
+          mkdir -p "$DST"
+          cp -R "$SRC/." "$DST/"
+          find "$DST" -type f
+
       - name: Prepare release signing from secrets (only when configured)
         id: signing_setup
         continue-on-error: true
@@ -197,6 +209,9 @@ jobs:
               echo "--- causes from $(basename "$log") ---"
               grep -E "Caused by:" "$log" | head -4 || true
             done
+            GEN="$(find app-android/app/build/generated/source/uniffi -name '*.kt' -print -quit)"
+            echo "--- generated bindings API surface ($GEN) ---"
+            if [ -n "$GEN" ]; then grep -E "^(open |public |internal )?(sealed )?(data )?(class|interface|fun|val|constructor)|^package " "$GEN" | head -60 || true; fi
             echo "--- lint/test report tails ---"
             for f in $(find app-android/app/build/reports -name 'lint-results-*.txt' 2>/dev/null | head -1) $(find app-android/app/build/test-results -name '*.txt' 2>/dev/null | head -3); do
               [ -f "$f" ] || continue
