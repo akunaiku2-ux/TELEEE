@@ -7,9 +7,7 @@ use std::collections::BTreeMap;
 
 use crate::profile_closure;
 use crate::schema::same_definition_wire;
-use crate::{
-    Category, Definition, Parameter, ParameterKind, Schema, SchemaError, SchemaProfile,
-};
+use crate::{Category, Definition, Parameter, ParameterKind, Schema, SchemaError, SchemaProfile};
 
 const NO_INDEX: u32 = u32::MAX;
 
@@ -87,18 +85,11 @@ fn primitive_kind(name: &str) -> Option<PrimitiveKind> {
     }
 }
 
-fn parse_type_node(
-    text: &str,
-    generics: &[String],
-    line: usize,
-) -> Result<TypeNode, SchemaError> {
+fn parse_type_node(text: &str, generics: &[String], line: usize) -> Result<TypeNode, SchemaError> {
     parse_type_node_depth(text, generics, line, 0)
 }
 
-fn strip_outer_parentheses<'a>(
-    text: &'a str,
-    line: usize,
-) -> Result<Option<&'a str>, SchemaError> {
+fn strip_outer_parentheses(text: &str, line: usize) -> Result<Option<&str>, SchemaError> {
     if !text.starts_with('(') {
         return Ok(None);
     }
@@ -231,9 +222,10 @@ fn parse_type_node_depth(
     }
 
     for (prefix, boxed) in [("Vector", true), ("vector", false)] {
-        if let Some(inner) = text.strip_prefix(prefix).filter(|inner| {
-            inner.chars().next().is_some_and(char::is_whitespace)
-        }) {
+        if let Some(inner) = text
+            .strip_prefix(prefix)
+            .filter(|inner| inner.chars().next().is_some_and(char::is_whitespace))
+        {
             let inner = inner.trim();
             if inner.is_empty() {
                 return Err(invalid(line, "empty vector element type"));
@@ -401,9 +393,7 @@ fn push_parameter(
 ) -> Result<(), SchemaError> {
     let (kind, type_index, flag_name, flag_index) = match &parameter.kind {
         ParameterKind::Generic => ("Generic", NO_INDEX, "", u8::MAX),
-        ParameterKind::Flags
-            if parameter.name.is_none() && definition.name == "vector" =>
-        {
+        ParameterKind::Flags if parameter.name.is_none() && definition.name == "vector" => {
             // The vector constructor uses a bare `#` as its constructor-ID
             // marker. It is not a flags word.
             (
@@ -442,8 +432,13 @@ fn push_parameter(
     };
     let name = parameter.name.as_deref().unwrap_or("");
     output.push_str("            GeneratedParameter {\n");
-    output.push_str(&format!("                name: \"{}\",\n", rust_string(name)));
-    output.push_str(&format!("                kind: GeneratedParameterKind::{kind},\n"));
+    output.push_str(&format!(
+        "                name: \"{}\",\n",
+        rust_string(name)
+    ));
+    output.push_str(&format!(
+        "                kind: GeneratedParameterKind::{kind},\n"
+    ));
     output.push_str(&format!("                type_index: {type_index},\n"));
     output.push_str(&format!(
         "                flag_name: \"{}\",\n",
@@ -607,7 +602,10 @@ pub fn generate_typed_metadata(
             "        category: GeneratedCategory::{},\n",
             definition.category.rust_variant()
         ));
-        output.push_str(&format!("        wire: GeneratedWireKind::{},\n", wire_kind(definition)));
+        output.push_str(&format!(
+            "        wire: GeneratedWireKind::{},\n",
+            wire_kind(definition)
+        ));
         output.push_str(&format!(
             "        name: \"{}\",\n",
             rust_string(&definition.name)
@@ -617,13 +615,19 @@ pub fn generate_typed_metadata(
             "        computed_id: 0x{:08x},\n",
             definition.computed_id
         ));
-        output.push_str(&format!("        explicit_id: {},\n", definition.explicit_id));
+        output.push_str(&format!(
+            "        explicit_id: {},\n",
+            definition.explicit_id
+        ));
         output.push_str(&format!("        base: {},\n", definition.base));
         output.push_str(&format!(
             "        result_name: \"{}\",\n",
             rust_string(definition.result.as_str())
         ));
-        output.push_str(&format!("        result_type: {},\n", table.index(&result)?));
+        output.push_str(&format!(
+            "        result_type: {},\n",
+            table.index(&result)?
+        ));
         output.push_str("        generic_params: &[");
         for generic in &definition.generic_params {
             output.push_str(&format!(" \"{}\",", rust_string(generic)));
@@ -695,9 +699,7 @@ mod tests {
 
     #[test]
     fn repeated_and_bare_vectors_have_distinct_descriptors() -> Result<(), SchemaError> {
-        let schema = parse_schema(
-            "fixed 4*[ int ] = Fixed;\nbare values:vector<int> = Bare;\n",
-        )?;
+        let schema = parse_schema("fixed 4*[ int ] = Fixed;\nbare values:vector<int> = Bare;\n")?;
         let output = generate_typed_metadata(&[&schema], &[], &["fixed", "bare"])?;
         assert!(output.contains("kind: GeneratedTypeKind::Repeat"));
         assert!(output.contains("repeat: 4"));

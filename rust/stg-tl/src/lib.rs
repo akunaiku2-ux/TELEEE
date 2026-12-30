@@ -17,8 +17,8 @@ pub mod generated {
 mod typed;
 
 pub use generated::{
-    GeneratedCategory, GeneratedConstructor, GeneratedParameter, GeneratedParameterKind,
-    GeneratedType, GeneratedTypeKind, GeneratedWireKind, GENERATED_SCHEMA_LAYER,
+    GENERATED_SCHEMA_LAYER, GeneratedCategory, GeneratedConstructor, GeneratedParameter,
+    GeneratedParameterKind, GeneratedType, GeneratedTypeKind, GeneratedWireKind,
     generated_constructor_by_id, generated_constructor_by_name, generated_type,
 };
 pub use typed::{TlField, TlGenerics, TlObject};
