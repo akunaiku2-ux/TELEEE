@@ -163,8 +163,11 @@ Review statis mencakup `rust/stg-wire/src/lib.rs`, test di modul yang sama,
 
 - [x] Crate tetap `no_std + alloc`, tanpa dependensi baru, `unsafe`, async, atau
   API Android. Semua simbol yang dipakai berada pada modul yang sama.
-- [ ] rustfmt, clippy, test workspace, no_std, dan Android cross-build harus
-  diverifikasi remote pada head transport; tidak ada hasil lokal yang diklaim.
+- [x] rustfmt, clippy, test workspace, no_std, supply-chain, dan Android
+  cross-build lulus remote pada code head `1e2730f`: core run `52717683089`
+  (host `163155327490`, no_std `163155327890`, supply-chain `163155327952`)
+  dan Android run `52717683128` (job `163155325451`). Tidak ada hasil lokal
+  yang diklaim.
 
 ### 28.2 Kebenaran dan batas masukan
 
@@ -176,7 +179,9 @@ Review statis mencakup `rust/stg-wire/src/lib.rs`, test di modul yang sama,
   padding diam-diam, atau konversi panjang yang dapat overflow tanpa checked
   arithmetic.
 - [x] Test mencakup seluruh panjang padding, fragmentasi byte-per-byte,
-  multiple frame, vektor wire tetap, quick ACK, alignment, dan oversized input.
+  multiple frame, vektor wire tetap, quick ACK, alignment, batas packet/buffer,
+  dan oversized input; tes buffer juga memeriksa chunk yang ditolak tidak ikut
+  tertambahkan ke decoder.
 
 ### 28.3–28.5 Keamanan, kebersihan, dan proses
 
@@ -185,5 +190,7 @@ Review statis mencakup `rust/stg-wire/src/lib.rs`, test di modul yang sama,
   alokasi payload hasil decode.
 - [x] ADR-0021 mencatat sumber gotd pin, perbedaan varian padding, dan batas
   bahwa Obfuscated2/encrypted records/live verification belum diimplementasikan.
-- [x] Checkpoint akan memakai `[skip ci]`; run ID final dicatat di Status Board
-  #2 setelah batch remote. Tidak ada tag, merge, live Test DC, atau klaim device.
+- [x] Checkpoint memakai `[skip ci]`; run ID final dicatat di Status Board #2
+  setelah batch remote. Run awal `52716577918` dan `52717251426` gagal pada
+  diagnostik formatting/clippy dan tetap tercatat sebagai histori. Tidak ada
+  tag, merge, live Test DC, atau klaim device.

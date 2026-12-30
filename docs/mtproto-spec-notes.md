@@ -55,8 +55,10 @@ manual terpisah, memverifikasi CRC dan varian tipe, serta menguji container, gzi
   tidak dijadikan dasar klaim kompatibilitas. Varian padding lain, Obfuscated2,
   encrypted records, dan quick ACK handling lanjutan tetap terbuka.
 - Test deterministik mencakup seluruh panjang padding, fragmentasi, multiple
-  frame, vektor wire, quick ACK, alignment, length field, dan oversized input.
-  Implementasi ini belum mempunyai bukti CI untuk head barunya.
+  frame, vektor wire, quick ACK, alignment, length field, batas packet/buffer,
+  dan oversized input. Code head `1e2730f` lulus core run `52717683089` dan
+  Android run `52717683128`; tidak ada kompilasi lokal, live Test DC, atau uji
+  perangkat fisik yang diklaim.
 
 ## RSA dan fingerprint
 

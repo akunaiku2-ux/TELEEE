@@ -1,6 +1,7 @@
 # ADR-0021: Padded Intermediate MTProxy
 
-- Status: **DRAFT — implementasi dan test ditulis; verifikasi remote belum dijalankan**.
+- Status: **DRAFT — implementasi dan test ditulis; code head `1e2730f` lulus CI
+  remote; review provenance, merge, dan gerbang live tetap terbuka**.
 - Tanggal: 2026-12-29 UTC.
 
 ## Konteks
@@ -28,12 +29,26 @@ bukti implementasi yang dapat diperiksa untuk varian MTProxy/gotd.
 - Decoder memotong `body_len % 4` byte padding. Body dengan panjang kurang dari 4
   byte ditolak. Quick ACK ditolak dengan error bertipe agar tidak disalahartikan
   sebagai MTProto payload.
+- Decoder memiliki batas packet per frame dan batas buffer agregat. `with_limits`
+  memungkinkan kedua batas dikonfigurasi, tetapi batas buffer tidak dapat melebihi
+  hard cap global 16 MiB.
 - Encrypted records, Obfuscated2, dan varian padding lain tetap di luar increment
   ini dan tidak boleh diasumsikan kompatibel.
 
 ## Gerbang
 
 Review statis, test deterministik untuk seluruh panjang padding, fragmentasi,
-multiple frame, quick ACK, alignment, dan batas packet harus lulus pada CI remote
-exact-head. Tidak ada klaim live Test DC, perangkat fisik, atau implementasi
+multiple frame, quick ACK, alignment, dan batas packet/buffer harus lulus pada CI
+remote exact-head. Tidak ada klaim live Test DC, perangkat fisik, atau implementasi
 MTProto lengkap dari ADR ini.
+
+## Bukti verifikasi remote
+
+- Code head `1e2730f2da250ca8229fb5af4e6bbfc4c2a3721b` lulus core run
+  `52717683089` (host `163155327490`, no_std `163155327890`, supply-chain
+  `163155327952`) dan Android run `52717683128` (job `163155325451`).
+- Run awal `52716577918` dan `52717251426` gagal pada diagnostik rustfmt/clippy;
+  perbaikan formatting dan test buffer kemudian diverifikasi pada head di atas.
+  Kegagalan historis tersebut tidak dihapus dari catatan.
+- Tidak ada kompilasi lokal, live Test DC, perangkat fisik, merge, atau release
+  yang diklaim dari bukti ini.
