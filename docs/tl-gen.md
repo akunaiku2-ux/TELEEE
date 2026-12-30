@@ -128,11 +128,12 @@ profile builds are wired into `ci-core`.
 
 The merged PR #3 source head `9f4bc55` passed remote core run `52712756269`
 (host `163138806108`, no_std `163138805942`, supply-chain `163138805607`) and
-Android run `52712766571` (job `163138830466`). Those results do not cover the
-subsequent bare-constructor hardening draft. The hardening checkpoint uses
-`[skip ci]`; verification is tracked separately in Status Board #2 with the exact
-consolidated core/Android run IDs. No result is claimed in this document, and no
-local `cargo`, `rustc`, or `rustfmt` execution is claimed.
+Android run `52712766571` (job `163138830466`). The subsequent
+bare-constructor hardening Rust code head `2ed66af` passed core run `52714917896`
+(host `163146023204`, no_std `163146023552`, supply-chain `163146023494`) and
+Android run `52714917917` (job `163146024267`). The earlier `8ee2f9c` rustfmt
+failure was repaired. These results do not cover a later documentation-only
+checkpoint. No local `cargo`, `rustc`, or `rustfmt` execution is claimed.
 
 The parser/registry increment includes transitive closure and golden tests; the
 runtime consumes generated constructor identity and provides the descriptor-driven

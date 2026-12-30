@@ -111,8 +111,9 @@ Run `52714383029` pada checkpoint `8ee2f9c` gagal pada host aggregate karena
 rustfmt meminta signature `exact_constructor_by_name` ditulis satu baris; no_std,
 supply-chain, Android run `52714383401`, dan lima targeted SurrealKV test lain
 sudah sukses. Signature telah dirapikan sesuai diagnostik tersebut. Run perbaikan
-final dicatat secara terpisah di Status Board #2; kegagalan run pertama tidak
-hilang dari histori.
+`52714917896` (host `163146023204`, no_std `163146023552`, supply-chain
+`163146023494`) dan Android `52714917917` (job `163146024267`) kemudian sukses
+pada kode head `2ed66af`; kegagalan run pertama tetap tercatat di histori.
 
 ### 28.1 Kompilasi dan dependensi
 
@@ -121,8 +122,9 @@ hilang dari histori.
   modul, atau re-export baru. Pemeriksaan simbol dilakukan secara statis.
 - [x] Tidak ada perubahan async, `unsafe`, Android `cfg`, atau fitur `no_std`;
   produksi `stg-tl` tetap memakai `alloc`, bukan `std`.
-- [ ] Kompilasi, rustfmt, clippy, dan seluruh profil diverifikasi oleh batch CI
-  final; tidak ada hasil lokal yang diklaim.
+- [x] Kompilasi, rustfmt, clippy, dan seluruh profil diverifikasi remote oleh
+  core run `52714917896` dan Android run `52714917917` pada kode head `2ed66af`;
+  tidak ada hasil lokal yang diklaim.
 
 ### 28.2 Kebenaran dan batas masukan
 
