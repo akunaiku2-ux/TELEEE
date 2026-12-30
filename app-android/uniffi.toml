@@ -1,6 +1,7 @@
 # UI-owned UniFFI generator configuration (UI-HC-06: do not edit rust/**).
-# minSdk is 26; java.lang.ref.Cleaner requires API 33. UniFFI's documented
-# JNA cleaner fallback is already shipped with the app and keeps object cleanup
-# available on every supported Android API level.
+# minSdk is 26; java.lang.ref.Cleaner requires API 33. Select UniFFI's documented
+# JNA cleaner fallback instead of including the Android/JVM cleaner helpers.
+# This is a build-time compatibility choice; runtime cleanup still requires
+# on-device verification.
 [defaults.bindings.kotlin]
 disable_java_cleaner = true
