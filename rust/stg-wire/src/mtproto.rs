@@ -1054,7 +1054,8 @@ mod tests {
         let mut zero_id = Writer::new();
         zero_id.write_i64(0)?;
         zero_id.write_i32(2)?;
-        zero_id.write_i32(0x4444_4444)?;
+        zero_id.write_i32(4)?;
+        zero_id.write_u32(0x4444_4444)?;
         let zero_id = zero_id.into_inner();
         let mut reader = Reader::new(&zero_id);
         assert_eq!(
