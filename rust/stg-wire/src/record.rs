@@ -27,8 +27,8 @@ use subtle::ConstantTimeEq;
 use zeroize::Zeroize;
 
 use crate::mtproto::{
-    MAX_MESSAGE_BODY_BYTES, MtprotoError, ReceiveOutcome, ReplayDecision, ReplayTracker,
-    is_content_related,
+    is_content_related, MtprotoError, ReceiveOutcome, ReplayDecision, ReplayTracker,
+    MAX_MESSAGE_BODY_BYTES,
 };
 
 pub const AUTH_KEY_BYTES: usize = 256;
@@ -109,9 +109,7 @@ impl fmt::Display for RecordError {
             Self::MessageOutsideTimeWindow => {
                 "record msg_id is outside the synchronized time window"
             }
-            Self::TimeNotSynchronized => {
-                "encrypted records require a synchronized server clock"
-            }
+            Self::TimeNotSynchronized => "encrypted records require a synchronized server clock",
             Self::TimeOverflow => "record time-window arithmetic overflowed",
             Self::RandomSourceFailed => "injected random source failed",
             Self::ReplayTooOld => "record msg_id is older than the bounded replay window",
@@ -211,13 +209,7 @@ pub struct RecordMessage<'a> {
 }
 
 impl<'a> RecordMessage<'a> {
-    pub const fn new(
-        salt: i64,
-        session_id: i64,
-        msg_id: i64,
-        seqno: i32,
-        body: &'a [u8],
-    ) -> Self {
+    pub const fn new(salt: i64, session_id: i64, msg_id: i64, seqno: i32, body: &'a [u8]) -> Self {
         Self {
             salt,
             session_id,
@@ -269,9 +261,7 @@ impl fmt::Debug for DecryptedRecord {
 /// messages are a separate protocol path.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RecordTime {
-    Synchronized {
-        server_now_unix_seconds: i64,
-    },
+    Synchronized { server_now_unix_seconds: i64 },
     Unsynchronized,
 }
 
@@ -427,9 +417,7 @@ pub fn padding_len_for(body_len: usize, extra_blocks: usize) -> Result<usize, Re
     let extra = extra_blocks
         .checked_mul(AES_BLOCK_BYTES)
         .ok_or(RecordError::InvalidPadding)?;
-    let padding = base
-        .checked_add(extra)
-        .ok_or(RecordError::InvalidPadding)?;
+    let padding = base.checked_add(extra).ok_or(RecordError::InvalidPadding)?;
     if padding > MAX_PADDING_BYTES {
         return Err(RecordError::InvalidPadding);
     }
@@ -513,15 +501,8 @@ fn aes256(material: &IgeMaterial) -> Aes256 {
 /// Encrypts whole blocks with the two-block IGE initialization vector used by
 /// MTProto. The input and output must have identical nonzero block-aligned
 /// lengths; no padding is added implicitly.
-fn ige_encrypt(
-    material: &IgeMaterial,
-    input: &[u8],
-    output: &mut [u8],
-) -> Result<(), RecordError> {
-    if input.is_empty()
-        || input.len() != output.len()
-        || input.len() % AES_BLOCK_BYTES != 0
-    {
+fn ige_encrypt(material: &IgeMaterial, input: &[u8], output: &mut [u8]) -> Result<(), RecordError> {
+    if input.is_empty() || input.len() != output.len() || input.len() % AES_BLOCK_BYTES != 0 {
         return Err(RecordError::InvalidPlaintextLength);
     }
     let cipher = aes256(material);
@@ -558,15 +539,8 @@ fn ige_encrypt(
 
 /// Decrypts whole blocks with AES-256-IGE. Authentication of the resulting
 /// plaintext is deliberately performed by `decrypt_record`, not here.
-fn ige_decrypt(
-    material: &IgeMaterial,
-    input: &[u8],
-    output: &mut [u8],
-) -> Result<(), RecordError> {
-    if input.is_empty()
-        || input.len() != output.len()
-        || input.len() % AES_BLOCK_BYTES != 0
-    {
+fn ige_decrypt(material: &IgeMaterial, input: &[u8], output: &mut [u8]) -> Result<(), RecordError> {
+    if input.is_empty() || input.len() != output.len() || input.len() % AES_BLOCK_BYTES != 0 {
         return Err(RecordError::InvalidCiphertextLength);
     }
     let cipher = aes256(material);
@@ -626,11 +600,7 @@ pub fn encrypt_record(
     put(&mut plaintext.0, 16, &message.msg_id.to_le_bytes())?;
     put(&mut plaintext.0, 24, &message.seqno.to_le_bytes())?;
     put(&mut plaintext.0, 28, &body_len.to_le_bytes())?;
-    put(
-        &mut plaintext.0,
-        RECORD_INNER_HEADER_BYTES,
-        message.body,
-    )?;
+    put(&mut plaintext.0, RECORD_INNER_HEADER_BYTES, message.body)?;
     let padding_start = RECORD_INNER_HEADER_BYTES
         .checked_add(message.body.len())
         .ok_or(RecordError::InvalidPlaintextLength)?;
@@ -754,14 +724,7 @@ pub fn decrypt_record(
         .len()
         .checked_sub(body_end)
         .ok_or(RecordError::InvalidPadding)?;
-    validate_message_parts(
-        direction,
-        msg_id,
-        seqno,
-        session_id,
-        body_len,
-        padding_len,
-    )?;
+    validate_message_parts(direction, msg_id, seqno, session_id, body_len, padding_len)?;
     let body = copy_bytes(
         plaintext
             .0
@@ -811,8 +774,8 @@ pub fn validate_received_record(
     if server_now < 0 {
         return Err(RecordError::TimeNotSynchronized);
     }
-    let msg_time = i64::try_from((record.msg_id as u64) >> 32)
-        .map_err(|_| RecordError::TimeOverflow)?;
+    let msg_time =
+        i64::try_from((record.msg_id as u64) >> 32).map_err(|_| RecordError::TimeOverflow)?;
     let earliest = server_now
         .checked_sub(SERVER_TIME_PAST_WINDOW_SECONDS)
         .ok_or(RecordError::TimeOverflow)?;
@@ -859,30 +822,30 @@ mod tests {
         assert_eq!(
             client.key,
             [
-                112, 78, 208, 156, 139, 65, 102, 138, 232, 249, 157, 36, 71, 56, 247, 29,
-                189, 220, 68, 70, 155, 107, 189, 74, 168, 87, 61, 208, 66, 189, 5, 158,
+                112, 78, 208, 156, 139, 65, 102, 138, 232, 249, 157, 36, 71, 56, 247, 29, 189, 220,
+                68, 70, 155, 107, 189, 74, 168, 87, 61, 208, 66, 189, 5, 158,
             ]
         );
         assert_eq!(
             client.iv,
             [
-                77, 38, 96, 0, 165, 80, 237, 171, 191, 76, 124, 228, 15, 208, 4, 60, 201, 34,
-                48, 24, 76, 211, 23, 165, 204, 156, 36, 130, 253, 59, 147, 24,
+                77, 38, 96, 0, 165, 80, 237, 171, 191, 76, 124, 228, 15, 208, 4, 60, 201, 34, 48,
+                24, 76, 211, 23, 165, 204, 156, 36, 130, 253, 59, 147, 24,
             ]
         );
         let server = derive_ige_material(&key, &msg_key, RecordDirection::ServerToClient)?;
         assert_eq!(
             server.key,
             [
-                33, 119, 37, 121, 155, 36, 88, 6, 69, 129, 116, 161, 252, 251, 200, 131, 144,
-                104, 7, 177, 80, 51, 253, 208, 234, 43, 77, 105, 207, 156, 54, 78,
+                33, 119, 37, 121, 155, 36, 88, 6, 69, 129, 116, 161, 252, 251, 200, 131, 144, 104,
+                7, 177, 80, 51, 253, 208, 234, 43, 77, 105, 207, 156, 54, 78,
             ]
         );
         assert_eq!(
             server.iv,
             [
-                102, 154, 101, 56, 145, 122, 79, 165, 108, 163, 35, 96, 164, 49, 201, 22, 11,
-                228, 173, 136, 113, 64, 152, 13, 171, 145, 206, 123, 220, 71, 255, 188,
+                102, 154, 101, 56, 145, 122, 79, 165, 108, 163, 35, 96, 164, 49, 201, 22, 11, 228,
+                173, 136, 113, 64, 152, 13, 171, 145, 206, 123, 220, 71, 255, 188,
             ]
         );
         Ok(())
@@ -937,13 +900,8 @@ mod tests {
         let session_id = 2_345_512_351;
         let client_body = [0x11, 0x22, 0x33, 0x44];
         let client_padding: [u8; 12] = core::array::from_fn(|index| 0x80 + index as u8);
-        let client_message = RecordMessage::new(
-            1_034,
-            session_id,
-            0x6553_f100_0000_0004,
-            1,
-            &client_body,
-        );
+        let client_message =
+            RecordMessage::new(1_034, session_id, 0x6553_f100_0000_0004, 1, &client_body);
         let client_expected =
             include_bytes!("../tests/fixtures/record-mtproto2-client-envelope.bin");
         let client_envelope = encrypt_record(
@@ -968,13 +926,8 @@ mod tests {
 
         let server_body = [0x55; 8];
         let server_padding: [u8; 24] = core::array::from_fn(|index| 0x40 + index as u8);
-        let server_message = RecordMessage::new(
-            1_034,
-            session_id,
-            0x6553_f100_0000_0001,
-            2,
-            &server_body,
-        );
+        let server_message =
+            RecordMessage::new(1_034, session_id, 0x6553_f100_0000_0001, 2, &server_body);
         let server_expected =
             include_bytes!("../tests/fixtures/record-mtproto2-server-envelope.bin");
         let server_envelope = encrypt_record(
@@ -1003,12 +956,7 @@ mod tests {
         let body = [0x11, 0x22, 0x33, 0x44];
         let message = RecordMessage::new(1_034, session_id, 0x6553_f100_0000_0004, 1, &body);
         let padding = [0xa5; 12];
-        let envelope = encrypt_record(
-            &key,
-            RecordDirection::ClientToServer,
-            &message,
-            &padding,
-        )?;
+        let envelope = encrypt_record(&key, RecordDirection::ClientToServer, &message, &padding)?;
 
         let mut ciphertext_tamper = envelope.clone();
         ciphertext_tamper[RECORD_HEADER_BYTES + 28] ^= 1;
@@ -1044,12 +992,7 @@ mod tests {
             Err(RecordError::InvalidAuthKeyId)
         );
         assert_eq!(
-            decrypt_record(
-                &key,
-                RecordDirection::ServerToClient,
-                &envelope,
-                session_id,
-            ),
+            decrypt_record(&key, RecordDirection::ServerToClient, &envelope, session_id,),
             Err(RecordError::MessageKeyMismatch)
         );
         assert_eq!(
@@ -1064,12 +1007,7 @@ mod tests {
         let mut short = envelope;
         short.pop();
         assert_eq!(
-            decrypt_record(
-                &key,
-                RecordDirection::ClientToServer,
-                &short,
-                session_id,
-            ),
+            decrypt_record(&key, RecordDirection::ClientToServer, &short, session_id,),
             Err(RecordError::InvalidCiphertextLength)
         );
         Ok(())
@@ -1241,13 +1179,9 @@ mod tests {
         for padding_len in [0, 11, 13, 1_024, 1_025] {
             let message = RecordMessage::new(1, 2, 4, 1, &body);
             let padding = vec![0; padding_len];
-            assert!(encrypt_record(
-                &key,
-                RecordDirection::ClientToServer,
-                &message,
-                &padding,
-            )
-            .is_err());
+            assert!(
+                encrypt_record(&key, RecordDirection::ClientToServer, &message, &padding,).is_err()
+            );
         }
         Ok(())
     }
@@ -1284,19 +1218,11 @@ mod tests {
         let body = [0x11; 4];
         let message = RecordMessage::new(1, 2, 4, 1, &body);
         let mut zero = ZeroRandom;
-        let zero_envelope = encrypt_record_random(
-            &key,
-            RecordDirection::ClientToServer,
-            &message,
-            &mut zero,
-        )?;
+        let zero_envelope =
+            encrypt_record_random(&key, RecordDirection::ClientToServer, &message, &mut zero)?;
         let mut ones = OnesRandom;
-        let ones_envelope = encrypt_record_random(
-            &key,
-            RecordDirection::ClientToServer,
-            &message,
-            &mut ones,
-        )?;
+        let ones_envelope =
+            encrypt_record_random(&key, RecordDirection::ClientToServer, &message, &mut ones)?;
         assert_ne!(zero_envelope, ones_envelope);
         assert_ne!(zero_envelope.len(), ones_envelope.len());
         let mut failing = FailingRandom;
@@ -1331,12 +1257,7 @@ mod tests {
         let record = server_record(msg_id);
         let mut unsynchronized = ReplayTracker::new()?;
         assert_eq!(
-            validate_received_record(
-                &record,
-                42,
-                RecordTime::Unsynchronized,
-                &mut unsynchronized,
-            ),
+            validate_received_record(&record, 42, RecordTime::Unsynchronized, &mut unsynchronized,),
             Err(RecordError::TimeNotSynchronized)
         );
         assert!(unsynchronized.is_empty());
