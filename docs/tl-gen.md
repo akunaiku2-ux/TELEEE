@@ -1,8 +1,10 @@
 # TL schema parser and registry generator
 
-Status: **G1 implementation draft**. This document describes the host-side increment in
-`rust/stg-tl-gen`; it is not a claim of typed TL serialization, a completed MTProto
-protocol, live Test DC access, Android device verification, or a release tag.
+Status: **G1 implementation draft — checkpoint `32ba40a` written, exact-head CI pending**.
+This document describes the host-side parser/registry and the first build-time
+constructor-metadata integration in `rust/stg-tl`; it is not a claim of typed
+field serialization, a completed MTProto protocol, live Test DC access, Android
+device verification, or a release tag.
 
 ## Scope and input coverage
 
@@ -23,9 +25,18 @@ registry output, golden output, the documented vector CRC example and local CRC
 regressions, and layer/definition diffs.
 `transitive_closure` joins the API and MTProto graphs, includes every constructor with
 a referenced result type (including empty/forbidden variants), skips generic variables,
-and rejects unknown roots or types. The schema bytes and provenance remain those
-recorded in `schemas/PROVENANCE.md`; layer 237 is a pinned input, not a claim about
-the newest official Telegram layer.
+and rejects unknown roots or types. A root may also name an abstract result type such
+as `User`, `Message`, or `Update`; it expands to every constructor with that result
+type instead of requiring a constructor with the same name.
+
+The profile catalog now covers the BAB 7.3 roots explicitly. `bot-worker` contains
+handshake and bounded upload/download methods. `drive-only` adds authentication,
+users/peers/channels/admin, message media and history, channel updates, and help
+configuration. `chat-full` conservatively roots every pinned function in addition
+to its explicit dialog/contact/reaction/draft/forum/sticker/voice/search roots.
+Abstract roots include the empty, forbidden, service-message, and update variants.
+The schema bytes and provenance remain those recorded in `schemas/PROVENANCE.md`;
+layer 237 is a pinned input, not a claim about the newest official Telegram layer.
 
 ## Constructor CRC32 policy
 
@@ -77,6 +88,23 @@ authentication roots without hiding a genuinely missing symbol. Semantic changes
 are reported even when canonicalization gives two definitions the same CRC (for
 example, adding or removing an optional `?true` field).
 
+## Build-time constructor metadata
+
+`rust/stg-tl/build.rs` reads the pinned `api.tl` and `mtproto.tl` on the host and
+calls `generate_constructor_metadata`. Cargo features `bot-worker`, `drive-only`,
+and `chat-full` are additive: enabling more than one unions their closures. With
+no profile feature, only the small primitive constructor set is emitted. The
+generated file is written to `OUT_DIR/tl_constructors.rs` and is never committed.
+
+The generated `no_std` module contains stable category/name/ID/computed-ID/
+explicit-ID records, deterministic profile names, and lookup functions by ID or
+name. `stg-tl` uses those lookups for constructor-ID read/write operations and
+rejects unknown or ambiguous IDs. Duplicate definitions with different semantics
+and different constructors sharing one ID fail generation. This is constructor
+identity integration, **not** generated field structs or a complete typed TL
+serializer; field-level encoding, flags, generics, and MTProto objects remain G1
+work. Host profile tests and bare-metal profile builds are wired into `ci-core`.
+
 ## Source and license review
 
 - Telegram TL canonicalization reference: <https://core.telegram.org/mtproto/TL>;
@@ -94,19 +122,21 @@ example, adding or removing an optional `?true` field).
 
 ## Verification limits and remaining G1 work
 
-Local checks are static only: delimiter review, source inspection, and independent
-Python CRC/count calculations. No local `cargo`, `rustc`, or `rustfmt` execution is
-claimed. Remote verification is recorded for each exact head in Status Board #2 and
-PR #3. The preceding Rust code checkpoint `7d35c36d4acfd1f61ec3204184c37af372504f3e`
-passed core run `52638968475` and Android run `52638968428`; those older run IDs are
-not evidence for a later code change. PR #3 remains open pending G0 review.
+Local checks for checkpoint `32ba40a` are static only: delimiter review, TOML
+parsing, source inspection, and independent Python schema/ID calculations. No local
+`cargo`, `rustc`, or `rustfmt` execution is claimed. Remote verification must be
+recorded for the exact new head in Status Board #2 and PR #3 before any success
+claim. The preceding head `78cabec` passed core run `52645212684` and Android run
+`52645212703`; those older run IDs are not evidence for this checkpoint. PR #3
+remains open pending G0 review.
 
-The registry generator is not yet a typed serializer. The parser/registry increment
-now includes transitive closure and golden tests, but generated constructors are not
-consumed by `stg-tl` yet. The closure tests use the existing scaffold roots; full
-BAB 7.3 profile-root coverage remains G1 work. The manual MTProto objects are listed
-in `docs/mtproto-spec-notes.md`; they are not silently included in the active schema
-count or presented as generated/runtime support. G1 still requires canonical encoding
-tests, MTProto 2.0 authorization-key derivation, RSA fingerprint verification,
-AES/CTR/IGE transport, session/container handling, network/lab/probe integration,
-and the applicable live/device gates.
+The registry generator and the new build-time metadata are not yet a typed field
+serializer. The parser/registry increment includes transitive closure and golden
+tests; the runtime now consumes generated constructor identity, while full BAB 7.3
+profile closure is implemented but awaits exact-head CI. The manual MTProto objects
+are listed in `docs/mtproto-spec-notes.md`; they are not silently included in the
+active schema count or presented as generated/runtime support. G1 still requires
+canonical field-encoding tests, generated typed constructors, MTProto 2.0
+authorization-key derivation, RSA fingerprint verification, AES/CTR/IGE transport,
+session/container handling, network/lab/probe integration, and the applicable
+live/device gates.

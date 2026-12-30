@@ -98,5 +98,6 @@ Tanggal: 2026-12-29 UTC. Status: **DRAFT — PR #1 telah di-merge pada `88065595
 - [x] Diff layer melaporkan `missing_required_symbols`; companion schema opsional mencegah auth root `mtproto.tl` salah dilaporkan hilang pada diff API-only.
 - [x] Closure diuji untuk tiga profil dengan `api.tl` + `mtproto.tl`; model Python cross-check menemukan nol tipe hilang dan varian empty/forbidden yang diwajibkan masuk untuk DriveOnly/ChatFull.
 - [x] Golden registry output dan unknown root/type mempunyai pengujian; tidak ada `unwrap`, `todo!`, atau debug print baru.
-- [ ] Cakupan penuh root profil BAB 7.3 dan integrasi generated constructor ke `stg-tl` masih pekerjaan G1 berikutnya; closure tidak diklaim sebagai typed serializer.
-- Exact-head remote verification dicatat pada Status Board #2 dan PR #3 setelah run selesai; dokumen ini tidak mengklaim run sebelum selesai. Live Test DC dan perangkat fisik tetap tidak dijalankan.
+- [x] Root fungsi dan root tipe abstrak BAB 7.3 telah ditulis untuk tiga profil; `chat-full` meng-closure seluruh fungsi pin, sementara varian empty/forbidden/service/update disertakan melalui ekspansi hasil tipe.
+- [x] `stg-tl/build.rs` dan fitur Cargo aditif telah menambahkan metadata constructor build-time yang dikonsumsi lookup ID runtime; generated source tidak di-commit. Ini bukan typed field serializer.
+- [ ] Exact-head remote verification checkpoint `32ba40a` belum selesai dan dicatat pada Status Board #2/PR #3 setelah run selesai; tidak ada kompilasi lokal atau klaim CI hijau untuk checkpoint ini. Live Test DC dan perangkat fisik tetap tidak dijalankan.

@@ -1,6 +1,6 @@
 # ADR-0017: Generate TL
 
-- Status: **G1 parser/registry increment ditulis; generated constructors belum dipakai oleh runtime**.
+- Status: **G1 parser/registry dan build-time constructor metadata ditulis pada `32ba40a`; typed field serializer belum selesai dan exact-head CI belum diverifikasi**.
 - Tanggal: 2026-12-29 UTC.
 
 ## Konteks dan opsi
@@ -12,20 +12,25 @@ verifikasi regenerasi dan integrasi build yang eksplisit.
 
 ## Keputusan
 
-Untuk integrasi runtime berikutnya dipilih **build-time generation dari schema pin**;
-generated constructor tidak di-commit. CLI `generate-registry` pada increment ini tetap
-merupakan diagnostic output on-demand, bukan jalur runtime dan bukan bukti bahwa
-build-time integration sudah ada. Output harus deterministik tanpa timestamp, path
-mesin, atau iterasi map acak.
+Untuk integrasi runtime dipilih **build-time generation dari schema pin**;
+generated source tidak di-commit. `stg-tl/build.rs` sekarang membangkitkan metadata
+constructor ke `OUT_DIR`, dan fitur Cargo `bot-worker`, `drive-only`, serta
+`chat-full` di-union secara aditif. CLI `generate-registry` tetap diagnostic
+output on-demand; metadata build-time hanya memuat identitas constructor (kategori,
+nama, ID, computed ID, explicit ID), bukan struct field atau serializer typed
+lengkap. Output harus deterministik tanpa timestamp, path mesin, atau iterasi map
+acak.
 
 ## Gerbang
 
 Parser, CRC32, closure transitif lintas API/MTProto, tiga profil, diff dengan laporan
 simbol wajib hilang, dan uji golden harus lulus sebelum generated constructors dipakai.
-Closure menyertakan seluruh varian constructor untuk tipe yang direferensikan dan
-menolak unknown root/type. Unknown constructor dan layer mismatch gagal tertutup.
-Sebelum integrasi build-time, CI harus membuktikan regenerasi identik pada schema pin
-yang sama. Hasil exact-head CI dicatat pada Status Board #2 dan PR #3.
+Closure menyertakan seluruh varian constructor untuk tipe yang direferensikan, termasuk
+root tipe abstrak, dan menolak unknown root/type. Unknown constructor, constructor ID
+ambigu, duplicate definisi dengan semantik berbeda, dan layer mismatch gagal tertutup.
+CI harus membuktikan regenerasi identik pada schema pin yang sama, uji tiap profil,
+feature union, dan build `no_std` tiap profil. Hasil exact-head CI dicatat pada Status
+Board #2 dan PR #3; checkpoint `32ba40a` belum diklaim hijau sampai run selesai.
 
 ## Verifikasi dan pemicu tinjau ulang
 
