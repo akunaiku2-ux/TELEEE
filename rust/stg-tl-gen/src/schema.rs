@@ -1109,7 +1109,7 @@ fn insert_metadata_definition<'a>(
 ) -> Result<(), SchemaError> {
     let key = (definition.category, definition.name.clone());
     if let Some(previous) = definitions.get(&key) {
-        if !same_definition_semantics(*previous, definition) {
+        if !same_definition_semantics(previous, definition) {
             return Err(SchemaError::DuplicateDefinition {
                 name: definition.name.clone(),
             });
@@ -1162,15 +1162,17 @@ pub fn generate_constructor_metadata<'a>(
     // different constructors would make decoding ambiguous.
     let mut ids: BTreeMap<u32, &Definition> = BTreeMap::new();
     for &definition in definitions.values() {
-        if let Some(previous) = ids.insert(definition.id, definition) {
-            if previous.category != definition.category
-                || previous.name.as_str() != definition.name.as_str()
+        match ids.insert(definition.id, definition) {
+            Some(previous)
+                if previous.category != definition.category
+                    || previous.name.as_str() != definition.name.as_str() =>
             {
                 return Err(SchemaError::DuplicateConstructorId {
                     id: definition.id,
                     name: definition.name.clone(),
                 });
             }
+            _ => {}
         }
     }
 
