@@ -102,8 +102,8 @@ fn run() -> Result<(), String> {
                 .collect::<Result<Vec<_>, _>>()?;
             let schema_refs: Vec<&Schema> = schemas.iter().collect();
             let roots: &[&str] = profile.required_symbols();
-            let definitions = transitive_closure(&schema_refs, roots)
-                .map_err(|error| error.to_string())?;
+            let definitions =
+                transitive_closure(&schema_refs, roots).map_err(|error| error.to_string())?;
             for definition in definitions {
                 println!(
                     "{} {}#{:08x}",

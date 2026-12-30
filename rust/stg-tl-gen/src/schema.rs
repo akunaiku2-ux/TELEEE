@@ -946,10 +946,7 @@ pub fn transitive_closure<'a>(
             let mut references = definition.result.type_references();
             references.retain(|name| !definition.generic_params.contains(name));
             for reference in references {
-                by_result
-                    .entry(reference)
-                    .or_default()
-                    .insert(key.clone());
+                by_result.entry(reference).or_default().insert(key.clone());
             }
         }
     }
@@ -1247,8 +1244,14 @@ mod tests {
     #[test]
     fn canonical_crc_matches_vector_and_parentheses_regressions() {
         let vector = "vector {t:Type} # [ t ] = Vector t;";
-        assert_eq!(canonicalize_definition(vector), "vector t:Type # [ t ] = Vector t");
-        assert_eq!(crc32_ieee(canonicalize_definition(vector).as_bytes()), 0x1cb5_c415);
+        assert_eq!(
+            canonicalize_definition(vector),
+            "vector t:Type # [ t ] = Vector t"
+        );
+        assert_eq!(
+            crc32_ieee(canonicalize_definition(vector).as_bytes()),
+            0x1cb5_c415
+        );
 
         let get_users = "getUsers(Vector int) = Vector User;";
         assert_eq!(
@@ -1268,7 +1271,8 @@ mod tests {
         assert!(canonical.contains("pq:string"));
         assert_eq!(crc32_ieee(canonical.as_bytes()), 0x0516_2463);
 
-        let nested = "messages.sendVote#10ea6184 peer:InputPeer msg_id:int options:Vector<bytes> = Updates;";
+        let nested =
+            "messages.sendVote#10ea6184 peer:InputPeer msg_id:int options:Vector<bytes> = Updates;";
         let canonical = canonicalize_definition(nested);
         assert!(canonical.contains("Vector bytes"));
         assert!(!canonical.contains("Vector string"));
@@ -1445,9 +1449,7 @@ mod tests {
         let result = transitive_closure(&[&schema], &["root"]);
         assert!(matches!(result, Err(SchemaError::UnknownType { .. })));
 
-        let generic = parse_schema(
-            "vector {t:Type} # [ t ] = Vector t;\nroot value:t = Root;\n",
-        )?;
+        let generic = parse_schema("vector {t:Type} # [ t ] = Vector t;\nroot value:t = Root;\n")?;
         let result = transitive_closure(&[&generic], &["root"]);
         assert!(matches!(result, Err(SchemaError::UnknownType { .. })));
         Ok(())
