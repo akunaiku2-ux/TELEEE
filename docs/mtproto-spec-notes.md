@@ -12,7 +12,31 @@ Tanggal akses: 2026-12-29 UTC. Label: **terkonfirmasi** = source lokal/pin;
 - Perubahan constructor auth/upload/channel/update dari layer sebelumnya belum
   diaudit lengkap. G1 harus membuat diff layer dan menolak constructor tak dikenal.
 - Simbol minimum ada pada `schemas/required-symbols.txt`; semua nama tersebut telah
-  dicari pada input lokal, tetapi parsing/CRC penuh belum dijalankan.
+  dicari pada input lokal. Parser/CRC, closure transitif, golden registry, dan diff
+  layer telah diimplementasikan pada G1. Bukti workspace test untuk code checkpoint
+  `7d35c36d4acfd1f61ec3204184c37af372504f3e` adalah PR #3 core run `52638968475`;
+  run current head dicatat pada Status Board #2/PR #3. Lima ID legacy tetap dilaporkan;
+  strict validation menolak mismatch. Audit perubahan constructor dari layer sebelumnya
+  masih terbuka.
+
+## Objek MTProto manual (belum aktif di parser)
+
+Pinned `schemas/mtproto.tl` mempunyai **69 definisi aktif**. Baris berikut sengaja
+masih berupa komentar dan tidak ikut dalam jumlah tersebut, registry, atau closure:
+
+| Objek | Bentuk pada pinned comment | Varian referensi lokal / status |
+| :--- | :--- | :--- |
+| `rpc_result` | `rpc_result#f35c6d01 req_msg_id:long result:Object = RpcResult;` | gotd `mt.tl` memakai `Object`; decoder request-ID dan `Object` masih manual. |
+| `message` | `message msg_id:long seqno:int bytes:int body:Object = Message;` | gotd `mt.tl` juga tanpa ID eksplisit; jangan menebak ID atau menganggap API `message` sama. |
+| `msg_container` | `msg_container#73f1f8dc messages:vector<message> = MessageContainer;` | gotd `mt.tl` memakai bare `vector<%message>`; bentuk bare/boxed dan batas container harus diverifikasi sebelum runtime. |
+| `msg_copy` | `msg_copy#e06046b2 orig_message:Message = MessageCopy;` | Pinned comment menandai tidak dipakai; jangan aktifkan tanpa kebutuhan dan uji. |
+| `gzip_packed` | `gzip_packed#3072cfa1 packed_data:string = Object;` | gotd `mt.tl` memakai `packed_data:bytes`; varian `string`/`bytes` dan batas 32 MiB belum diverifikasi live. |
+
+Objek ini tetap **manual dan belum diimplementasikan** dalam `stg-tl-gen`/`stg-wire`.
+Jangan meng-uncomment-nya ke schema pinned hanya untuk menaikkan counts: hash dan
+provenance input harus tetap utuh. Implementasi berikutnya harus membuat schema
+manual terpisah, memverifikasi CRC dan varian tipe, serta menguji container, gzip,
+`rpc_result`, dan service-message behavior.
 
 ## RSA dan fingerprint
 

@@ -3514,6 +3514,9 @@ version = "0.1.0"
 [[package]]
 name = "stg-tl"
 version = "0.1.0"
+dependencies = [
+ "stg-tl-gen",
+]
 
 [[package]]
 name = "stg-tl-gen"

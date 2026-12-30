@@ -11,7 +11,7 @@ Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-r
 
 ## G0 — Contract and toolchain foundation
 
-**State: DRAFT — G0 CI and SurrealKV compatibility checks passed on code checkpoint `66a7f76`; G0 review and live/device gates remain.**
+**State: DRAFT — PR #1 is merged at `8806559571bff8807151c2a2d8f86b0cf8d343d6`; G0 CI and SurrealKV compatibility checks passed on code checkpoint `66a7f76`; contract tag, review closure, and live/device gates remain.**
 
 - Workspace draft lists 19 crates under `rust/`.
 - Target is Android `arm64-v8a` only (`aarch64-linux-android`), Rust 1.89, minimum Android API 26, with 16 KiB ELF page alignment checks.
@@ -25,7 +25,13 @@ Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-r
 
 ## G1 — Protocol specification
 
-Not started. Deliverables: complete TL serialization parser/generator with versioned schema, canonical encoding tests, MTProto 2.0 authorization-key derivation, SHA-1 RSA fingerprints, AES/CTR/IGE transport, session/container handling, and a documented clean-room provenance review.
+In progress, not complete. Rust code checkpoint `59da125` adds a host-side TL schema parser, strict/pinned CRC32 validation, deterministic constructor-registry generation, explicit BAB 7.3 profile roots, abstract-type roots that include every constructor variant, transitive constructor closure, golden output tests, layer diffs with required-symbol reporting, and profile-aware companion checks in `rust/stg-tl-gen`. It parses all 2,718 active definitions in `schemas/api.tl` and 69 in `schemas/mtproto.tl`; five unique pinned legacy CRC mismatches (eight file occurrences) remain visible and are not silently accepted by strict validation. `chat-full` conservatively roots every pinned function; `bot-worker` and `drive-only` use narrower explicit roots.
+
+The same checkpoint adds `stg-tl/build.rs` and additive Cargo features for build-time constructor metadata. Generated source stays in `OUT_DIR` and is consumed by `stg-tl` for constructor-ID lookup/read/write with fail-closed unknown/ambiguous IDs. This is not yet generated field structs or a complete typed TL serializer, and it is not a completed MTProto implementation. The `59da125` code checkpoint passed core run `52697353406` and Android run `52697353415`; no local Rust compilation is claimed. A later documentation-only PR head is tracked separately.
+
+Remote verification is tracked for each exact head in Status Board #2 and PR #3. Rust code checkpoint `59da12524e323977703a629d87c9a2a54b2657c4` passed core run `52697353406` (host `163088232578`, no_std `163088232254`, supply-chain `163088232591`) and Android run `52697353415` (job `163088232438`). The five targeted SurrealKV compatibility tests passed in that host run. Any documentation-only PR head is verified and identified separately; older run IDs are not evidence for a new Rust change. PR #3 remains **OPEN**, pending G0 contract/review decisions; it has not been merged.
+
+Remaining G1 deliverables: generated typed field constructors and canonical encoding tests, separate manual MTProto object schemas and service-message handling, MTProto 2.0 authorization-key derivation, SHA-1 RSA fingerprints, AES/CTR/IGE transport, session/container handling, `stg-net`/`stg-lab`/`stg-probe` integration, per-profile Android size measurement, and a documented clean-room provenance review. No live Test DC or physical-device result is claimed.
 
 ## G2 — Client, storage, and synchronization
 
@@ -73,17 +79,23 @@ workflow-dispatch runs report `success` for every required G0 gate:
 
 Compatibility is claimed only for the reviewed upstream vectors and fixtures,
 not for untested database versions or formats. Live Test DC and physical-device
-checks remain unrun. G0 therefore remains **DRAFT**; no merge, release tag, or
-READY/RELEASED status is implied. The evidence above applies to code checkpoint
-`66a7f76`; documentation-only checkpoints are identified separately and do not
-alter the verified Rust graph or fixtures.
+checks remain unrun. G0 therefore remains **DRAFT**; no release tag or
+READY/RELEASED status is implied. PR #1 was merged at `8806559571bff8807151c2a2d8f86b0cf8d343d6`
+after the user's full-continuation instruction. Its tree is identical to the
+proven-green head `7fcc9eb`; the merge commit itself has not been claimed as a
+separate CI execution. The evidence above applies to code checkpoint `66a7f76`;
+documentation-only checkpoints are identified separately and do not alter the
+verified Rust graph or fixtures.
 
 Remaining queue:
 
-1. Complete the G0 review and decide whether to publish `core-contract-v0.1.0`
-   only after the user's **Continue**; do not merge or tag in this checkpoint.
-2. Independently verify RSA fingerprints against primary documentation and a
+1. Complete the G0 contract review and decide whether to publish
+   `core-contract-v0.1.0`; do not tag a commit whose message contains `[skip ci]`.
+   No tag or release authorization is inferred from the PR merge.
+2. Keep remote host, no_std, supply-chain, and Android CI evidence for every subsequent
+   parser/registry code change; the current increment's exact commit and run IDs are
+   recorded in Status Board #2 and PR #3 before any success claim.
+3. Independently verify RSA fingerprints against primary documentation and a
    controlled Test DC exchange before live use (G1/live gate).
-3. Verify Android API 26+ on a physical device separately before making a
+4. Verify Android API 26+ on a physical device separately before making a
    physical-device claim.
-4. Stop before merging and await the user's **Continue**.
