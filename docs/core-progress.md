@@ -92,10 +92,13 @@ the pinned API registry because the API has a different `message` constructor. B
 gzip inflation, checksum/header/trailing validation, compressed-container validation,
 and a bounded reordered-ID replay window are written with deterministic fixtures. The
 complete service `seq_no` table, authorization keys, PFS/SRP, encrypted transport, and
-complete `stg-net`/`stg-lab`/`stg-probe` integration remain. Exact-head compile/test/
-clippy/no_std CI has not run for this source checkpoint; live Test DC requires
-`STG_TEST_DC_ONLY=1` and explicit authorization and remains unverified. No
-`core-wave1-ready` claim is made.
+complete `stg-net`/`stg-lab`/`stg-probe` integration remain. The verified code head is
+`83bba8480757720aeb47568890e289d71f089dd8`, with `ci-core`
+`52780036136`, `ci-android-ffi` `52780036137`, and `ci-android-apk` `52780036241`
+all **SUCCESS**. That CI result does not make G1 complete. The remaining record-layer,
+session, network, Lab/probe, service-message, and live Test DC work is tracked in
+Issue #9. Live Test DC requires `STG_TEST_DC_ONLY=1` and explicit authorization and
+remains unverified. No `core-wave1-ready` claim is made.
 
 ## G2 — Storage, PQC, cloud drive, and synchronization
 
@@ -150,14 +153,24 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
 
 ## Current Core coordination checkpoint
 
-- Verified code head `d763d2d09ca89b4ac580d764e20f9e3d8b3e4462` has exact-head
-  `ci-core` run `52768020858`, `ci-android-ffi` run `52768024863`, and
-  `ci-android-apk` run `52768029546`, all **SUCCESS**. These runs verify that code
+- Last verified code head `83bba8480757720aeb47568890e289d71f089dd8` has exact-head
+  `ci-core` run `52780036136`, `ci-android-ffi` run `52780036137`, and
+  `ci-android-apk` run `52780036241`, all **SUCCESS**. These runs verify that code
   head only; they do not verify a later documentation-only checkpoint.
 - This file update is a Core-owned `[skip ci]` coordination checkpoint. The subsequent
   documentation SHA and its relationship to the green code head are recorded in
   Status Board #2; no new CI result is inferred for it.
-- G0 CORE remains complete under ADR-0023. PR #6 and Issue #4 remain UI-owned/open;
+- Issue #9 tracks the remaining G1 record-layer, session, network, Lab/probe, and live
+  Test DC work. Issue #8 has a CORE decision: UI composes drive/gallery views from
+  paginated contract operations, and UI application cache remains distinct from the
+  core `clear_cache` target. Issue #4 remains open for UI acknowledgment.
+- At the ownership audit, the branch diff against `origin/main` contained 62 UI-owned
+  paths from earlier shared UI work. This checkpoint did not add or modify them. The
+  UI-first sequence and explicit ownership resolution remain required before any merge.
+- UI PR #6 head `d0bdeb9dc0227ddffe310b3129759ab7124aec31` had core/FFI/APK runs
+  `52791405342`/`52791405399`/`52791405327` in progress at this snapshot; no result is
+  inferred from queued or running checks.
+- G0 CORE remains complete under ADR-0023. PR #6, Issue #4, and Issue #8 remain open;
   this checkpoint does not edit `app-android/**` or claim UI acknowledgment.
 - G1 remains in progress. No `core-wave1-ready`, live Test DC, physical-device,
   R8/JNA release, GitHub Release, or `core-ready-v1.0.0` claim is made.
