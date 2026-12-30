@@ -256,15 +256,15 @@ fn minimum_named_size(name: &str, generics: &TlGenerics, depth: usize) -> Result
         "Vector" => return Ok(8),
         _ => {}
     }
-    if let Some(constructor) = generated_constructor_by_name(name) {
-        if constructor.category == GeneratedCategory::Type {
-            if constructor.wire == GeneratedWireKind::Primitive
-                || constructor.wire == GeneratedWireKind::FixedPrimitive
-            {
-                return minimum_bare_constructor_size(constructor, generics, depth + 1);
-            }
-            return minimum_constructor_body_size(constructor, generics, depth + 1);
+    if let Some(constructor) = generated_constructor_by_name(name)
+        && constructor.category == GeneratedCategory::Type
+    {
+        if constructor.wire == GeneratedWireKind::Primitive
+            || constructor.wire == GeneratedWireKind::FixedPrimitive
+        {
+            return minimum_bare_constructor_size(constructor, generics, depth + 1);
         }
+        return minimum_constructor_body_size(constructor, generics, depth + 1);
     }
     if is_bare_named_type(name) {
         // A lowercase name can denote either an exact constructor or the
@@ -523,10 +523,11 @@ fn allowed_flags(
 ) -> Result<BTreeMap<&'static str, u32>, TlError> {
     let mut allowed = BTreeMap::new();
     for parameter in constructor.parameters {
-        if parameter.kind == GeneratedParameterKind::Flags && !parameter.name.is_empty() {
-            if allowed.insert(parameter.name, 0).is_some() {
-                return Err(TlError::FlagMismatch);
-            }
+        if parameter.kind == GeneratedParameterKind::Flags
+            && !parameter.name.is_empty()
+            && allowed.insert(parameter.name, 0).is_some()
+        {
+            return Err(TlError::FlagMismatch);
         }
     }
     for parameter in constructor.parameters {
