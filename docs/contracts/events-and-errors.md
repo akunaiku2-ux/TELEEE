@@ -1,8 +1,8 @@
 # Event, error, log, dan diagnostik — G0 0.3.0
 
 Status: **G0 contract 0.3.0 candidate — static review; event bus dan allowlist redactor
-`NotImplemented` (target G3/G5)**. Exact-head CI/tag dan konfirmasi AGENT-UI masih
-pending di Status Board #2. Tanggal: 2026-12-29 UTC.
+`NotImplemented` (target G3/G5)**. Exact-head CI/tag state dicatat di Status Board #2;
+konfirmasi AGENT-UI tetap terbuka. Tanggal: 2026-12-29 UTC.
 
 Tidak ada event yang dipancarkan, tidak ada persistent outbox/acknowledgement, dan
 tidak ada ring buffer/redaktor yang sudah berjalan pada scaffold aktual. Tabel di

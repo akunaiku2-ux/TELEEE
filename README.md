@@ -2,8 +2,8 @@
 
 Proyek scaffold core MTProto/PQC untuk Android `arm64-v8a`. Kontrak G0 saat ini adalah
 **0.3.0 candidate**: 19 crate, input skema publik, ADR, kontrak, dan tiga workflow CI.
-Exact-head CI, binding Kotlin, konfirmasi AGENT-UI, dan kepatuhan tag masih pending;
-bukti aktual akan dicatat di Status Board #2. Tidak ada klaim fitur protokol lengkap,
+Exact-head CI dan binding Kotlin dicatat di Status Board #2; konfirmasi AGENT-UI
+dan kepatuhan tag tetap terbuka. Tidak ada klaim fitur protokol lengkap,
 live Test DC, GitHub Release, atau perangkat fisik.
 
 - Aturan kerja: `AGENTS-CORE.md` dan indeks `AGENTS.md`.

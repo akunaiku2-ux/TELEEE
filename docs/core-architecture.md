@@ -1,6 +1,6 @@
 # Arsitektur core TELEEE — G0
 
-Status: **G0 contract 0.3.0 candidate — static-review checkpoint; exact-head CI, Kotlin binding, AGENT-UI confirmation, and tag are PENDING in Status Board #2**.
+Status: **G0 contract 0.3.0 candidate — static-review checkpoint; exact-head CI evidence is tracked in Status Board #2; AGENT-UI confirmation and tag remain open**.
 Dokumen ini menjelaskan batas tanggung jawab, bukan menyatakan seluruh fitur master prompt selesai.
 
 ## DAG 19 crate
@@ -24,7 +24,7 @@ Dokumen ini menjelaskan batas tanggung jawab, bukan menyatakan seluruh fitur mas
 | Lab | `stg-lab` | experiment state/diagnostic | live probe `NotImplemented { operation, target_wave = G1 }` |
 | Host | `stg-probe` | CLI diagnostic | live Test DC belum dijalankan |
 | Facade | `stg-core` | lifecycle/version/self-check | bukan seluruh engine |
-| FFI | `stg-ffi` | UniFFI object/error boundary | binding CI exact-head 0.3.0 pending; perangkat fisik belum diverifikasi |
+| FFI | `stg-ffi` | UniFFI object/error boundary | binding CI exact-head evidence: Status Board #2; perangkat fisik belum diverifikasi |
 | Host | `stg-uniffi-bindgen` | generator entry point | harus memakai UniFFI yang sama |
 
 ## Anggaran performa dan memori

@@ -1,6 +1,6 @@
 # ADR-0008: Batas unsafe UniFFI
 
-- Status: **G0 REVIEW — batas source/metadata error ditinjau; exact-head binding/Android evidence pending di Status Board #2**.
+- Status: **G0 REVIEW — batas source/metadata error ditinjau; exact-head binding/Android evidence: Status Board #2**.
 - Tanggal: 2026-12-30 UTC.
 
 ## Keputusan

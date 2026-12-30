@@ -1,6 +1,6 @@
 # ADR-0001: Nama brand dan applicationId
 
-- Status: **G0 REVIEW — keputusan scaffold ditinjau; exact-head evidence pending di Status Board #2**.
+- Status: **G0 REVIEW — keputusan scaffold ditinjau; exact-head evidence: Status Board #2**.
 - Tanggal: 2026-12-30 UTC.
 
 ## Keputusan

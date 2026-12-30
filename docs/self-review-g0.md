@@ -1,6 +1,6 @@
 # Self-review G0 — BAB 28
 
-Tanggal: 2026-12-29 UTC; review kontrak 0.3.0: 2026-12-29 UTC. Status: **G0 0.3.0 static-review checkpoint; exact-head CI, Kotlin binding verification, AGENT-UI confirmation, and tag are PENDING in Status Board #2.** Historical `core-contract-v0.1.0` was published prematurely at `7fcc9eb` and its target contains a forbidden AI co-author trailer; it remains non-compliant and must not be used or moved.
+Tanggal: 2026-12-29 UTC; review kontrak 0.3.0: 2026-12-29 UTC. Status: **G0 0.3.0 static-review checkpoint; exact-head CI evidence is tracked in Status Board #2; AGENT-UI confirmation and tag remain open.** Historical `core-contract-v0.1.0` was published prematurely at `7fcc9eb` and its target contains a forbidden AI co-author trailer; it remains non-compliant and must not be used or moved.
 
 > Bagian riwayat di bawah mempertahankan bukti checkpoint sebelumnya. Checkbox pada
 > bagian tersebut tidak mengklaim bahwa head kontrak 0.3.0 telah lulus CI; hasil
@@ -97,7 +97,7 @@ Tanggal: 2026-12-29 UTC; review kontrak 0.3.0: 2026-12-29 UTC. Status: **G0 0.3.
   dipindahkan; perbaikan memerlukan tag versi baru setelah seluruh gerbang terpenuhi.
 - Increment G1 non-live pada `rust/stg-tl-gen` menambahkan parser TL, validasi CRC32 strict/pinned, registry deterministik, pemeriksaan simbol profil, closure transitif, semantic diff, dan laporan simbol wajib hilang. Ini belum merupakan typed serializer, handshake MTProto, atau implementasi G1 lengkap.
 - Review statis parser mencakup seluruh baris aktif `api.tl` (2.718 definisi) dan `mtproto.tl` (69 definisi), termasuk vector, repeated type, generic reference, flags, dan layer marker. Lima ID legacy unik (delapan occurrence pada dua file) tetap dilaporkan; strict validation menolak mismatch. Fixture upstream tidak diubah.
-- Tidak ada kompilasi lokal Rust untuk increment ini. Remote PR #3 pada code checkpoint `7d35c36d4acfd1f61ec3204184c37af372504f3e` lulus: core run `52638968475` (host `162895703226`, no_std `162895703553`, supply-chain `162895703724`) dan Android run `52638968428` (job `162895702931`). Lima targeted SurrealKV test juga sukses pada host final. PR #3 tetap **OPEN** menunggu review G0; live Test DC dan perangkat fisik tetap tidak dijalankan.
+- Tidak ada kompilasi lokal Rust untuk increment ini. Remote PR #3 pada code checkpoint `7d35c36d4acfd1f61ec3204184c37af372504f3e` lulus: core run `52638968475` (host `162895703226`, no_std `162895703553`, supply-chain `162895703724`) dan Android run `52638968428` (job `162895702931`). Lima targeted SurrealKV test juga sukses pada host final. PR #3 selanjutnya **MERGED** pada `172455715f777320db27325cae5f4d8b6d79cafd`; live Test DC dan perangkat fisik tetap tidak dijalankan.
 
 ## G1 parser/registry self-review (BAB 28)
 
@@ -208,8 +208,8 @@ Review statis mencakup `rust/stg-wire/src/lib.rs`, test di modul yang sama,
 
 Ruang lingkup: tiga dokumen kontrak, ADR G0, `stg-core`, `stg-ffi`, stub chat,
 downloader/stream, live Test DC lab/probe, workflow, dan checklist. Status:
-**G0 IN PROGRESS — static review untuk perubahan ini; exact-head CI, artifact
-Kotlin, konfirmasi AGENT-UI, dan tag kontrak baru masih pending.** Run pada code
+**G0 0.3.0 — static review untuk perubahan ini; exact-head CI dan artifact Kotlin
+dicatat di Status Board #2; konfirmasi AGENT-UI dan tag kontrak baru tetap terbuka.** Run pada code
 head `877c3d1` dan `193bf8b` adalah bukti historis, bukan bukti head 0.3.0 sekarang.
 
 ### Source dan kontrak (review statis)
@@ -231,11 +231,11 @@ head `877c3d1` dan `193bf8b` adalah bukti historis, bukan bukti head 0.3.0 sekar
 
 ### Gerbang yang belum lulus / belum dilakukan
 
-- [ ] `cargo fmt`, clippy, workspace tests, no_std, supply-chain, dan Android
-  exact-head pada SHA commit 0.3.0; Run ID dan conclusion akan dicatat di Status
-  Board #2.
-- [ ] Binding Kotlin yang dihasilkan dari library exact-head memuat `targetWave`
-  serta metadata `operation`, `seconds`, `code`, `retry`, dan `action`.
+- Exact-head `cargo fmt`, clippy, workspace tests, no_std, supply-chain, dan Android
+  pada SHA commit 0.3.0: Run ID dan conclusion dicatat di Status Board #2.
+- Binding Kotlin yang dihasilkan dari library exact-head memuat `targetWave`
+  serta metadata `operation`, `seconds`, `code`, `retry`, dan `action`: bukti dicatat
+  di Status Board #2/PR #5.
 - [ ] AGENT-UI mengonfirmasi pemetaan rich error dan migrasi `targetWave`; Issue #4
   tetap terbuka sampai tautan PR, bukti CI, dan konfirmasi tersebut tersedia.
 - [ ] Tag `core-contract-v0.3.0` baru hanya setelah seluruh gerbang di atas lulus;

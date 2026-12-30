@@ -13,7 +13,7 @@ Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-r
 
 ## G0 — Contract and toolchain foundation
 
-**State: G0 contract `0.3.0` — source and static-review checkpoint; exact-head CI, Kotlin binding verification, AGENT-UI confirmation, and tag compliance are PENDING and will be recorded in Status Board #2. Historical `core-contract-v0.1.0` at `7fcc9eb` was published prematurely and its target contains a forbidden AI co-author trailer. Do not use or move that tag.**
+**State: G0 contract `0.3.0` — source and static-review checkpoint; exact-head CI evidence is recorded in Status Board #2; AGENT-UI confirmation and tag compliance remain open. Historical `core-contract-v0.1.0` at `7fcc9eb` was published prematurely and its target contains a forbidden AI co-author trailer. Do not use or move that tag.**
 
 ### G0 contract 0.3.0 — 2026-12-29 UTC
 
@@ -24,9 +24,9 @@ Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-r
 - `stg-core` retains network/PQC/storage causes and derives stable error categories
   from them; `stg-ffi` carries `FfiErrorInfo` on every error variant. `NotImplemented`
   now carries both `operation` and `target_wave`; the contract requires the generated
-  Kotlin property `targetWave`, but that artifact has not yet been verified on the
-  exact head. Unit tests cover lifecycle, cause preservation, metadata, and rate-limit
-  mapping; their execution is pending CI.
+  Kotlin property `targetWave`; exact-head artifact evidence is tracked in Status
+  Board #2/PR #5. Unit tests cover lifecycle, cause preservation, metadata, and
+  rate-limit mapping; their execution is recorded in Status Board #2.
 - The three workflows now have job timeouts; the temporary bootstrap workflow is
   removed. Android CI separately builds release storage, PQC, TLS, and the isolated
   downloader spike, executes host diagnostics, and checks binding, ELF, size, and
@@ -38,8 +38,7 @@ Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-r
   GitHub Release, or `READY`/`RELEASED` claim is made.
 - Earlier code head `877c3d1b42ed1afeff54e74a3311bbcaa2d3fb58` and its runs are
   historical only. They do not verify this 0.3.0 head; exact-head run IDs and tag
-  evidence will be recorded in Status Board #2 after verification. No 0.3.0 run or tag
-  exists yet.
+  evidence is tracked in Status Board #2; no tag is claimed by this document.
 
 - Workspace lists 19 crates under `rust/`.
 - Target is Android `arm64-v8a` only (`aarch64-linux-android`), Rust 1.89, minimum Android API 26, with 16 KiB ELF page alignment checks.

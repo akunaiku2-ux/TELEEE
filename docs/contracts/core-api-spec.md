@@ -1,8 +1,8 @@
 # Kontrak `stg-core` — G0 0.3.0
 
-Status: **G0 contract 0.3.0 candidate — source/static review; exact-head CI, Kotlin
-binding verification, AGENT-UI confirmation, and tag are PENDING in Status Board #2;
-bukan GitHub Release**.
+Status: **G0 contract 0.3.0 candidate — source/static review; exact-head CI evidence
+is tracked in Status Board #2; AGENT-UI confirmation and tag remain open; bukan
+GitHub Release**.
 Tanggal: 2026-12-29 UTC. Versi kontrak: `0.3.0`; brand: `TELEEE`;
 applicationId: `io.github.akunaiku2ux.teleee`; Rust: `1.89.0`; TL pin: `237`;
 target: `aarch64-linux-android`, API minimum 26.
@@ -299,5 +299,5 @@ Issue #4 memuat diff, alasan, dan migrasi untuk handoff sebelum tag dan migrasi 
 Tag `core-contract-v0.2.0` adalah kandidat sebelumnya dan tidak menjadi baseline
 untuk migrasi `0.3.0`. Perubahan signature/record/enum/error/event berikutnya wajib
 didahului issue `handoff:core-to-ui` + `contract-change`, diff, alasan, migrasi, dan
-kenaikan versi kontrak. Status tag dan run exact-head akan dicatat di Status Board #2
-setelah verifikasi; saat ini keduanya pending. Tidak ada klaim GitHub Release.
+kenaikan versi kontrak. Status tag dan run exact-head dicatat di Status Board #2;
+tidak ada tag atau klaim GitHub Release yang dibuat oleh dokumen ini.
