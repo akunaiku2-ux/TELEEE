@@ -9,6 +9,9 @@ WebView/Material 2 usage, global cleartext, hardcoded Text literals in
 release sources, PreviewSovereignGateway leaking out of the debug source
 set, EN/ID string key or placeholder drift, and R.* references with no
 matching string resource.
+
+Run budget: this gate executes inside the single consolidated CI batch
+per wave (BAB 3) — never as a per-edit trigger.
 """
 
 from __future__ import annotations

@@ -58,7 +58,7 @@ A local edit is never evidence of a passing build; only GitHub Actions runs coun
 
 | Wave | Batch | Run ID | Result |
 | :--- | :--- | :--- | :--- |
-| G0 | #1 | pending first consolidated run | — |
+| G0 | #1 | triggered on PR #6 head after `21c7771` | running — record run ID on completion |
 
 Budget per wave: 1 full run + at most 2 repair runs (BAB 3.6). Report actuals here.
 
