@@ -1,25 +1,33 @@
 package io.github.akunaiku2ux.teleee.core
 
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import uniffi.stg_ffi.FfiErrorInfo
 import uniffi.stg_ffi.StgEngine
 import uniffi.stg_ffi.StgException
+import uniffi.stg_ffi.FfiErrorInfo
 
 /**
  * Production gateway over the generated UniFFI 0.32.2 bindings.
  *
- * Only the lifecycle/version/self-check surface exposed by contract 0.3.0 is
- * called natively. Future auth/drive/chat operations return a typed
- * [UiError.NotImplemented] with an explicit target wave; they never return
- * fabricated success data.
+ * Contract baseline is docs/contracts at 0.3.0 (tag `core-contract-v0.3.0`,
+ * merged PR #5): StgEngine exposes new/initialize/shutdown/state/versionInfo/
+ * selfCheck, and every StgException variant carries stable FfiErrorInfo
+ * metadata (code/retry/action) plus its payload (RateLimit.seconds,
+ * NotImplemented.operation + targetWave). The mapping below preserves all of
+ * it: targetWave always comes from the native payload (never null, never
+ * inferred from the calling screen — ui-handoff-map §2), and metadata rides
+ * along in [GatewayResult.Failure.meta]. Migrated in the G0.5 batch; see
+ * docs/adr/0106-contract-0.3.0-migration.md.
+ *
+ * Everything beyond the G0 surface does not exist in the generated binding
+ * yet, so it returns an explicit NotImplemented for its target wave instead
+ * of being invented locally (UI-HC-30, BAB 2.3).
  */
 class UniFFIGateway : SovereignGateway {
 
     private sealed interface EngineHandle {
         data class Ready(val engine: StgEngine) : EngineHandle
-        data class Missing(val error: UiError) : EngineHandle
+        data class Missing(val error: UiError.NativeLibraryMissing) : EngineHandle
     }
 
     @Volatile
@@ -27,42 +35,30 @@ class UniFFIGateway : SovereignGateway {
 
     private fun createHandle(): EngineHandle = try {
         EngineHandle.Ready(StgEngine())
-    } catch (_: Throwable) {
-        // Linkage failures are Errors, not Exceptions. Keep them off the crash
-        // loop and surface a localized native-library error instead (BAB 7.7).
-        EngineHandle.Missing(UiError.NativeLibraryMissing())
+    } catch (t: Throwable) {
+        // UnsatisfiedLinkError / UnsatisfiedLinkError subclasses surface as
+        // Error, not Exception. A clear engine-error screen replaces a
+        // crash loop (BAB 7.7).
+        EngineHandle.Missing(UiError.NativeLibraryMissing)
     }
 
-    private suspend fun <T> call(
-        dispatcher: CoroutineDispatcher = Dispatchers.Default,
-        block: (StgEngine) -> T,
-    ): GatewayResult<T> = withContext(dispatcher) {
-        when (val current = handle) {
-            is EngineHandle.Missing -> GatewayResult.Failure(current.error)
-            is EngineHandle.Ready -> try {
-                GatewayResult.Success(block(current.engine))
-            } catch (e: StgException) {
-                GatewayResult.Failure(mapStgException(e))
-            } catch (_: LinkageError) {
-                GatewayResult.Failure(UiError.NativeLibraryMissing())
-            } catch (_: Exception) {
-                GatewayResult.Failure(UiError.Internal("FFI_CALL"))
+    private suspend fun <T> call(block: (StgEngine) -> T): GatewayResult<T> =
+        withContext(Dispatchers.Default) {
+            when (val current = handle) {
+                is EngineHandle.Missing -> GatewayResult.Failure(current.error)
+                is EngineHandle.Ready -> try {
+                    GatewayResult.Success(block(current.engine))
+                } catch (e: StgException) {
+                    e.toGatewayFailure()
+                } catch (e: Exception) {
+                    GatewayResult.Failure(UiError.Internal("FFI_CALL"))
+                }
             }
         }
-    }
 
     override suspend fun initialize(): GatewayResult<Unit> = call { it.initialize() }
 
-    override suspend fun shutdown(): GatewayResult<Unit> {
-        val current = handle
-        val result = call { closeEngine(it) }
-        if (current is EngineHandle.Ready) {
-            // The cleanup path was attempted exactly once, even when native
-            // shutdown reported an error; do not close the same handle again.
-            handle = EngineHandle.Missing(UiError.InvalidState())
-        }
-        return result
-    }
+    override suspend fun shutdown(): GatewayResult<Unit> = call { it.shutdown() }
 
     override suspend fun engineState(): GatewayResult<EngineUiState> =
         call { it.state() }.fold(
@@ -95,136 +91,124 @@ class UniFFIGateway : SovereignGateway {
         )
 
     override suspend fun selfCheck(): GatewayResult<SelfCheckUi> =
-        // This native diagnostic is blocking; never run it on the main thread.
-        call(Dispatchers.IO) { it.selfCheck() }.fold(
+        call { it.selfCheck() }.fold(
             onSuccess = { report ->
-                GatewayResult.Success(
-                    SelfCheckUi(storage = report.storage, pqc = report.pqc, tls = report.tls),
-                )
+                GatewayResult.Success(SelfCheckUi(storage = report.storage, pqc = report.pqc, tls = report.tls))
             },
             onFailure = { GatewayResult.Failure(it) },
         )
 
     /**
-     * Shut down the engine lifecycle once, then release the native handle once
-     * when the generated binding exposes AutoCloseable. The finally block keeps
-     * native handle cleanup from being skipped after a shutdown error.
+     * Engine ownership: this gateway is the single owner of the [StgEngine]
+     * handle. Restart swaps [handle] FIRST (concurrent callers immediately
+     * see the fresh engine, never the closing one), then closes the old
+     * engine exactly once — the old reference is dropped right after, so no
+     * second close path exists. `shutdown()` (state transition) and
+     * `close()` (pointer release) are deliberately distinct calls.
      */
-    private fun closeEngine(engine: StgEngine) {
-        try {
-            engine.shutdown()
-        } finally {
-            (engine as? AutoCloseable)?.close()
-        }
-    }
-
     override suspend fun restartEngine(): GatewayResult<Unit> {
-        val stopped = shutdown()
-        if (stopped is GatewayResult.Failure) return stopped
+        shutdown()
+        val old = handle
         handle = createHandle()
+        if (old is EngineHandle.Ready) {
+            runCatching { old.engine.close() }
+        }
         return initialize()
     }
 
-    // --- Operations not present in the contract 0.3.0 UniFFI surface. ---
+    // --- Operations not present in the G0 contract yet (BAB 2.2 waves). ---
 
+    // Auth operations follow the challenge-based target signatures
+    // (ui-handoff-map §3). The 0.3.0 FFI surface has no auth methods yet,
+    // so production returns typed NotImplemented(NI-G1) — never a fake
+    // success, and secrets are never touched beyond the call boundary.
     override suspend fun startPhoneLogin(phone: PhoneInput): GatewayResult<LoginChallenge> =
-        unavailable("start_phone_login", "G1")
+        GatewayResult.Failure(UiError.NotImplemented("start_phone_login", "G1"))
 
-    override suspend fun verifyLoginCode(challenge: LoginChallenge, code: CodeInput): GatewayResult<LoginResult> =
-        unavailable("verify_login_code", "G1")
+    override suspend fun verifyLoginCode(challenge: LoginChallenge, code: CodeInput): GatewayResult<LoginResultUi> =
+        GatewayResult.Failure(UiError.NotImplemented("verify_login_code", "G1"))
 
-    override suspend fun resendLoginCode(challenge: LoginChallenge): GatewayResult<Unit> =
-        unavailable("resend_login_code", "G1")
-
-    override suspend fun submitLoginPassword(challenge: LoginChallenge, password: SecretInput): GatewayResult<AccountRef> =
-        unavailable("submit_login_password", "G1")
+    override suspend fun submitLoginPassword(challenge: LoginChallenge, password: SecretInput): GatewayResult<LoginResultUi> =
+        GatewayResult.Failure(UiError.NotImplemented("submit_login_password", "G1"))
 
     override suspend fun startQrLogin(): GatewayResult<QrChallenge> =
-        unavailable("start_qr_login", "G1")
-
-    override suspend fun refreshQrLogin(challenge: QrChallenge): GatewayResult<QrChallenge> =
-        unavailable("refresh_qr_login", "G1")
-
-    override suspend fun cancelQrLogin(challenge: QrChallenge): GatewayResult<Unit> =
-        unavailable("cancel_qr_login", "G1")
+        GatewayResult.Failure(UiError.NotImplemented("start_qr_login", "G1"))
 
     override suspend fun dialogs(): GatewayResult<List<DialogUi>> =
-        unavailable("list_dialogs", "G3")
+        GatewayResult.Failure(UiError.NotImplemented("dialogs", "G3"))
 
-    override suspend fun driveSummary(): GatewayResult<DriveSummaryUi> =
-        // The UI summary is a composition target, not a native one-to-one API.
-        unavailable("list_folder", "G2")
+    // No such G2 catalog FFI methods exist in the 0.3.0 surface yet:
+    // typed NotImplemented(G2) is the honest result (ADR 0107).
+    override suspend fun catalogPage(cursor: String?, limit: Int): GatewayResult<CatalogPageUi> =
+        GatewayResult.Failure(UiError.NotImplemented("catalog_page_list", "G2"))
 
-    override suspend fun galleryItems(): GatewayResult<List<GalleryItemUi>> =
-        unavailable("list_folder", "G2")
+    override suspend fun clearEngineCache(): GatewayResult<Unit> =
+        // Engine cache is CORE-owned; the UI app-cache scanner never
+        // claims to clear it. Category taxonomy arrives with G2.
+        GatewayResult.Failure(UiError.NotImplemented("clear_engine_cache", "G2"))
 
     override suspend fun jobs(): GatewayResult<List<JobUi>> =
-        unavailable("list_jobs", "G2")
+        GatewayResult.Failure(UiError.NotImplemented("jobs", "G2"))
 
     override suspend fun checkDownloadUrl(url: String): GatewayResult<Unit> = withContext(Dispatchers.Default) {
         if (Validators.isLocalOrPrivateHost(url)) {
-            GatewayResult.Failure(UiError.Permission())
+            GatewayResult.Failure(UiError.Permission)
         } else {
-            GatewayResult.Failure(UiError.NotImplemented("add_http_url", "G2"))
+            GatewayResult.Failure(UiError.NotImplemented("check_download_url", "G2"))
         }
     }
 
-    private suspend fun <T> unavailable(operation: String, targetWave: String): GatewayResult<T> =
-        GatewayResult.Failure(UiError.NotImplemented(operation, targetWave))
-
 }
 
-/** Map a generated native error without dropping its stable metadata. */
-internal fun mapStgException(error: StgException): UiError {
-    val metadata = error.nativeInfo().toUiErrorInfo()
-    return when (error) {
-        is StgException.Network -> UiError.Network(metadata)
-        is StgException.RateLimit -> UiError.RateLimit(error.seconds.toLong(), metadata)
-        is StgException.Authentication -> UiError.Authentication(metadata)
-        is StgException.Permission -> UiError.Permission(metadata)
-        is StgException.NotFound -> UiError.NotFound(metadata)
-        is StgException.Conflict -> UiError.Conflict(metadata)
-        is StgException.Integrity -> UiError.Integrity(metadata)
-        is StgException.Crypto -> UiError.Crypto(metadata)
-        is StgException.StorageFull -> UiError.StorageFull(metadata)
-        is StgException.Database -> UiError.Database(metadata)
-        is StgException.ReadOnly -> UiError.ReadOnly(metadata)
-        is StgException.Cancelled -> UiError.Cancelled(metadata)
-        is StgException.InvalidArgument -> UiError.InvalidArgument(metadata)
-        is StgException.Unsupported -> UiError.Unsupported(metadata)
-        is StgException.NotImplemented -> UiError.NotImplemented(
-            operation = error.operation,
-            targetWave = error.targetWave,
-            info = metadata,
-        )
-        is StgException.InvalidState -> UiError.InvalidState(metadata)
-        is StgException.Internal -> UiError.Internal(metadata.code, metadata)
-    }
+/**
+ * Production mapping from generated UniFFI exceptions (contract 0.3.0) to UI
+ * errors. `NotImplemented.targetWave` is read from the native payload and
+ * stable metadata is preserved into [GatewayResult.Failure.meta]; nothing is
+ * guessed from the calling screen (ui-handoff-map §2, ADR 0106).
+ */
+internal fun StgException.toGatewayFailure(): GatewayResult.Failure =
+    GatewayResult.Failure(error = toUiError(), meta = toMeta())
+
+internal fun StgException.toUiError(): UiError = when (this) {
+    is StgException.Network -> UiError.Network
+    is StgException.RateLimit -> UiError.RateLimit(seconds = seconds.toLong())
+    is StgException.Authentication -> UiError.Authentication
+    is StgException.Permission -> UiError.Permission
+    is StgException.NotFound -> UiError.NotFound
+    is StgException.Conflict -> UiError.Conflict
+    is StgException.Integrity -> UiError.Integrity
+    is StgException.Crypto -> UiError.Crypto
+    is StgException.StorageFull -> UiError.StorageFull
+    is StgException.Database -> UiError.Database
+    is StgException.ReadOnly -> UiError.ReadOnly
+    is StgException.Cancelled -> UiError.Cancelled
+    is StgException.InvalidArgument -> UiError.InvalidArgument
+    is StgException.Unsupported -> UiError.Unsupported
+    is StgException.NotImplemented ->
+        UiError.NotImplemented(operation = operation, targetWave = targetWave)
+    is StgException.InvalidState -> UiError.InvalidState
+    is StgException.Internal -> UiError.Internal(code = info.code)
 }
 
-/** Read the actual record property on each generated error variant. */
-private fun StgException.nativeInfo(): FfiErrorInfo = when (this) {
-    is StgException.Network -> info
-    is StgException.RateLimit -> info
-    is StgException.Authentication -> info
-    is StgException.Permission -> info
-    is StgException.NotFound -> info
-    is StgException.Conflict -> info
-    is StgException.Integrity -> info
-    is StgException.Crypto -> info
-    is StgException.StorageFull -> info
-    is StgException.Database -> info
-    is StgException.ReadOnly -> info
-    is StgException.Cancelled -> info
-    is StgException.InvalidArgument -> info
-    is StgException.Unsupported -> info
-    is StgException.NotImplemented -> info
-    is StgException.InvalidState -> info
-    is StgException.Internal -> info
+internal fun StgException.toMeta(): ErrorMetaUi = when (this) {
+    is StgException.Network -> info.toMetaUi()
+    is StgException.RateLimit -> info.toMetaUi()
+    is StgException.Authentication -> info.toMetaUi()
+    is StgException.Permission -> info.toMetaUi()
+    is StgException.NotFound -> info.toMetaUi()
+    is StgException.Conflict -> info.toMetaUi()
+    is StgException.Integrity -> info.toMetaUi()
+    is StgException.Crypto -> info.toMetaUi()
+    is StgException.StorageFull -> info.toMetaUi()
+    is StgException.Database -> info.toMetaUi()
+    is StgException.ReadOnly -> info.toMetaUi()
+    is StgException.Cancelled -> info.toMetaUi()
+    is StgException.InvalidArgument -> info.toMetaUi()
+    is StgException.Unsupported -> info.toMetaUi()
+    is StgException.NotImplemented -> info.toMetaUi()
+    is StgException.InvalidState -> info.toMetaUi()
+    is StgException.Internal -> info.toMetaUi()
 }
 
-private fun FfiErrorInfo.toUiErrorInfo(): UiErrorInfo = UiErrorInfo(
-    code = code,
-    retry = retry,
-    action = action,
-)
+private fun FfiErrorInfo.toMetaUi(): ErrorMetaUi =
+    ErrorMetaUi(code = code, retry = retry, action = action)

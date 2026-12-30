@@ -44,14 +44,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import android.content.ClipData
 import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -68,10 +69,10 @@ import io.github.akunaiku2ux.teleee.ui.components.SectionTitle
 import io.github.akunaiku2ux.teleee.ui.components.SettingRow
 import io.github.akunaiku2ux.teleee.ui.components.StatusPill
 import io.github.akunaiku2ux.teleee.ui.components.PillKind
+import io.github.akunaiku2ux.teleee.ui.components.errorMessage
 import io.github.akunaiku2ux.teleee.ui.navigation.Routes
 import io.github.akunaiku2ux.teleee.viewmodel.TeleeeViewModel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -165,7 +166,6 @@ private fun SubScreenScaffold(
 fun AppearanceScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
     val prefs by vm.prefsUi.collectAsState()
     val context = LocalContext.current
-    val configuration = LocalConfiguration.current
     SubScreenScaffold(title = stringResource(R.string.appearance_title), onBack = onBack) {
         SectionTitle(stringResource(R.string.appearance_theme))
         ThemeModeRadio(ThemeMode.SYSTEM, stringResource(R.string.theme_system), prefs.themeMode) { vm.setThemeMode(it) }
@@ -185,7 +185,7 @@ fun AppearanceScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
             Switch(checked = prefs.dynamicColor, onCheckedChange = { vm.setDynamicColor(it) })
         }
         Spacer(Modifier.height(8.dp))
-        SectionTitle(stringResource(R.string.appearance_language_current, configuration.locales[0].displayLanguage))
+        SectionTitle(stringResource(R.string.appearance_language_current, LocalConfiguration.current.locales.get(0).displayLanguage))
         TextButton(onClick = { PermissionsHelper.openPerAppLanguageSettings(context) }) {
             Text(stringResource(R.string.appearance_open_language_settings))
         }
@@ -247,6 +247,23 @@ fun StorageScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
             Button(onClick = { vm.clearCache() }) { Text(stringResource(R.string.storage_clear_cache)) }
         }
         Spacer(Modifier.height(8.dp))
+        SectionTitle(stringResource(R.string.storage_engine_cache_title))
+        Text(
+            stringResource(R.string.storage_engine_cache_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Button(onClick = { vm.clearEngineCache() }) {
+            Text(stringResource(R.string.storage_engine_cache_clear))
+        }
+        storage.engineCacheError?.let { engineError ->
+            Text(
+                errorMessage(engineError),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        Spacer(Modifier.height(8.dp))
         SectionTitle(stringResource(R.string.storage_quota_label))
         QuotaChips(vm)
     }
@@ -283,7 +300,7 @@ private fun QuotaChips(vm: TeleeeViewModel) {
 fun SecurityScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
     val prefs by vm.prefsUi.collectAsState()
     val clipboard = LocalClipboard.current
-    val clipboardScope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
     var exported by remember { mutableStateOf(false) }
     SubScreenScaffold(title = stringResource(R.string.security_title), onBack = onBack) {
         ToggleRow(
@@ -306,7 +323,7 @@ fun SecurityScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
         )
         Button(
             onClick = {
-                clipboardScope.launch {
+                scope.launch {
                     clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("TELEEE", vm.buildRedactedConfig())))
                     exported = true
                 }

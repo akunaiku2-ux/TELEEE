@@ -68,19 +68,23 @@ class KeystoreManager(context: Context) {
         val keyStore = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            try {
-                val spec = baseSpec().setIsStrongBoxBacked(true).build()
-                generator.init(spec)
-                return generator.generateKey()
-            } catch (t: Throwable) {
-                // StrongBox unavailable (quota or OEM error): use the TEE fallback.
+        try {
+            val builder = baseSpec()
+            // StrongBox requires API 28+; below that the TEE-backed fallback
+            // below applies directly (lint NewApi guard + runtime safety).
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                builder.setIsStrongBoxBacked(true)
             }
+            val spec = builder.build()
+            generator.init(spec)
+            return generator.generateKey()
+        } catch (t: Throwable) {
+            // StrongBox unavailable (device without it, quota, or OEM error):
+            // fall back to the TEE-backed key with the same alias.
+            val spec = baseSpec().build()
+            generator.init(spec)
+            return generator.generateKey()
         }
-        // StrongBox requires API 28; devices without it use the TEE-backed key.
-        val spec = baseSpec().build()
-        generator.init(spec)
-        return generator.generateKey()
     }
 
     private fun baseSpec(): KeyGenParameterSpec.Builder =

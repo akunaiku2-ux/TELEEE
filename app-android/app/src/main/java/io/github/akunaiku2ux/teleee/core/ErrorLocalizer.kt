@@ -29,31 +29,52 @@ enum class ErrorMessageKey {
  */
 object ErrorLocalizer {
     fun keyFor(error: UiError): ErrorMessageKey = when (error) {
-        is UiError.Network -> ErrorMessageKey.NETWORK
+        UiError.Network -> ErrorMessageKey.NETWORK
         is UiError.RateLimit -> ErrorMessageKey.RATE_LIMIT
-        is UiError.Authentication -> ErrorMessageKey.AUTHENTICATION
-        is UiError.Permission -> ErrorMessageKey.PERMISSION
-        is UiError.NotFound -> ErrorMessageKey.NOT_FOUND
-        is UiError.Conflict -> ErrorMessageKey.CONFLICT
-        is UiError.Integrity -> ErrorMessageKey.INTEGRITY
-        is UiError.Crypto -> ErrorMessageKey.CRYPTO
-        is UiError.StorageFull -> ErrorMessageKey.STORAGE_FULL
-        is UiError.Database -> ErrorMessageKey.DATABASE
-        is UiError.ReadOnly -> ErrorMessageKey.READ_ONLY
-        is UiError.Cancelled -> ErrorMessageKey.CANCELLED
-        is UiError.InvalidArgument -> ErrorMessageKey.INVALID_ARGUMENT
-        is UiError.Unsupported -> ErrorMessageKey.UNSUPPORTED
+        UiError.Authentication -> ErrorMessageKey.AUTHENTICATION
+        UiError.Permission -> ErrorMessageKey.PERMISSION
+        UiError.NotFound -> ErrorMessageKey.NOT_FOUND
+        UiError.Conflict -> ErrorMessageKey.CONFLICT
+        UiError.Integrity -> ErrorMessageKey.INTEGRITY
+        UiError.Crypto -> ErrorMessageKey.CRYPTO
+        UiError.StorageFull -> ErrorMessageKey.STORAGE_FULL
+        UiError.Database -> ErrorMessageKey.DATABASE
+        UiError.ReadOnly -> ErrorMessageKey.READ_ONLY
+        UiError.Cancelled -> ErrorMessageKey.CANCELLED
+        UiError.InvalidArgument -> ErrorMessageKey.INVALID_ARGUMENT
+        UiError.Unsupported -> ErrorMessageKey.UNSUPPORTED
         is UiError.NotImplemented -> ErrorMessageKey.NOT_IMPLEMENTED
-        is UiError.InvalidState -> ErrorMessageKey.INVALID_STATE
+        UiError.InvalidState -> ErrorMessageKey.INVALID_STATE
         is UiError.Internal -> ErrorMessageKey.INTERNAL
-        is UiError.NativeLibraryMissing -> ErrorMessageKey.NATIVE_MISSING
+        UiError.NativeLibraryMissing -> ErrorMessageKey.NATIVE_MISSING
     }
+
+    /**
+     * Stable machine code for display/diagnostics. Native metadata code
+     * (contract 0.3.0) wins when present; the variant-derived code is the
+     * fallback for non-native failures (preview/local validation).
+     */
+    fun codeFor(error: UiError, meta: ErrorMetaUi?): String = meta?.code ?: codeFor(error)
 
     /** Stable machine code shown with internal errors (never a raw message). */
     fun codeFor(error: UiError): String = when (error) {
-        // Keep the caller-supplied diagnostic code for locally generated
-        // Internal errors; native errors use the code carried by FfiErrorInfo.
+        UiError.Network -> "NETWORK"
+        is UiError.RateLimit -> "RATE_LIMIT"
+        UiError.Authentication -> "AUTHENTICATION"
+        UiError.Permission -> "PERMISSION"
+        UiError.NotFound -> "NOT_FOUND"
+        UiError.Conflict -> "CONFLICT"
+        UiError.Integrity -> "INTEGRITY"
+        UiError.Crypto -> "CRYPTO"
+        UiError.StorageFull -> "STORAGE_FULL"
+        UiError.Database -> "DATABASE"
+        UiError.ReadOnly -> "READ_ONLY"
+        UiError.Cancelled -> "CANCELLED"
+        UiError.InvalidArgument -> "INVALID_ARGUMENT"
+        UiError.Unsupported -> "UNSUPPORTED"
+        is UiError.NotImplemented -> "NOT_IMPLEMENTED"
+        UiError.InvalidState -> "INVALID_STATE"
         is UiError.Internal -> error.code
-        else -> error.info.code
+        UiError.NativeLibraryMissing -> "NATIVE_LIBRARY_MISSING"
     }
 }

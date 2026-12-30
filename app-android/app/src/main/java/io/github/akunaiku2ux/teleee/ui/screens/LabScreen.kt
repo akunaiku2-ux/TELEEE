@@ -27,11 +27,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import android.content.ClipData
 import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -45,7 +46,6 @@ import io.github.akunaiku2ux.teleee.ui.theme.LocalSemanticColors
 import io.github.akunaiku2ux.teleee.viewmodel.TeleeeViewModel
 import java.text.DateFormat
 import java.util.Date
-import kotlinx.coroutines.launch
 
 /**
  * Protocol Lab (BAB 8.4): TEST DC is always badged, self-check results are
@@ -59,7 +59,7 @@ fun LabScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
     val prefs by vm.prefsUi.collectAsState()
     val log by vm.labLog.collectAsState()
     val clipboard = LocalClipboard.current
-    val clipboardScope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
     val semantics = LocalSemanticColors.current
 
     Scaffold(
@@ -152,7 +152,7 @@ fun LabScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
             item {
                 Button(
                     onClick = {
-                        clipboardScope.launch {
+                        scope.launch {
                             clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("TELEEE", vm.buildLabReport())))
                         }
                     },

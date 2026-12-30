@@ -137,7 +137,7 @@ fun AuthScreen(
                     selected = !phoneTab,
                     onClick = {
                         phoneTab = false
-                        if (auth.qrChallenge == null && !auth.busy) vm.startQrLogin()
+                        if (auth.qrChallenge == null && !auth.busy) vm.refreshQrToken()
                     },
                     shape = SegmentedButtonDefaults.itemShape(1, 2),
                 ) { Text(stringResource(R.string.auth_tab_qr)) }
@@ -173,7 +173,7 @@ fun AuthScreen(
                     )
                 }
                 Button(
-                    onClick = { vm.refreshQrLogin() },
+                    onClick = { vm.refreshQrToken() },
                     enabled = !auth.busy,
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(stringResource(R.string.auth_qr_refresh)) }
@@ -256,7 +256,7 @@ fun AuthScreen(
                             ) { Text(stringResource(R.string.auth_back)) }
                             TextButton(
                                 onClick = {
-                                    vm.resendLoginCode()
+                                    vm.sendLoginCode()
                                     resendCountdown = 30
                                 },
                                 enabled = resendCountdown == 0 && !auth.busy,

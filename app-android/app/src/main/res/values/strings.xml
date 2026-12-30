@@ -198,9 +198,13 @@
     <string name="storage_cache_dir">Cache</string>
     <string name="storage_files_dir">App files</string>
     <string name="storage_code_cache_dir">Code cache</string>
-    <string name="storage_clear_cache">Clear cache</string>
+    <string name="storage_clear_cache">Clear app cache</string>
     <string name="storage_cleared">Freed %1$s</string>
     <string name="storage_pins_note">Offline Pins live outside the cache and are never cleared by this button.</string>
+        <string name="storage_engine_cache_title">Engine cache</string>
+    <string name="storage_engine_cache_body">Cache owned by the core engine, separate from the app cache above. Clearing it arrives with the drive engine (wave G2).</string>
+    <string name="storage_engine_cache_clear">Clear engine cache</string>
+    <string name="drive_summary_truncated">Showing the first %1$d items (scan limit reached)</string>
     <string name="storage_quota_label">Total cache quota</string>
     <string name="quota_256">256 MiB</string>
     <string name="quota_512">512 MiB</string>

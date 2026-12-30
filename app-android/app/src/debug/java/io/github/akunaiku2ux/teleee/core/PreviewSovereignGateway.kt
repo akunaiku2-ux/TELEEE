@@ -8,8 +8,7 @@ import kotlinx.coroutines.delay
  * This class must never be reachable from the release source set. The CI
  * static gate fails the build if the name appears under src/main or
  * src/release. It exists so Compose previews and debug builds can show
- * populated states before core waves G1–G3 land. These values are preview
- * data only and never represent a live account or Test DC connection.
+ * populated states before core waves G1–G3 land.
  */
 class PreviewSovereignGateway : SovereignGateway {
 
@@ -31,7 +30,7 @@ class PreviewSovereignGateway : SovereignGateway {
 
     override suspend fun versionInfo(): GatewayResult<VersionUi> = GatewayResult.Success(
         VersionUi(
-            coreVersion = "0.3.0-preview",
+            coreVersion = "0.1.0-preview",
             tlLayer = 237,
             androidTarget = "aarch64-linux-android",
             rustToolchain = "1.89.0",
@@ -45,61 +44,36 @@ class PreviewSovereignGateway : SovereignGateway {
 
     override suspend fun startPhoneLogin(phone: PhoneInput): GatewayResult<LoginChallenge> {
         delay(250)
-        return GatewayResult.Success(LoginChallenge("preview-phone-challenge"))
+        return GatewayResult.Success(LoginChallenge("preview-challenge-do-not-use-in-production"))
     }
 
-    override suspend fun verifyLoginCode(
-        challenge: LoginChallenge,
-        code: CodeInput,
-    ): GatewayResult<LoginResult> {
+    override suspend fun verifyLoginCode(challenge: LoginChallenge, code: CodeInput): GatewayResult<LoginResultUi> {
         delay(250)
-        if (challenge.handle != "preview-phone-challenge") {
-            return GatewayResult.Failure(UiError.InvalidArgument())
-        }
         return if (code.code == "00000") {
-            GatewayResult.Failure(UiError.Authentication())
+            GatewayResult.Failure(UiError.Authentication)
         } else {
-            GatewayResult.Success(LoginResult.PasswordRequired)
+            GatewayResult.Success(LoginResultUi.PasswordRequired)
         }
     }
 
-    override suspend fun resendLoginCode(challenge: LoginChallenge): GatewayResult<Unit> {
-        delay(200)
-        return GatewayResult.Success(Unit)
-    }
-
-    override suspend fun submitLoginPassword(
-        challenge: LoginChallenge,
-        password: SecretInput,
-    ): GatewayResult<AccountRef> {
+    override suspend fun submitLoginPassword(challenge: LoginChallenge, password: SecretInput): GatewayResult<LoginResultUi> {
         delay(250)
-        if (challenge.handle != "preview-phone-challenge") {
-            return GatewayResult.Failure(UiError.InvalidArgument())
-        }
-        return if (password.value.isEmpty()) {
-            GatewayResult.Failure(UiError.InvalidArgument())
+        return if (password.reveal().isEmpty()) {
+            GatewayResult.Failure(UiError.InvalidArgument)
         } else {
-            GatewayResult.Success(AccountRef("preview-account"))
+            GatewayResult.Success(LoginResultUi.Authenticated("preview-account-ref-do-not-use"))
         }
     }
 
     override suspend fun startQrLogin(): GatewayResult<QrChallenge> {
         delay(200)
-        return GatewayResult.Success(previewQrChallenge())
+        return GatewayResult.Success(
+            QrChallenge(
+                loginUrl = "https://t.me/preview-qr-do-not-use-in-production",
+                expiresInSeconds = 120,
+            ),
+        )
     }
-
-    override suspend fun refreshQrLogin(challenge: QrChallenge): GatewayResult<QrChallenge> {
-        delay(200)
-        return GatewayResult.Success(previewQrChallenge())
-    }
-
-    override suspend fun cancelQrLogin(challenge: QrChallenge): GatewayResult<Unit> =
-        GatewayResult.Success(Unit)
-
-    private fun previewQrChallenge(): QrChallenge = QrChallenge(
-        loginUrl = "https://example.invalid/teleee-preview-login",
-        expiresAtUnix = System.currentTimeMillis() / 1_000 + 120,
-    )
 
     override suspend fun dialogs(): GatewayResult<List<DialogUi>> = GatewayResult.Success(
         listOf(
@@ -109,20 +83,33 @@ class PreviewSovereignGateway : SovereignGateway {
         ),
     )
 
-    override suspend fun driveSummary(): GatewayResult<DriveSummaryUi> = GatewayResult.Success(
-        DriveSummaryUi(
-            totalBytes = 1_234_567_890L,
-            fileCount = 42,
-            syncLabel = "Preview catalog",
-            readOnly = false,
-        ),
-    )
+    override suspend fun catalogPage(cursor: String?, limit: Int): GatewayResult<CatalogPageUi> {
+        delay(200)
+        val all = previewCatalog
+        val start = (cursor?.toIntOrNull() ?: 0).coerceIn(0, all.size)
+        val end = minOf(start + limit.coerceAtLeast(1), all.size)
+        return GatewayResult.Success(
+            CatalogPageUi(
+                items = all.subList(start, end),
+                nextCursor = if (end < all.size) end.toString() else null,
+            ),
+        )
+    }
 
-    override suspend fun galleryItems(): GatewayResult<List<GalleryItemUi>> = GatewayResult.Success(
-        listOf(
-            GalleryItemUi("g1", "IMG_preview_001.jpg", null),
-            GalleryItemUi("g2", "VID_preview_002.mp4", "0:42"),
-        ),
+    override suspend fun clearEngineCache(): GatewayResult<Unit> {
+        delay(150)
+        // Even in preview there is no engine cache to clear: the honest
+        // typed result (ADR 0107). App-cache clearing stays separate.
+        return GatewayResult.Failure(UiError.NotImplemented("clear_engine_cache", "G2"))
+    }
+
+    private val previewCatalog: List<CatalogItemUi> = listOf(
+        CatalogItemUi("d1", "Camera", CatalogKind.FOLDER, null),
+        CatalogItemUi("p1", "IMG_preview_001.jpg", CatalogKind.PHOTO, 2_400_000L),
+        CatalogItemUi("v1", "VID_preview_002.mp4", CatalogKind.VIDEO, 18_900_000L),
+        CatalogItemUi("a1", "AUDIO_preview_003.m4a", CatalogKind.AUDIO, 3_100_000L),
+        CatalogItemUi("doc1", "Preview_notes.pdf", CatalogKind.DOCUMENT, 240_000L),
+        CatalogItemUi("f1", "archive_preview.zip", CatalogKind.FILE, 9_800_000L),
     )
 
     override suspend fun jobs(): GatewayResult<List<JobUi>> = GatewayResult.Success(
@@ -133,7 +120,7 @@ class PreviewSovereignGateway : SovereignGateway {
 
     override suspend fun checkDownloadUrl(url: String): GatewayResult<Unit> =
         if (Validators.isLocalOrPrivateHost(url)) {
-            GatewayResult.Failure(UiError.Permission())
+            GatewayResult.Failure(UiError.Permission)
         } else {
             GatewayResult.Success(Unit)
         }

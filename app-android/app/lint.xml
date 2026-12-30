@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6">
+    <!-- UniFFI 0.32.2 generated bindings (regenerated in CI from libstg_ffi.so
+         and copied into src/main/java/uniffi by the workflow) reference
+         java.lang.ref.Cleaner (API 33) for Disposable cleanup. The file is
+         machine-generated; this scoped ignore applies ONLY to that generated
+         path. Handwritten sources keep full NewApi enforcement.
+         Runtime note: Cleaner usage on API 26-32 devices must be confirmed on
+         a physical device (docs/device-test-checklist.md). -->
+    <issue id="NewApi">
+        <ignore path="**/uniffi/**" />
+        <ignore path="**/stg_ffi.kt" />
+    </issue>
+</issues>

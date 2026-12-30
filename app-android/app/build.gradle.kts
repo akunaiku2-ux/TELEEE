@@ -87,6 +87,10 @@ android {
 
     lint {
         abortOnError = true
+        // JNA must be consumed as an @aar (native libjnidispatch.so); TOML
+        // catalog shorthand cannot express artifact packaging — proven in CI
+        // run 52760525401 ("Could not find ...:5.17.0@aar"). Scoped exception.
+        disable += "UseTomlInstead"
     }
 }
 

@@ -8,19 +8,21 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.akunaiku2ux.teleee.TeleeeApplication
-import io.github.akunaiku2ux.teleee.core.AccountRef
-import io.github.akunaiku2ux.teleee.core.AuthEnvironment
+import io.github.akunaiku2ux.teleee.core.ErrorLocalizer
+import io.github.akunaiku2ux.teleee.core.CatalogPager
+import io.github.akunaiku2ux.teleee.core.DriveSummaryComposer
+import io.github.akunaiku2ux.teleee.core.GalleryComposer
+import io.github.akunaiku2ux.teleee.core.SecretInput
+import io.github.akunaiku2ux.teleee.core.QrChallenge
+import io.github.akunaiku2ux.teleee.core.PhoneInput
+import io.github.akunaiku2ux.teleee.core.LoginResultUi
+import io.github.akunaiku2ux.teleee.core.LoginChallenge
 import io.github.akunaiku2ux.teleee.core.CodeInput
 import io.github.akunaiku2ux.teleee.core.DialogUi
 import io.github.akunaiku2ux.teleee.core.DriveSummaryUi
 import io.github.akunaiku2ux.teleee.core.EngineUiState
 import io.github.akunaiku2ux.teleee.core.GalleryItemUi
 import io.github.akunaiku2ux.teleee.core.JobUi
-import io.github.akunaiku2ux.teleee.core.LoginChallenge
-import io.github.akunaiku2ux.teleee.core.LoginResult
-import io.github.akunaiku2ux.teleee.core.PhoneInput
-import io.github.akunaiku2ux.teleee.core.QrChallenge
-import io.github.akunaiku2ux.teleee.core.SecretInput
 import io.github.akunaiku2ux.teleee.core.UiError
 import io.github.akunaiku2ux.teleee.core.UiState
 import io.github.akunaiku2ux.teleee.data.PrefsUi
@@ -45,13 +47,13 @@ enum class AuthStep { PHONE, CODE, PASSWORD, DONE }
 data class AuthUi(
     val step: AuthStep = AuthStep.PHONE,
     val phone: String = "",
+    /** Opaque challenge for the in-flight login attempt; never logged/persisted. */
+    val challenge: LoginChallenge? = null,
     val busy: Boolean = false,
     val error: UiError? = null,
-    /** Opaque challenge retained only in memory across phone/code/2FA. */
-    val loginChallenge: LoginChallenge? = null,
-    val account: AccountRef? = null,
     val qrChallenge: QrChallenge? = null,
     val qrCountdownSeconds: Int = 120,
+    val needsPassword: Boolean = false,
 )
 
 /** API hash lives here only in memory; it is wiped after onboarding. */
@@ -67,6 +69,8 @@ data class StorageUi(
     val sizes: List<DirSize> = emptyList(),
     val scanning: Boolean = false,
     val lastFreedBytes: Long? = null,
+    /** Failure of the separate engine-cache action (ADR 0107), if any. */
+    val engineCacheError: UiError? = null,
 )
 
 /**
@@ -133,7 +137,7 @@ class TeleeeViewModel(
                 addLabLog("engine.initialize -> ready")
             }.onFailure { error ->
                 store.setError(error as UiError)
-                addLabLog("engine.initialize -> ${error.javaClass.simpleName}")
+                addLabLog("engine.initialize -> ${ErrorLocalizer.codeFor(error)}")
             }
             gateway.versionInfo().onSuccess { version ->
                 store.setVersion(version)
@@ -154,7 +158,7 @@ class TeleeeViewModel(
                 )
             }.onFailure {
                 store.setError(it as UiError)
-                addLabLog("self_check -> ${it.javaClass.simpleName}")
+                addLabLog("self_check -> ${ErrorLocalizer.codeFor(it)}")
             }
         }
     }
@@ -245,188 +249,87 @@ class TeleeeViewModel(
     }
 
     fun resetAuth() {
-        val qrChallenge = _auth.value.qrChallenge
         _auth.value = AuthUi(phone = _auth.value.phone)
-        if (qrChallenge != null) {
-            viewModelScope.launch { gateway.cancelQrLogin(qrChallenge) }
-        }
     }
 
     fun sendLoginCode() {
         val current = _auth.value
         viewModelScope.launch {
             _auth.value = current.copy(busy = true, error = null)
-            val environment = when (prefsUi.value.environment) {
-                Environment.TEST -> AuthEnvironment.TEST
-                Environment.PRODUCTION -> AuthEnvironment.PRODUCTION
+            gateway.startPhoneLogin(PhoneInput(current.phone)).onSuccess { challenge ->
+                _auth.value = _auth.value.copy(step = AuthStep.CODE, challenge = challenge, busy = false)
+                addLabLog("auth.request_code -> sent")
+            }.onFailure {
+                _auth.value = _auth.value.copy(busy = false, error = it as UiError)
+                addLabLog("auth.request_code -> ${ErrorLocalizer.codeFor(it)}")
             }
-            gateway.startPhoneLogin(PhoneInput(current.phone, environment)).fold(
-                onSuccess = { challenge ->
-                    _auth.value = _auth.value.copy(
-                        step = AuthStep.CODE,
-                        busy = false,
-                        loginChallenge = challenge,
-                        error = null,
-                    )
-                    addLabLog("auth.start_phone_login -> challenge_created")
-                },
-                onFailure = { error ->
-                    _auth.value = _auth.value.copy(busy = false, error = error)
-                    addLabLog("auth.start_phone_login -> ${error.javaClass.simpleName}")
-                },
-            )
         }
     }
 
     fun verifyLoginCode(code: String) {
-        val challenge = _auth.value.loginChallenge
+        val current = _auth.value
+        val challenge = current.challenge
         if (challenge == null) {
-            _auth.value = _auth.value.copy(error = UiError.InvalidState())
+            _auth.value = current.copy(error = UiError.InvalidArgument)
             return
         }
         viewModelScope.launch {
             _auth.value = _auth.value.copy(busy = true, error = null)
-            val input = CodeInput(code)
-            try {
-                gateway.verifyLoginCode(challenge, input).fold(
-                    onSuccess = { result ->
-                        when (result) {
-                            LoginResult.PasswordRequired -> _auth.value = _auth.value.copy(
-                                step = AuthStep.PASSWORD,
-                                busy = false,
-                                error = null,
-                            )
-                            is LoginResult.Authenticated -> _auth.value = _auth.value.copy(
-                                step = AuthStep.DONE,
-                                busy = false,
-                                loginChallenge = null,
-                                account = result.account,
-                                error = null,
-                            )
-                        }
-                    },
-                    onFailure = { error ->
-                        _auth.value = _auth.value.copy(busy = false, error = error)
-                    },
-                )
-            } finally {
-                input.clear()
+            gateway.verifyLoginCode(challenge, CodeInput(code)).onSuccess { result ->
+                _auth.value = when (result) {
+                    LoginResultUi.PasswordRequired ->
+                        _auth.value.copy(step = AuthStep.PASSWORD, needsPassword = true, busy = false)
+                    is LoginResultUi.Authenticated ->
+                        _auth.value.copy(step = AuthStep.DONE, busy = false)
+                }
+            }.onFailure {
+                _auth.value = _auth.value.copy(busy = false, error = it as UiError)
             }
-        }
-    }
-
-    fun resendLoginCode() {
-        val challenge = _auth.value.loginChallenge
-        if (challenge == null) {
-            _auth.value = _auth.value.copy(error = UiError.InvalidState())
-            return
-        }
-        viewModelScope.launch {
-            _auth.value = _auth.value.copy(busy = true, error = null)
-            gateway.resendLoginCode(challenge).fold(
-                onSuccess = {
-                    _auth.value = _auth.value.copy(busy = false, error = null)
-                    addLabLog("auth.resend_login_code -> requested")
-                },
-                onFailure = { error ->
-                    _auth.value = _auth.value.copy(busy = false, error = error)
-                },
-            )
         }
     }
 
     fun submitPassword(password: String) {
-        val challenge = _auth.value.loginChallenge
+        val challenge = _auth.value.challenge
         if (challenge == null) {
-            _auth.value = _auth.value.copy(error = UiError.InvalidState())
+            _auth.value = _auth.value.copy(error = UiError.InvalidArgument)
             return
         }
         viewModelScope.launch {
             _auth.value = _auth.value.copy(busy = true, error = null)
-            val input = SecretInput(password)
-            try {
-                gateway.submitLoginPassword(challenge, input).fold(
-                    onSuccess = { account ->
-                        _auth.value = _auth.value.copy(
-                            step = AuthStep.DONE,
-                            busy = false,
-                            loginChallenge = null,
-                            account = account,
-                            error = null,
-                        )
-                    },
-                    onFailure = { error ->
-                        _auth.value = _auth.value.copy(busy = false, error = error)
-                    },
-                )
-            } finally {
-                input.clear()
+            gateway.submitLoginPassword(challenge, SecretInput(password)).onSuccess { result ->
+                _auth.value = when (result) {
+                    LoginResultUi.PasswordRequired ->
+                        _auth.value.copy(step = AuthStep.PASSWORD, busy = false, error = UiError.Internal("LOGIN_SEQUENCE"))
+                    is LoginResultUi.Authenticated ->
+                        _auth.value.copy(step = AuthStep.DONE, busy = false)
+                }
+            }.onFailure {
+                _auth.value = _auth.value.copy(busy = false, error = it as UiError)
             }
         }
     }
 
-    fun startQrLogin() {
+    fun refreshQrToken() {
         viewModelScope.launch {
             _auth.value = _auth.value.copy(busy = true, error = null)
-            gateway.startQrLogin().fold(
-                onSuccess = { showQrChallenge(it) },
-                onFailure = { error ->
-                    _auth.value = _auth.value.copy(busy = false, error = error)
-                },
-            )
+            gateway.startQrLogin().onSuccess { qr ->
+                _auth.value = _auth.value.copy(
+                    qrChallenge = qr,
+                    qrCountdownSeconds = qr.expiresInSeconds.coerceAtLeast(1),
+                    busy = false,
+                )
+            }.onFailure {
+                _auth.value = _auth.value.copy(busy = false, error = it as UiError)
+            }
         }
-    }
-
-    fun refreshQrLogin() {
-        val challenge = _auth.value.qrChallenge
-        if (challenge == null) {
-            startQrLogin()
-            return
-        }
-        viewModelScope.launch {
-            _auth.value = _auth.value.copy(busy = true, error = null)
-            gateway.refreshQrLogin(challenge).fold(
-                onSuccess = { showQrChallenge(it) },
-                onFailure = { error ->
-                    _auth.value = _auth.value.copy(busy = false, error = error)
-                },
-            )
-        }
-    }
-
-    fun cancelQrLogin() {
-        val challenge = _auth.value.qrChallenge ?: return
-        viewModelScope.launch {
-            gateway.cancelQrLogin(challenge).fold(
-                onSuccess = {
-                    _auth.value = _auth.value.copy(qrChallenge = null, qrCountdownSeconds = 0, busy = false)
-                },
-                onFailure = { error ->
-                    _auth.value = _auth.value.copy(busy = false, error = error)
-                },
-            )
-        }
-    }
-
-    private fun showQrChallenge(challenge: QrChallenge) {
-        val remaining = (challenge.expiresAtUnix - System.currentTimeMillis() / 1_000)
-            .coerceIn(0, Int.MAX_VALUE.toLong())
-            .toInt()
-        _auth.value = _auth.value.copy(
-            qrChallenge = challenge,
-            qrCountdownSeconds = remaining,
-            busy = false,
-            error = null,
-        )
     }
 
     fun tickQrCountdown() {
         val current = _auth.value
-        if (current.qrChallenge == null) return
-        if (current.qrCountdownSeconds > 1) {
+        if (current.qrCountdownSeconds > 0) {
             _auth.value = current.copy(qrCountdownSeconds = current.qrCountdownSeconds - 1)
         } else {
-            _auth.value = current.copy(qrChallenge = null, qrCountdownSeconds = 0)
+            _auth.value = current.copy(qrChallenge = null)
         }
     }
 
@@ -445,9 +348,13 @@ class TeleeeViewModel(
     fun loadDrive() {
         viewModelScope.launch {
             _drive.value = UiState.Loading
-            _drive.value = gateway.driveSummary().fold(
-                onSuccess = { UiState.Populated(it) },
-                onFailure = { UiState.Failed(it as UiError) },
+            // Composed locally from bounded catalog pages (Issue #8);
+            // there is no server-side drive_summary operation.
+            _drive.value = CatalogPager.collect(fetch = { cursor, limit ->
+                gateway.catalogPage(cursor, limit)
+            }).fold(
+                onSuccess = { UiState.Populated(DriveSummaryComposer.compose(it)) },
+                onFailure = { UiState.Failed(it) },
             )
         }
     }
@@ -455,9 +362,14 @@ class TeleeeViewModel(
     fun loadGallery() {
         viewModelScope.launch {
             _gallery.value = UiState.Loading
-            _gallery.value = gateway.galleryItems().fold(
-                onSuccess = { if (it.isEmpty()) UiState.Empty else UiState.Populated(it) },
-                onFailure = { UiState.Failed(it as UiError) },
+            _gallery.value = CatalogPager.collect(fetch = { cursor, limit ->
+                gateway.catalogPage(cursor, limit)
+            }).fold(
+                onSuccess = { collection ->
+                    val media = GalleryComposer.mediaItems(collection.items)
+                    if (media.isEmpty()) UiState.Empty else UiState.Populated(media)
+                },
+                onFailure = { UiState.Failed(it) },
             )
         }
     }
@@ -491,11 +403,26 @@ class TeleeeViewModel(
         }
     }
 
+    /**
+     * Clears ONLY the UI app cache (CacheScanner-owned dirs). The CORE
+     * engine cache is a separate action ([clearEngineCache]); neither
+     * claims to perform the other (Issue #8, ADR 0107).
+     */
     fun clearCache() {
         viewModelScope.launch {
             val freed = app.cacheScanner.clearCache()
             _storage.value = _storage.value.copy(lastFreedBytes = freed)
             refreshStorage()
+        }
+    }
+
+    /** Engine-cache clearing is its own gateway operation (target G2). */
+    fun clearEngineCache() {
+        viewModelScope.launch {
+            _storage.value = _storage.value.copy(engineCacheError = null)
+            gateway.clearEngineCache().onFailure {
+                _storage.value = _storage.value.copy(engineCacheError = it)
+            }
         }
     }
 

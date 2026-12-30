@@ -1,12 +1,49 @@
 package io.github.akunaiku2ux.teleee.core
 
 /**
- * UI-owned boundary between Compose and the Rust engine.
+ * UI-owned boundary between Compose and the Rust engine (BAB 7.1).
  *
- * Generated UniFFI types stay inside [UniFFIGateway]. Operations that are not
- * exposed by contract 0.3.0 return a typed [UiError.NotImplemented] with an
- * explicit target wave; they never return fabricated success data.
+ * This interface deliberately uses only UI types. Generated UniFFI types stay
+ * inside [UniFFIGateway]. Operations that the 0.3.0 contract (`core-contract-v0.3.0`) does
+ * not expose yet return [UiError.NotImplemented] with the target core wave
+ * from BAB 2.2 — they are never faked as success (UI-HC-07/UI-HC-08).
  */
+/** Phone number input for login start (normalized by the UI layer first). */
+data class PhoneInput(val e164: String)
+
+/**
+ * Opaque login challenge issued by the engine for one login attempt.
+ * Never logged and never persisted by the UI (handoff-map §3).
+ */
+data class LoginChallenge(val id: String)
+
+/** One-time login code entered by the user. Never logged. */
+data class CodeInput(val code: String)
+
+/**
+ * Login secret input. [toString] is redacted so accidental logging can
+ * never leak the value; plaintext is reachable only via [reveal] at the
+ * gateway boundary, and implementations must not retain it.
+ */
+class SecretInput(private val value: String) {
+    internal fun reveal(): String = value
+    override fun toString(): String = "SecretInput(REDACTED)"
+}
+
+/**
+ * QR login challenge: render [loginUrl] (e.g. as QR code), count down
+ * [expiresInSeconds], and restart the flow to refresh or cancel.
+ */
+data class QrChallenge(val loginUrl: String, val expiresInSeconds: Int)
+
+sealed interface LoginResultUi {
+    /** Engine requires the 2FA password next, on the SAME challenge. */
+    data object PasswordRequired : LoginResultUi
+
+    /** Authenticated; [accountRef] is the opaque engine account reference. */
+    data class Authenticated(val accountRef: String) : LoginResultUi
+}
+
 interface SovereignGateway {
     suspend fun initialize(): GatewayResult<Unit>
     suspend fun shutdown(): GatewayResult<Unit>
@@ -17,20 +54,31 @@ interface SovereignGateway {
     suspend fun selfCheck(): GatewayResult<SelfCheckUi>
 
     suspend fun startPhoneLogin(phone: PhoneInput): GatewayResult<LoginChallenge>
-    suspend fun verifyLoginCode(challenge: LoginChallenge, code: CodeInput): GatewayResult<LoginResult>
-    suspend fun resendLoginCode(challenge: LoginChallenge): GatewayResult<Unit>
-    suspend fun submitLoginPassword(challenge: LoginChallenge, password: SecretInput): GatewayResult<AccountRef>
-    suspend fun startQrLogin(): GatewayResult<QrChallenge>
-    suspend fun refreshQrLogin(challenge: QrChallenge): GatewayResult<QrChallenge>
-    suspend fun cancelQrLogin(challenge: QrChallenge): GatewayResult<Unit>
+    suspend fun verifyLoginCode(challenge: LoginChallenge, code: CodeInput): GatewayResult<LoginResultUi>
 
+    /** The secret is never retained, logged or persisted beyond the call. */
+    suspend fun submitLoginPassword(challenge: LoginChallenge, password: SecretInput): GatewayResult<LoginResultUi>
+    suspend fun startQrLogin(): GatewayResult<QrChallenge>
     suspend fun dialogs(): GatewayResult<List<DialogUi>>
-    suspend fun driveSummary(): GatewayResult<DriveSummaryUi>
-    suspend fun galleryItems(): GatewayResult<List<GalleryItemUi>>
+    /**
+     * One bounded catalog page (target G2). The Drive summary and the
+     * gallery are composed locally from these pages (Issue #8 CORE
+     * decision, ADR 0107); there is deliberately no one-to-one
+     * `drive_summary` / `gallery_items` operation in the UI contract.
+     */
+    suspend fun catalogPage(cursor: String?, limit: Int): GatewayResult<CatalogPageUi>
+
+    /**
+     * Clear the CORE engine cache only (target G2). This is SEPARATE from
+     * the UI app cache handled by CacheScanner — neither action claims to
+     * perform the other. The category taxonomy arrives with the G2
+     * contract and is not invented here.
+     */
+    suspend fun clearEngineCache(): GatewayResult<Unit>
     suspend fun jobs(): GatewayResult<List<JobUi>>
     suspend fun checkDownloadUrl(url: String): GatewayResult<Unit>
 
-    /** Full engine restart used by account switching. */
+    /** Full engine restart used by account switching (BAB 13.3 sequence). */
     suspend fun restartEngine(): GatewayResult<Unit>
 }
 
@@ -54,11 +102,32 @@ data class DialogUi(
     val ghost: Boolean,
 )
 
+enum class CatalogKind { FILE, FOLDER, PHOTO, VIDEO, AUDIO, DOCUMENT, OTHER }
+
+data class CatalogItemUi(
+    val id: String,
+    val name: String,
+    val kind: CatalogKind,
+    /** Null when the catalog page carries no size for this item. */
+    val sizeBytes: Long?,
+)
+
+data class CatalogPageUi(
+    val items: List<CatalogItemUi>,
+    /** Null when this is the last page. */
+    val nextCursor: String?,
+)
+
+/**
+ * Drive summary composed LOCALLY from bounded catalog pages (Issue #8):
+ * counts cover only the scanned items; [truncated] marks a partial scan
+ * so the UI never presents a partial aggregate as a total.
+ */
 data class DriveSummaryUi(
-    val totalBytes: Long?,
-    val fileCount: Int?,
-    val syncLabel: String,
-    val readOnly: Boolean,
+    val itemsScanned: Int,
+    val fileCount: Int,
+    val totalBytes: Long,
+    val truncated: Boolean,
 )
 
 data class GalleryItemUi(val id: String, val label: String, val durationLabel: String?)
@@ -70,161 +139,58 @@ data class JobUi(
     val progress: Float?,
 )
 
-/** Target-only authentication values; these are not claimed as native UniFFI records. */
-enum class AuthEnvironment { PRODUCTION, TEST }
+/**
+ * Stable UI error taxonomy mirroring docs/contracts/events-and-errors.md.
+ * Carries no secrets and no raw server text.
+ */
+sealed interface UiError {
+    data object Network : UiError
+    data class RateLimit(val seconds: Long) : UiError
+    data object Authentication : UiError
+    data object Permission : UiError
+    data object NotFound : UiError
+    data object Conflict : UiError
+    data object Integrity : UiError
+    data object Crypto : UiError
+    data object StorageFull : UiError
+    data object Database : UiError
+    data object ReadOnly : UiError
+    data object Cancelled : UiError
+    data object InvalidArgument : UiError
+    data object Unsupported : UiError
 
-class PhoneInput(
-    val phone: String,
-    val environment: AuthEnvironment = AuthEnvironment.PRODUCTION,
-) {
-    override fun toString(): String = "PhoneInput(<redacted>)"
+    /**
+     * [operation] is the contract operation name. [targetWave] is the core
+     * wave that will provide it ("G1", "G2", "G3") or null when the G0
+     * contract does not carry it yet (0.3.0 adds targetWave, see Issue #4).
+     */
+    data class NotImplemented(val operation: String, val targetWave: String) : UiError
+
+    data object InvalidState : UiError
+    data class Internal(val code: String) : UiError
+    data object NativeLibraryMissing : UiError
 }
 
-class LoginChallenge(val handle: String) {
-    override fun toString(): String = "LoginChallenge(<opaque>)"
-}
-
-class CodeInput(code: String) {
-    var code: String = code
-        private set
-
-    /** Best-effort in-memory clearing after the gateway call; never persisted. */
-    fun clear() {
-        code = ""
-    }
-
-    override fun toString(): String = "CodeInput(<redacted>)"
-}
-
-class SecretInput(value: String) {
-    var value: String = value
-        private set
-
-    /** Best-effort in-memory clearing after the gateway call; never persisted. */
-    fun clear() {
-        value = ""
-    }
-
-    override fun toString(): String = "SecretInput(<redacted>)"
-}
-
-class QrChallenge(
-    val loginUrl: String,
-    val expiresAtUnix: Long,
-) {
-    override fun toString(): String = "QrChallenge(<redacted>)"
-}
-
-data class AccountRef(val id: String)
-
-sealed interface LoginResult {
-    data object PasswordRequired : LoginResult
-    data class Authenticated(val account: AccountRef) : LoginResult
-}
-
-/** Stable, secret-free metadata copied from native FfiErrorInfo. */
-data class UiErrorInfo(
+/**
+ * Typed success/failure for gateway calls. Kotlin's stdlib `Result` only
+ * carries `Throwable`, and [UiError] deliberately is not an exception
+ * (it must never be thrown across the FFI boundary or logged raw).
+ */
+/**
+ * Stable error metadata mirrored from the native `FfiErrorInfo` record
+ * (contract 0.3.0): machine codes and recovery tokens only — never raw
+ * backend text (ui-handoff-map §2). `null` only for non-native failures
+ * (preview gateway, local validation).
+ */
+data class ErrorMetaUi(
     val code: String,
     val retry: String,
     val action: String,
 )
 
-/**
- * Stable UI error taxonomy. Every variant retains native metadata when it
- * comes from FFI; defaults make locally created typed stubs explicit as well.
- */
-sealed interface UiError {
-    val info: UiErrorInfo
-
-    data class Network(
-        override val info: UiErrorInfo = UiErrorInfo("NETWORK", "yes", "check_network"),
-    ) : UiError
-
-    data class RateLimit(
-        val seconds: Long,
-        override val info: UiErrorInfo = UiErrorInfo("RATE_LIMIT", "after_delay", "wait_seconds"),
-    ) : UiError
-
-    data class Authentication(
-        override val info: UiErrorInfo = UiErrorInfo("AUTHENTICATION", "no", "relogin"),
-    ) : UiError
-
-    data class Permission(
-        override val info: UiErrorInfo = UiErrorInfo("PERMISSION", "no", "check_permission"),
-    ) : UiError
-
-    data class NotFound(
-        override val info: UiErrorInfo = UiErrorInfo("NOT_FOUND", "no", "check_identity"),
-    ) : UiError
-
-    data class Conflict(
-        override val info: UiErrorInfo = UiErrorInfo("CONFLICT", "yes", "reload_and_retry"),
-    ) : UiError
-
-    data class Integrity(
-        override val info: UiErrorInfo = UiErrorInfo("INTEGRITY", "no", "recover_from_last_known_good"),
-    ) : UiError
-
-    data class Crypto(
-        override val info: UiErrorInfo = UiErrorInfo("CRYPTO", "no", "do_not_fallback_plaintext"),
-    ) : UiError
-
-    data class StorageFull(
-        override val info: UiErrorInfo = UiErrorInfo("STORAGE_FULL", "conditional", "free_space"),
-    ) : UiError
-
-    data class Database(
-        override val info: UiErrorInfo = UiErrorInfo("DATABASE", "conditional", "inspect_redacted_cause"),
-    ) : UiError
-
-    data class ReadOnly(
-        override val info: UiErrorInfo = UiErrorInfo("READ_ONLY", "no", "explicit_mode_change"),
-    ) : UiError
-
-    data class Cancelled(
-        override val info: UiErrorInfo = UiErrorInfo("CANCELLED", "yes", "start_new_operation"),
-    ) : UiError
-
-    data class InvalidArgument(
-        override val info: UiErrorInfo = UiErrorInfo("INVALID_ARGUMENT", "no", "fix_input"),
-    ) : UiError
-
-    data class Unsupported(
-        override val info: UiErrorInfo = UiErrorInfo("UNSUPPORTED", "no", "use_another_feature"),
-    ) : UiError
-
-    data class NotImplemented(
-        val operation: String,
-        val targetWave: String,
-        override val info: UiErrorInfo = UiErrorInfo("NOT_IMPLEMENTED", "no", "do_not_assume_success"),
-    ) : UiError {
-        init {
-            require(operation.isNotBlank()) { "operation must be explicit" }
-            require(targetWave.isNotBlank()) { "targetWave must be explicit" }
-        }
-    }
-
-    data class InvalidState(
-        override val info: UiErrorInfo = UiErrorInfo("INVALID_STATE", "no", "check_lifecycle"),
-    ) : UiError
-
-    data class Internal(
-        val code: String,
-        override val info: UiErrorInfo = UiErrorInfo(code, "conditional", "report_redacted_diagnostic"),
-    ) : UiError
-
-    data class NativeLibraryMissing(
-        override val info: UiErrorInfo = UiErrorInfo("NATIVE_LIBRARY_MISSING", "no", "install_native_library"),
-    ) : UiError
-}
-
-/**
- * Typed success/failure for gateway calls. Kotlin's stdlib `Result` only
- * carries [Throwable], and [UiError] is deliberately not an exception.
- */
 sealed interface GatewayResult<out T> {
     data class Success<T>(val value: T) : GatewayResult<T>
-    data class Failure(val error: UiError) : GatewayResult<Nothing>
+    data class Failure(val error: UiError, val meta: ErrorMetaUi? = null) : GatewayResult<Nothing>
 }
 
 inline fun <T> GatewayResult<T>.onSuccess(block: (T) -> Unit): GatewayResult<T> {
@@ -245,7 +211,7 @@ inline fun <T, R> GatewayResult<T>.fold(
     is GatewayResult.Failure -> onFailure(error)
 }
 
-/** Per-screen state (BAB 15.1). */
+/** Per-screen state (BAB 15.1). No fragile boolean combinations. */
 sealed interface UiState<out T> {
     data object Loading : UiState<Nothing>
     data object Empty : UiState<Nothing>

@@ -89,6 +89,13 @@ def scan_sources(root: Path) -> list[str]:
 
     for kt in kt_files:
         rel = kt.relative_to(app_dir).as_posix()
+        # CI-generated UniFFI bindings are copied into src/main/java/uniffi
+        # from libstg_ffi.so and regenerated every run (the committed tree
+        # never carries them). Handwritten-source rules (TODO markers,
+        # hardcoded copy, ...) do not apply to machine-generated code; every
+        # handwritten file remains fully scanned.
+        if rel.startswith("main/java/uniffi/"):
+            continue
         is_debug_only = rel.startswith("debug/")
         # UniFFI output is generated and verified by ci-android-apk; it is not
         # hand-written UI and must not trigger source-style rules.
@@ -177,8 +184,14 @@ def self_test() -> int:
             '<manifest><application android:usesCleartextTraffic="true" /></manifest>',
             encoding="utf-8",
         )
+        gen_dir = root / "app" / "src" / "main" / "java" / "uniffi" / "stg_ffi"
+        gen_dir.mkdir(parents=True)
+        (gen_dir / "Generated.kt").write_text("// TODO: generated marker must be ignored\n", encoding="utf-8")
         violations = scan_sources(root)
         joined = "\n".join(violations)
+        if "uniffi/stg_ffi/Generated.kt" in joined:
+            print(f"SELF-TEST FAILED: generated UniFFI sources must be excluded\n{joined}")
+            return 1
         expected_fragments = [
             "empty onClick",
             "TODO/FIXME",
