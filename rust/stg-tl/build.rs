@@ -1,0 +1,48 @@
+use std::error::Error;
+use std::path::PathBuf;
+
+use stg_tl_gen::{SchemaProfile, generate_constructor_metadata, parse_schema};
+
+const PRIMITIVE_CONSTRUCTORS: &[&str] = &[
+    "boolFalse",
+    "boolTrue",
+    "true",
+    "null",
+    "int",
+    "long",
+    "double",
+    "string",
+    "bytes",
+    "vector",
+];
+
+fn run() -> Result<(), Box<dyn Error>> {
+    let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR")?);
+    let api_path = manifest.join("../../schemas/api.tl");
+    let mtproto_path = manifest.join("../../schemas/mtproto.tl");
+    println!("cargo:rerun-if-changed={}", api_path.display());
+    println!("cargo:rerun-if-changed={}", mtproto_path.display());
+
+    let api = parse_schema(&std::fs::read_to_string(&api_path)?)?;
+    let mtproto = parse_schema(&std::fs::read_to_string(&mtproto_path)?)?;
+    let schemas = [&api, &mtproto];
+    let mut profiles = Vec::new();
+    for (feature, profile) in [
+        ("CARGO_FEATURE_BOT_WORKER", SchemaProfile::BotWorker),
+        ("CARGO_FEATURE_DRIVE_ONLY", SchemaProfile::DriveOnly),
+        ("CARGO_FEATURE_CHAT_FULL", SchemaProfile::ChatFull),
+    ] {
+        if std::env::var_os(feature).is_some() {
+            profiles.push(profile);
+        }
+    }
+
+    let output = generate_constructor_metadata(&schemas, &profiles, PRIMITIVE_CONSTRUCTORS)?;
+    let out_dir = PathBuf::from(std::env::var("OUT_DIR")?);
+    std::fs::write(out_dir.join("tl_constructors.rs"), output)?;
+    Ok(())
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    run()
+}

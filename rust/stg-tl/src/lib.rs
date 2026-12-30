@@ -8,12 +8,24 @@
 
 extern crate alloc;
 
+/// Constructor identity generated from the pinned schemas during the host build.
+/// Field-level typed serialization is deliberately a separate runtime increment.
+pub mod generated {
+    include!(concat!(env!("OUT_DIR"), "/tl_constructors.rs"));
+}
+
+pub use generated::{GeneratedConstructor, generated_constructor_by_id, generated_constructor_by_name};
+
+use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
 pub const MAX_TL_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_VECTOR_ELEMENTS: usize = 1_000_000;
+pub const TL_VECTOR_CONSTRUCTOR_ID: u32 = 0x1cb5_c415;
+pub const TL_BOOL_TRUE_CONSTRUCTOR_ID: u32 = 0x9972_75b5;
+pub const TL_BOOL_FALSE_CONSTRUCTOR_ID: u32 = 0xbc79_9737;
 const MAX_THREE_BYTE_LENGTH: usize = 0x00ff_ffff;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -28,6 +40,8 @@ pub enum TlError {
     TooManyVectorElements,
     NonZeroPadding,
     DepthExceeded,
+    InvalidConstructor,
+    TypeMismatch,
 }
 
 impl fmt::Display for TlError {
@@ -43,9 +57,55 @@ impl fmt::Display for TlError {
             Self::TooManyVectorElements => "TL vector element limit exceeded",
             Self::NonZeroPadding => "non-zero TL padding",
             Self::DepthExceeded => "TL nesting depth limit exceeded",
+            Self::InvalidConstructor => "unexpected TL constructor ID",
+            Self::TypeMismatch => "TL value does not match the requested type",
         };
         f.write_str(text)
     }
+}
+
+/// Primitive and vector types understood by the bounded TL codec.
+///
+/// `Vector` writes the boxed `vector#1cb5c415` constructor; `BareVector`
+/// writes only the element count. Generated constructor types can build on this
+/// codec without changing these wire rules.
+#[derive(Clone, Debug, PartialEq)]
+pub enum TlType {
+    Int,
+    Long,
+    Double,
+    Int128,
+    Int256,
+    Bool,
+    String,
+    Bytes,
+    Vector(Box<TlType>),
+    BareVector(Box<TlType>),
+}
+
+impl TlType {
+    pub fn vector(element: Self) -> Self {
+        Self::Vector(Box::new(element))
+    }
+
+    pub fn bare_vector(element: Self) -> Self {
+        Self::BareVector(Box::new(element))
+    }
+}
+
+/// A typed value used by `Reader::read_value` and `Writer::write_value`.
+/// Strings retain their original bytes, including non-UTF-8 input.
+#[derive(Clone, Debug, PartialEq)]
+pub enum TlValue<'a> {
+    Int(i32),
+    Long(i64),
+    Double(f64),
+    Int128([u8; 16]),
+    Int256([u8; 32]),
+    Bool(bool),
+    String(TlString<'a>),
+    Bytes(&'a [u8]),
+    Vector(Vec<TlValue<'a>>),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -54,6 +114,16 @@ pub struct TlString<'a> {
 }
 
 impl<'a> TlString<'a> {
+    pub const fn new(bytes: &'a [u8]) -> Self {
+        Self { bytes }
+    }
+
+    pub fn from_str(value: &'a str) -> Self {
+        Self {
+            bytes: value.as_bytes(),
+        }
+    }
+
     pub const fn as_bytes(self) -> &'a [u8] {
         self.bytes
     }
@@ -115,6 +185,18 @@ impl<'a> Reader<'a> {
     pub fn read_i32(&mut self) -> Result<i32, TlError> {
         let bytes = self.take_array::<4>()?;
         Ok(i32::from_le_bytes(bytes))
+    }
+
+    pub fn read_u32(&mut self) -> Result<u32, TlError> {
+        let bytes = self.take_array::<4>()?;
+        Ok(u32::from_le_bytes(bytes))
+    }
+
+    /// Reads a constructor ID using only the generated pinned-schema registry.
+    /// Unknown or ambiguous IDs are rejected; field decoding is not implied.
+    pub fn read_constructor(&mut self) -> Result<&'static GeneratedConstructor, TlError> {
+        let id = self.read_u32()?;
+        generated_constructor_by_id(id).ok_or(TlError::InvalidConstructor)
     }
 
     pub fn read_i64(&mut self) -> Result<i64, TlError> {
@@ -223,6 +305,62 @@ impl<'a> Reader<'a> {
         self.read_bytes().map(|bytes| TlString { bytes })
     }
 
+    /// Decodes one value according to its TL type. Boxed vectors consume the
+    /// vector constructor ID; bare vectors do not. Nested vectors are depth-bound.
+    pub fn read_value(&mut self, ty: &TlType) -> Result<TlValue<'a>, TlError> {
+        match ty {
+            TlType::Int => self.read_i32().map(TlValue::Int),
+            TlType::Long => self.read_i64().map(TlValue::Long),
+            TlType::Double => self.read_f64().map(TlValue::Double),
+            TlType::Int128 => self.read_int128().map(TlValue::Int128),
+            TlType::Int256 => self.read_int256().map(TlValue::Int256),
+            TlType::Bool => match self.read_u32()? {
+                TL_BOOL_TRUE_CONSTRUCTOR_ID => Ok(TlValue::Bool(true)),
+                TL_BOOL_FALSE_CONSTRUCTOR_ID => Ok(TlValue::Bool(false)),
+                _ => Err(TlError::InvalidConstructor),
+            },
+            TlType::String => self.read_string().map(TlValue::String),
+            TlType::Bytes => self.read_bytes().map(TlValue::Bytes),
+            TlType::Vector(element) => self
+                .read_vector(element, true)
+                .map(TlValue::Vector),
+            TlType::BareVector(element) => self
+                .read_vector(element, false)
+                .map(TlValue::Vector),
+        }
+    }
+
+    fn read_vector(
+        &mut self,
+        element: &TlType,
+        boxed: bool,
+    ) -> Result<Vec<TlValue<'a>>, TlError> {
+        self.enter()?;
+        let result = self.read_vector_body(element, boxed);
+        self.leave();
+        result
+    }
+
+    fn read_vector_body(
+        &mut self,
+        element: &TlType,
+        boxed: bool,
+    ) -> Result<Vec<TlValue<'a>>, TlError> {
+        if boxed && self.read_u32()? != TL_VECTOR_CONSTRUCTOR_ID {
+            return Err(TlError::InvalidConstructor);
+        }
+        let count = self.read_vector_length()?;
+        let mut values = Vec::new();
+        for _ in 0..count {
+            let value = self.read_value(element)?;
+            values
+                .try_reserve(1)
+                .map_err(|_| TlError::AllocationFailed)?;
+            values.push(value);
+        }
+        Ok(values)
+    }
+
     /// Reads a vector count without pre-allocating attacker-controlled capacity.
     pub fn read_vector_length(&mut self) -> Result<usize, TlError> {
         let length = self.read_i32()?;
@@ -260,6 +398,8 @@ impl<'a> Reader<'a> {
 pub struct Writer {
     output: Vec<u8>,
     max_bytes: usize,
+    depth: usize,
+    max_depth: usize,
 }
 
 impl Writer {
@@ -268,9 +408,15 @@ impl Writer {
     }
 
     pub fn with_limit(max_bytes: usize) -> Self {
+        Self::with_limits(max_bytes, 64)
+    }
+
+    pub fn with_limits(max_bytes: usize, max_depth: usize) -> Self {
         Self {
             output: Vec::new(),
             max_bytes: max_bytes.min(MAX_TL_BYTES),
+            depth: 0,
+            max_depth: max_depth.min(64),
         }
     }
 
@@ -307,6 +453,19 @@ impl Writer {
         self.reserve(4)?;
         self.output.extend_from_slice(&value.to_le_bytes());
         Ok(())
+    }
+
+    pub fn write_u32(&mut self, value: u32) -> Result<(), TlError> {
+        self.reserve(4)?;
+        self.output.extend_from_slice(&value.to_le_bytes());
+        Ok(())
+    }
+
+    /// Writes a constructor ID looked up in the generated pinned-schema registry.
+    pub fn write_constructor(&mut self, name: &str) -> Result<(), TlError> {
+        let constructor =
+            generated_constructor_by_name(name).ok_or(TlError::InvalidConstructor)?;
+        self.write_u32(constructor.id)
     }
 
     pub fn write_i64(&mut self, value: i64) -> Result<(), TlError> {
@@ -363,6 +522,78 @@ impl Writer {
 
     pub fn write_string(&mut self, value: &str) -> Result<(), TlError> {
         self.write_bytes(value.as_bytes())
+    }
+
+    /// Encodes one value according to its TL type. The value variant must match
+    /// the requested type; vector nesting uses the same depth bound as decoding.
+    pub fn write_value(&mut self, ty: &TlType, value: &TlValue<'_>) -> Result<(), TlError> {
+        match (ty, value) {
+            (TlType::Int, TlValue::Int(value)) => self.write_i32(*value),
+            (TlType::Long, TlValue::Long(value)) => self.write_i64(*value),
+            (TlType::Double, TlValue::Double(value)) => self.write_f64(*value),
+            (TlType::Int128, TlValue::Int128(value)) => self.write_int128(value),
+            (TlType::Int256, TlValue::Int256(value)) => self.write_int256(value),
+            (TlType::Bool, TlValue::Bool(value)) => {
+                let id = if *value {
+                    TL_BOOL_TRUE_CONSTRUCTOR_ID
+                } else {
+                    TL_BOOL_FALSE_CONSTRUCTOR_ID
+                };
+                self.write_u32(id)
+            }
+            (TlType::String, TlValue::String(value)) => self.write_bytes(value.as_bytes()),
+            (TlType::Bytes, TlValue::Bytes(value)) => self.write_bytes(value),
+            (TlType::Vector(element), TlValue::Vector(values)) => {
+                self.write_vector(element, values, true)
+            }
+            (TlType::BareVector(element), TlValue::Vector(values)) => {
+                self.write_vector(element, values, false)
+            }
+            _ => Err(TlError::TypeMismatch),
+        }
+    }
+
+    fn write_vector(
+        &mut self,
+        element: &TlType,
+        values: &[TlValue<'_>],
+        boxed: bool,
+    ) -> Result<(), TlError> {
+        self.enter()?;
+        let result = if boxed {
+            match self.write_u32(TL_VECTOR_CONSTRUCTOR_ID) {
+                Ok(()) => self.write_vector_body(element, values),
+                Err(error) => Err(error),
+            }
+        } else {
+            self.write_vector_body(element, values)
+        };
+        self.leave();
+        result
+    }
+
+    fn write_vector_body(
+        &mut self,
+        element: &TlType,
+        values: &[TlValue<'_>],
+    ) -> Result<(), TlError> {
+        self.write_vector_length(values.len())?;
+        for value in values {
+            self.write_value(element, value)?;
+        }
+        Ok(())
+    }
+
+    fn enter(&mut self) -> Result<(), TlError> {
+        if self.depth >= self.max_depth {
+            return Err(TlError::DepthExceeded);
+        }
+        self.depth = self.depth.checked_add(1).ok_or(TlError::DepthExceeded)?;
+        Ok(())
+    }
+
+    fn leave(&mut self) {
+        self.depth = self.depth.saturating_sub(1);
     }
 
     pub fn write_vector_length(&mut self, count: usize) -> Result<(), TlError> {
@@ -462,5 +693,164 @@ mod tests {
         assert_eq!(reserved.read_bytes(), Err(TlError::InvalidLength));
         let mut non_canonical = Reader::new(&[0xfe, 1, 0, 0, b'x', 0, 0, 0]);
         assert_eq!(non_canonical.read_bytes(), Err(TlError::InvalidLength));
+    }
+
+    #[test]
+    fn typed_primitives_round_trip() -> Result<(), TlError> {
+        let mut writer = Writer::new();
+        writer.write_value(&TlType::Int, &TlValue::Int(-42))?;
+        writer.write_value(&TlType::Long, &TlValue::Long(0x0102_0304_0506_0708))?;
+        writer.write_value(&TlType::Double, &TlValue::Double(1.5))?;
+        writer.write_value(&TlType::Int128, &TlValue::Int128([3; 16]))?;
+        writer.write_value(&TlType::Int256, &TlValue::Int256([4; 32]))?;
+        writer.write_value(&TlType::Bool, &TlValue::Bool(true))?;
+        writer.write_value(&TlType::Bool, &TlValue::Bool(false))?;
+        writer.write_value(
+            &TlType::String,
+            &TlValue::String(TlString::from_str("Telegram")),
+        )?;
+        writer.write_value(&TlType::Bytes, &TlValue::Bytes(b"raw"))?;
+        let bytes = writer.into_inner();
+        let mut reader = Reader::new(&bytes);
+        assert_eq!(reader.read_value(&TlType::Int)?, TlValue::Int(-42));
+        assert_eq!(
+            reader.read_value(&TlType::Long)?,
+            TlValue::Long(0x0102_0304_0506_0708)
+        );
+        assert_eq!(reader.read_value(&TlType::Double)?, TlValue::Double(1.5));
+        assert_eq!(reader.read_value(&TlType::Int128)?, TlValue::Int128([3; 16]));
+        assert_eq!(reader.read_value(&TlType::Int256)?, TlValue::Int256([4; 32]));
+        assert_eq!(reader.read_value(&TlType::Bool)?, TlValue::Bool(true));
+        assert_eq!(reader.read_value(&TlType::Bool)?, TlValue::Bool(false));
+        assert_eq!(
+            reader.read_value(&TlType::String)?,
+            TlValue::String(TlString::from_str("Telegram"))
+        );
+        assert_eq!(reader.read_value(&TlType::Bytes)?, TlValue::Bytes(b"raw"));
+        reader.finish()
+    }
+
+    #[test]
+    fn boxed_and_bare_vectors_have_distinct_wire_forms() -> Result<(), TlError> {
+        let value = TlValue::Vector(vec![TlValue::Int(1), TlValue::Int(-2)]);
+        let boxed_type = TlType::vector(TlType::Int);
+        let bare_type = TlType::bare_vector(TlType::Int);
+        let mut boxed_writer = Writer::new();
+        boxed_writer.write_value(&boxed_type, &value)?;
+        let boxed = boxed_writer.into_inner();
+        assert_eq!(&boxed[..4], &TL_VECTOR_CONSTRUCTOR_ID.to_le_bytes());
+        assert_eq!(&boxed[4..8], &2_i32.to_le_bytes());
+
+        let mut bare_writer = Writer::new();
+        bare_writer.write_value(&bare_type, &value)?;
+        let bare = bare_writer.into_inner();
+        assert_eq!(&bare[..4], &2_i32.to_le_bytes());
+        assert_ne!(&bare[..4], &TL_VECTOR_CONSTRUCTOR_ID.to_le_bytes());
+
+        let mut boxed_reader = Reader::new(&boxed);
+        assert_eq!(boxed_reader.read_value(&boxed_type)?, value);
+        boxed_reader.finish()?;
+        let mut bare_reader = Reader::new(&bare);
+        assert_eq!(bare_reader.read_value(&bare_type)?, value);
+        bare_reader.finish()
+    }
+
+    #[test]
+    fn bool_and_type_errors_fail_closed() -> Result<(), TlError> {
+        let mut writer = Writer::new();
+        writer.write_value(&TlType::Bool, &TlValue::Bool(true))?;
+        writer.write_value(&TlType::Bool, &TlValue::Bool(false))?;
+        let bytes = writer.into_inner();
+        let mut reader = Reader::new(&bytes);
+        assert_eq!(reader.read_value(&TlType::Bool)?, TlValue::Bool(true));
+        assert_eq!(reader.read_value(&TlType::Bool)?, TlValue::Bool(false));
+        reader.finish()?;
+
+        let invalid = 0x1234_5678_u32.to_le_bytes();
+        let mut invalid_reader = Reader::new(&invalid);
+        assert_eq!(
+            invalid_reader.read_value(&TlType::Bool),
+            Err(TlError::InvalidConstructor)
+        );
+        let mut writer = Writer::new();
+        assert_eq!(
+            writer.write_value(&TlType::Int, &TlValue::Long(1)),
+            Err(TlError::TypeMismatch)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn non_utf8_string_bytes_are_preserved() -> Result<(), TlError> {
+        let input = [0xff, b'a'];
+        let value = TlValue::String(TlString::new(&input));
+        let mut writer = Writer::new();
+        writer.write_value(&TlType::String, &value)?;
+        let bytes = writer.into_inner();
+        let mut reader = Reader::new(&bytes);
+        let decoded = reader.read_value(&TlType::String)?;
+        assert_eq!(decoded, value);
+        if let TlValue::String(string) = decoded {
+            assert_eq!(string.as_bytes(), &input);
+            assert_eq!(string.to_string_lossy(), "\u{fffd}a");
+        }
+        reader.finish()
+    }
+
+    #[test]
+    fn typed_vectors_enforce_depth_on_both_sides() -> Result<(), TlError> {
+        let nested_type = TlType::vector(TlType::vector(TlType::Int));
+        let value = TlValue::Vector(vec![TlValue::Vector(vec![TlValue::Int(1)])]);
+        let mut limited_writer = Writer::with_limits(1024, 1);
+        assert_eq!(
+            limited_writer.write_value(&nested_type, &value),
+            Err(TlError::DepthExceeded)
+        );
+
+        let mut writer = Writer::new();
+        writer.write_value(&nested_type, &value)?;
+        let bytes = writer.into_inner();
+        let mut limited_reader = Reader::with_limits(&bytes, 1024, 1);
+        assert_eq!(
+            limited_reader.read_value(&nested_type),
+            Err(TlError::DepthExceeded)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn generated_constructor_ids_round_trip_and_reject_unknown_names(
+    ) -> Result<(), TlError> {
+        let expected = generated_constructor_by_name("boolTrue")
+            .ok_or(TlError::InvalidConstructor)?;
+        let mut writer = Writer::new();
+        writer.write_constructor("boolTrue")?;
+        assert_eq!(writer.as_slice(), &0x9972_75b5_u32.to_le_bytes());
+        let bytes = writer.into_inner();
+        let mut reader = Reader::new(&bytes);
+        assert_eq!(reader.read_constructor()?, expected);
+        reader.finish()?;
+
+        let mut writer = Writer::new();
+        assert_eq!(
+            writer.write_constructor("not.aConstructor"),
+            Err(TlError::InvalidConstructor)
+        );
+        let unknown = 0x1234_5678_u32.to_le_bytes();
+        let mut reader = Reader::new(&unknown);
+        assert_eq!(reader.read_constructor(), Err(TlError::InvalidConstructor));
+
+        #[cfg(feature = "bot-worker")]
+        assert!(generated_constructor_by_name("upload.getFile").is_some());
+        #[cfg(feature = "drive-only")]
+        assert!(generated_constructor_by_name("auth.signIn").is_some());
+        #[cfg(feature = "chat-full")]
+        assert!(generated_constructor_by_name("messages.getDialogs").is_some());
+        #[cfg(all(feature = "bot-worker", feature = "drive-only"))]
+        assert!(
+            generated_constructor_by_name("upload.getFile").is_some()
+                && generated_constructor_by_name("auth.signIn").is_some()
+        );
+        Ok(())
     }
 }

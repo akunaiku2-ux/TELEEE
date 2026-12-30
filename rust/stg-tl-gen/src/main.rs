@@ -2,7 +2,7 @@ use std::str::FromStr;
 
 use stg_tl_gen::{
     CrcPolicy, Schema, SchemaProfile, diff_schemas_with_required_symbols, generate_registry,
-    parse_schema, transitive_closure, validate_layer,
+    parse_schema, profile_closure, validate_layer,
 };
 
 const USAGE: &str = "usage: stg-tl-gen profiles | layer N | profile NAME | validate SCHEMA... | generate-registry SCHEMA | diff OLD NEW [PROFILE [COMPANION...]] | closure PROFILE SCHEMA...";
@@ -68,8 +68,14 @@ fn run() -> Result<(), String> {
                 return Err(USAGE.to_string());
             }
             let profile = SchemaProfile::from_str(&rest[0]).map_err(|error| error.to_string())?;
+            if profile.includes_all_functions() {
+                println!("function * (all pinned functions)");
+            }
             for symbol in profile.required_symbols() {
-                println!("{symbol}");
+                println!("function {symbol}");
+            }
+            for symbol in profile.required_type_roots() {
+                println!("type {symbol}");
             }
             Ok(())
         }
@@ -101,9 +107,8 @@ fn run() -> Result<(), String> {
                 .map(|path| load_schema(path))
                 .collect::<Result<Vec<_>, _>>()?;
             let schema_refs: Vec<&Schema> = schemas.iter().collect();
-            let roots: &[&str] = profile.required_symbols();
             let definitions =
-                transitive_closure(&schema_refs, roots).map_err(|error| error.to_string())?;
+                profile_closure(&schema_refs, profile).map_err(|error| error.to_string())?;
             for definition in definitions {
                 println!(
                     "{} {}#{:08x}",

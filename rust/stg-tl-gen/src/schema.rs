@@ -910,7 +910,9 @@ fn matching_type_keys(
 /// Computes the transitive constructor closure for roots across one or more
 /// schemas. API and MTProto inputs should be supplied together when their type
 /// graphs refer to one another. All constructors with a referenced result type
-/// are included, not only a constructor whose name equals that result type.
+/// are included, not only a constructor whose name equals that result type. A
+/// root that names an abstract result type is expanded to all of its variants;
+/// exact function and constructor names retain their existing behavior.
 /// Each definition is scheduled once so dense graphs cannot duplicate queue work.
 pub fn transitive_closure<'a>(
     schemas: &[&'a Schema],
@@ -956,17 +958,31 @@ pub fn transitive_closure<'a>(
     for root in roots {
         let function_key = (Category::Function, (*root).to_string());
         let type_key = (Category::Type, (*root).to_string());
-        let key = if definitions.contains_key(&function_key) {
-            function_key
-        } else if definitions.contains_key(&type_key) {
-            type_key
-        } else {
+        if definitions.contains_key(&function_key) {
+            if seen.insert(function_key.clone()) {
+                queue.push_back(function_key);
+            }
+            continue;
+        }
+        if definitions.contains_key(&type_key) {
+            if seen.insert(type_key.clone()) {
+                queue.push_back(type_key);
+            }
+            continue;
+        }
+        // A root may name an abstract result type rather than one constructor.
+        // Expand it to every variant before traversing the graph. This is what
+        // keeps empty/forbidden and service-message variants in a profile.
+        let variants = by_result.get(*root).cloned().unwrap_or_default();
+        if variants.is_empty() {
             return Err(SchemaError::UnknownDefinition {
                 name: (*root).to_string(),
             });
-        };
-        if seen.insert(key.clone()) {
-            queue.push_back(key);
+        }
+        for key in variants {
+            if seen.insert(key.clone()) {
+                queue.push_back(key);
+            }
         }
     }
 
@@ -1082,6 +1098,152 @@ pub fn generate_registry(schema: &Schema) -> Result<String, SchemaError> {
         output.push_str("    },\n");
     }
     output.push_str("];\n");
+    Ok(output)
+}
+
+fn insert_metadata_definition<'a>(
+    definitions: &mut BTreeMap<DefinitionKey, &'a Definition>,
+    definition: &'a Definition,
+) -> Result<(), SchemaError> {
+    let key = (definition.category, definition.name.clone());
+    if let Some(previous) = definitions.get(&key) {
+        if !same_definition_semantics(previous, definition) {
+            return Err(SchemaError::DuplicateDefinition {
+                name: definition.name.clone(),
+            });
+        }
+        if definition.explicit_id && !previous.explicit_id {
+            definitions.insert(key, definition);
+        }
+    } else {
+        definitions.insert(key, definition);
+    }
+    Ok(())
+}
+
+/// Generates the small, no_std-compatible constructor metadata consumed by the
+/// runtime build script. This is intentionally not a typed field serializer:
+/// it records constructor identity and CRC while preserving the runtime's
+/// explicit primitive/vector codec boundary.
+pub fn generate_constructor_metadata<'a>(
+    schemas: &[&'a Schema],
+    profiles: &[SchemaProfile],
+    always: &[&str],
+) -> Result<String, SchemaError> {
+    for schema in schemas {
+        schema.validate(CrcPolicy::Pinned)?;
+    }
+    let mut definitions: BTreeMap<DefinitionKey, &'a Definition> = BTreeMap::new();
+    for name in always {
+        let mut found = false;
+        for schema in schemas {
+            for definition in &schema.definitions {
+                if definition.name.as_str() == *name {
+                    found = true;
+                    insert_metadata_definition(&mut definitions, definition)?;
+                }
+            }
+        }
+        if !found {
+            return Err(SchemaError::UnknownDefinition {
+                name: (*name).to_string(),
+            });
+        }
+    }
+    for profile in profiles {
+        for definition in crate::profile_closure(schemas, *profile)? {
+            insert_metadata_definition(&mut definitions, definition)?;
+        }
+    }
+
+    // A constructor ID is the wire lookup key. Silently choosing one of two
+    // different constructors would make decoding ambiguous.
+    let mut ids: BTreeMap<u32, &Definition> = BTreeMap::new();
+    for definition in definitions.values() {
+        if let Some(previous) = ids.insert(definition.id, definition) {
+            if previous.category != definition.category
+                || previous.name.as_str() != definition.name.as_str()
+            {
+                return Err(SchemaError::DuplicateConstructorId {
+                    id: definition.id,
+                    name: definition.name.clone(),
+                });
+            }
+        }
+    }
+
+    let mut profile_names: Vec<&str> = profiles.iter().map(|profile| profile.as_str()).collect();
+    profile_names.sort_unstable();
+    profile_names.dedup();
+    let mut output = String::from(
+        "// @generated by stg-tl-gen; do not edit.\n\
+         #[derive(Clone, Copy, Debug, Eq, PartialEq)]\n\
+         pub enum GeneratedCategory { Type, Function }\n\n\
+         #[derive(Clone, Copy, Debug, Eq, PartialEq)]\n\
+         pub struct GeneratedConstructor {\n\
+             pub category: GeneratedCategory,\n\
+             pub name: &'static str,\n\
+             pub id: u32,\n\
+             pub computed_id: u32,\n\
+             pub explicit_id: bool,\n\
+         }\n\n",
+    );
+    output.push_str(&format!(
+        "pub const GENERATED_CONSTRUCTOR_COUNT: usize = {};\n",
+        definitions.len()
+    ));
+    output.push_str(&format!(
+        "pub const GENERATED_PROFILE_COUNT: usize = {};\n",
+        profile_names.len()
+    ));
+    output.push_str("pub static GENERATED_PROFILES: &[&str] = &[");
+    for name in profile_names {
+        output.push_str(&format!(" \"{name}\","));
+    }
+    output.push_str(" ];\n\n");
+    output.push_str("pub static GENERATED_CONSTRUCTORS: &[GeneratedConstructor] = &[\n");
+    for definition in definitions.values() {
+        output.push_str("    GeneratedConstructor {\n");
+        output.push_str(&format!(
+            "        category: GeneratedCategory::{},\n",
+            definition.category.rust_variant()
+        ));
+        output.push_str(&format!(
+            "        name: \"{}\",\n",
+            rust_string(&definition.name)
+        ));
+        output.push_str(&format!("        id: 0x{:08x},\n", definition.id));
+        output.push_str(&format!(
+            "        computed_id: 0x{:08x},\n",
+            definition.computed_id
+        ));
+        output.push_str(&format!(
+            "        explicit_id: {},\n",
+            definition.explicit_id
+        ));
+        output.push_str("    },\n");
+    }
+    output.push_str("];\n\n");
+    output.push_str(
+        r#"pub fn generated_constructor_by_id(id: u32) -> Option<&'static GeneratedConstructor> {
+    for constructor in GENERATED_CONSTRUCTORS {
+        if constructor.id == id {
+            return Some(constructor);
+        }
+    }
+    None
+}
+
+pub fn generated_constructor_by_name(name: &str) -> Option<&'static GeneratedConstructor> {
+    for constructor in GENERATED_CONSTRUCTORS {
+        if constructor.name == name {
+            return Some(constructor);
+        }
+    }
+    None
+}
+"#,
+    );
     Ok(output)
 }
 
@@ -1423,6 +1585,21 @@ mod tests {
     }
 
     #[test]
+    fn constructor_metadata_is_deterministic_and_no_std_compatible() -> Result<(), SchemaError> {
+        let schema = parse_schema("alpha = Alpha;\nbeta = Beta;\n")?;
+        let first = generate_constructor_metadata(&[&schema], &[], &["alpha"])?;
+        let second = generate_constructor_metadata(&[&schema], &[], &["alpha"])?;
+        assert_eq!(first, second);
+        assert!(first.contains("pub enum GeneratedCategory"));
+        assert!(first.contains("name: \"alpha\""));
+        assert!(!first.contains("name: \"beta\""));
+        assert!(!first.contains("std::"));
+        assert!(first.contains("generated_constructor_by_id"));
+        assert!(first.contains("generated_constructor_by_name"));
+        Ok(())
+    }
+
+    #[test]
     fn layer_diff_reports_added_removed_and_changed() -> Result<(), SchemaError> {
         let old = parse_schema("// LAYER 236\nold = Old;\nsame value:int = Same;\n")?;
         let new = parse_schema("// LAYER 237\nnew = New;\nsame value:long = Same;\n")?;
@@ -1502,6 +1679,27 @@ mod tests {
     }
 
     #[test]
+    fn abstract_type_roots_include_all_variants() -> Result<(), SchemaError> {
+        let schema = parse_schema(
+            "int ? = Int;\ninputEmpty = Input;\ninputFull value:int = Input;\n",
+        )?;
+        let definitions = transitive_closure(&[&schema], &["Input"])?;
+        for name in ["inputEmpty", "inputFull", "int"] {
+            assert!(
+                definitions
+                    .iter()
+                    .any(|definition| definition.name.as_str() == name),
+                "missing constructor {name}"
+            );
+        }
+        assert!(matches!(
+            transitive_closure(&[&schema], &["Missing"]),
+            Err(SchemaError::UnknownDefinition { .. })
+        ));
+        Ok(())
+    }
+
+    #[test]
     fn transitive_closure_rejects_unknown_types() -> Result<(), SchemaError> {
         let schema = parse_schema("root value:Missing = Root;")?;
         let result = transitive_closure(&[&schema], &["root"]);
@@ -1528,6 +1726,33 @@ mod tests {
                         .iter()
                         .any(|definition| definition.name.as_str() == *symbol),
                     "missing root {symbol} for {profile}"
+                );
+            }
+            for symbol in profile.required_type_roots() {
+                assert!(
+                    first.iter().any(|definition| {
+                        definition.category == Category::Type
+                            && definition.result.as_str() == *symbol
+                    }),
+                    "missing abstract root {symbol} for {profile}"
+                );
+            }
+        }
+
+        let chat_full = profile_closure(&[&api, &mtproto], SchemaProfile::ChatFull)?;
+        for schema in [&api, &mtproto] {
+            for definition in schema
+                .definitions
+                .iter()
+                .filter(|definition| definition.category == Category::Function)
+            {
+                assert!(
+                    chat_full.iter().any(|candidate| {
+                        candidate.category == Category::Function
+                            && candidate.name.as_str() == definition.name.as_str()
+                    }),
+                    "chat-full omitted function {}",
+                    definition.name
                 );
             }
         }

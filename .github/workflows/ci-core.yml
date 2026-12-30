@@ -49,6 +49,15 @@ jobs:
         continue-on-error: true
         working-directory: rust
         run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo test --workspace --locked
+      - id: tl_profiles
+        continue-on-error: true
+        working-directory: rust
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" bash -c '
+          set -e
+          for features in bot-worker drive-only chat-full bot-worker,drive-only; do
+            cargo test -p stg-tl --no-default-features --features "$features" --locked
+          done
+        '
       - id: surrealkv_hash_compat
         working-directory: rust
         env:
@@ -113,6 +122,7 @@ jobs:
             "${{ steps.fmt_check.outcome }}" \
             "${{ steps.clippy_check.outcome }}" \
             "${{ steps.test_check.outcome }}" \
+            "${{ steps.tl_profiles.outcome }}" \
             "${{ steps.surrealkv_hash_compat.outcome }}" \
             "${{ steps.torrent_fetch.outcome }}" \
             "${{ steps.torrent_test.outcome }}" \
@@ -213,5 +223,10 @@ jobs:
           for crate in stg-tl stg-wire stg-pqc stg-store-api; do
             echo "=== $crate ==="
             cargo build -p "$crate" --target thumbv7em-none-eabi --locked || status=1
+          done
+          for features in bot-worker drive-only chat-full bot-worker,drive-only; do
+            echo "=== stg-tl features: $features ==="
+            cargo build -p stg-tl --no-default-features --features "$features" \
+              --target thumbv7em-none-eabi --locked || status=1
           done
           exit "$status"
