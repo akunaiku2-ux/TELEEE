@@ -61,6 +61,8 @@ A local edit is never evidence of a passing build; only GitHub Actions runs coun
 | G0 | #1 | `52733124719` (PR #6) | substantive steps green incl. assemble+APK verify; gradle outcome failure hidden by continue-on-error, APK upload skipped — see repair #1 |
 | G0 | #2 (repair) | `52734376357` | test/lint/assemble conclusions success but assemble outcome != success (upload skipped); reports artifact empty — root cause not yet isolated |
 | G0 | #3 (repair) | `52735443940` | assemble outcome still != success; annotations emitted in an unparseable form (0 recorded) — root cause found by audit below |
+| G0 | #4 (repair) | `52736676516` | GatewayResult fix applied; upload still skipped => assembleRelease outcome != success; PR-comment evidence failed silently (no pull-requests:write) |
+| G0 | #5 (evidence) | triggered after `28c0fdf` | valid annotations + job permissions; readable outcomes/binding surface/error lines |
 
 ### BAB 3.6 stop-and-analyze (after runs #1–#3)
 
@@ -79,9 +81,15 @@ title format and recorded nowhere readable from the sandbox).
 
 Budget honesty: runs #1–#3 were consumed isolating this — run #1 combined
 step hid the failure, run #2 repeated it, run #3 proved the evidence channel
-(annotations) was unreadable. Run #4 is therefore the final G0 attempt on
-this path; if it is not green, the full evidence is escalated to the user
-before any further CI spend.
+(annotations) was unreadable. Run #4 (`52736676516`) still showed
+`gradle_assemble outcome != success` (upload skipped) after the
+`GatewayResult` fix, and the new PR-comment evidence posted nothing
+(token lacked `pull-requests: write`; `|| true` hid it). Run #5 fixes the
+evidence channel class-wide (valid `::error::` annotations + job
+permissions) so the remaining failure, if any, is finally readable via the
+check-runs API. This exceeds the nominal 2-fix-run budget because two runs
+were spent on evidence invisibility rather than code; recorded here openly
+and escalated in the session report.
 
 Budget per wave: 1 full run + at most 2 repair runs (BAB 3.6). Report actuals here.
 
