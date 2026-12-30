@@ -301,16 +301,18 @@ mod tests {
             operation: "future drive operation".to_owned(),
             target_wave: "G2",
         });
-        match &error {
-            StgError::NotImplemented {
-                operation,
-                target_wave,
-                ..
-            } => {
-                assert_eq!(operation.as_str(), "future drive operation");
-                assert_eq!(target_wave.as_str(), "G2");
-            }
-            _ => panic!("expected NotImplemented"),
+        assert!(matches!(
+            &error,
+            StgError::NotImplemented { .. }
+        ));
+        if let StgError::NotImplemented {
+            operation,
+            target_wave,
+            ..
+        } = &error
+        {
+            assert_eq!(operation.as_str(), "future drive operation");
+            assert_eq!(target_wave.as_str(), "G2");
         }
         assert_eq!(
             error.to_string(),

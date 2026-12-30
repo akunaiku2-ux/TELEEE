@@ -13,7 +13,7 @@ Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-r
 
 ## G0 — Contract and toolchain foundation
 
-**State: G0 contract `0.3.0` — source and static-review checkpoint; exact-head CI evidence is recorded in Status Board #2; AGENT-UI confirmation and tag compliance remain open. Historical `core-contract-v0.1.0` at `7fcc9eb` was published prematurely and its target contains a forbidden AI co-author trailer. Do not use or move that tag.**
+**State: G0 contract `0.3.0` — source and static-review checkpoint; exact-head CI evidence is recorded in Status Board #2; the user reports AGENT-UI has started; explicit mapping confirmation and tag compliance remain open. Historical `core-contract-v0.1.0` at `7fcc9eb` was published prematurely and its target contains a forbidden AI co-author trailer. Do not use or move that tag.**
 
 ### G0 contract 0.3.0 — 2026-12-29 UTC
 

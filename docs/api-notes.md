@@ -72,5 +72,5 @@ sementara yang pernah dipakai telah dihapus.
 Code head `877c3d1` telah lulus host/Android, graph fitur transitif, advisory,
 lisensi, binding Kotlin, dan alignment pada run `52722135756`/`52722135748`; hasil
 ini historis dan tidak memverifikasi kontrak 0.3.0. Exact-head 0.3.0 dan binding Kotlin
-baru dicatat di Status Board #2/PR #5; AGENT-UI confirmation, live Test DC, dan
-perangkat fisik tetap terbuka atau belum dilakukan.
+baru dicatat di Status Board #2/PR #5; pengguna melaporkan AGENT-UI telah dijalankan,
+tetapi konfirmasi pemetaan, live Test DC, dan perangkat fisik tetap terbuka atau belum dilakukan.

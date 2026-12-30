@@ -1,8 +1,8 @@
 # Kontrak UniFFI `stg-ffi` — G0 0.3.0
 
 Status: **G0 contract 0.3.0 candidate — source/static review; binding/Android
-exact-head CI evidence is tracked in Status Board #2; AGENT-UI confirmation and tag
-remain open; bukan GitHub Release**.
+exact-head CI evidence is tracked in Status Board #2; user reports AGENT-UI started,
+but explicit mapping confirmation and tag remain open; bukan GitHub Release**.
 Tanggal: 2026-12-29 UTC. UniFFI dikunci pada `0.32.2` untuk runtime `stg-ffi` dan
 generator `stg-uniffi-bindgen`. Target hanya `arm64-v8a` /
 `aarch64-linux-android`, API 26.

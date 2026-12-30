@@ -1,6 +1,6 @@
 # Self-review G0 — BAB 28
 
-Tanggal: 2026-12-29 UTC; review kontrak 0.3.0: 2026-12-29 UTC. Status: **G0 0.3.0 static-review checkpoint; exact-head CI evidence is tracked in Status Board #2; AGENT-UI confirmation and tag remain open.** Historical `core-contract-v0.1.0` was published prematurely at `7fcc9eb` and its target contains a forbidden AI co-author trailer; it remains non-compliant and must not be used or moved.
+Tanggal: 2026-12-29 UTC; review kontrak 0.3.0: 2026-12-29 UTC. Status: **G0 0.3.0 static-review checkpoint; exact-head CI evidence is tracked in Status Board #2; user reports AGENT-UI started; explicit mapping confirmation and tag remain open.** Historical `core-contract-v0.1.0` was published prematurely at `7fcc9eb` and its target contains a forbidden AI co-author trailer; it remains non-compliant and must not be used or moved.
 
 > Bagian riwayat di bawah mempertahankan bukti checkpoint sebelumnya. Checkbox pada
 > bagian tersebut tidak mengklaim bahwa head kontrak 0.3.0 telah lulus CI; hasil
@@ -35,7 +35,11 @@ Tanggal: 2026-12-29 UTC; review kontrak 0.3.0: 2026-12-29 UTC. Status: **G0 0.3.
 
 ## 28.4 Kebersihan
 
-- [x] Scan tidak menemukan `unwrap`, `expect`, `todo!`, `unimplemented!`, `panic!`, atau `dbg!`.
+- [x] Scan non-vendor untuk cakupan G0 (`stg-core`, `stg-ffi`, dan stub G1/G2/G3)
+  tidak menemukan `todo!`, `unimplemented!`, `panic!`, `unwrap`, `expect`, atau
+  `dbg!`. Test-only `unwrap`/`expect` pada crate G1/G2 (`stg-tl`, `stg-store`)
+  dicatat untuk review gelombang tersebut; tidak ada klaim bahwa seluruh tree
+  non-vendor bebas dari macro tersebut.
 - [x] Delimiter Rust dan parse TOML/YAML/Python lulus secara statis.
 - [x] Tidak ada file `app-android/**`, UI inventory, design system, atau ADR 0100+ yang diubah.
 - [x] Referensi eksternal hanya digunakan sebagai studi banding/provenance.

@@ -1,7 +1,8 @@
 # Kontrak `stg-core` — G0 0.3.0
 
 Status: **G0 contract 0.3.0 candidate — source/static review; exact-head CI evidence
-is tracked in Status Board #2; AGENT-UI confirmation and tag remain open; bukan
+is tracked in Status Board #2; user reports AGENT-UI started, but explicit mapping
+confirmation and tag remain open; bukan
 GitHub Release**.
 Tanggal: 2026-12-29 UTC. Versi kontrak: `0.3.0`; brand: `TELEEE`;
 applicationId: `io.github.akunaiku2ux.teleee`; Rust: `1.89.0`; TL pin: `237`;

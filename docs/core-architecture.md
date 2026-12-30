@@ -1,6 +1,6 @@
 # Arsitektur core TELEEE — G0
 
-Status: **G0 contract 0.3.0 candidate — static-review checkpoint; exact-head CI evidence is tracked in Status Board #2; AGENT-UI confirmation and tag remain open**.
+Status: **G0 contract 0.3.0 candidate — static-review checkpoint; exact-head CI evidence is tracked in Status Board #2; user reports AGENT-UI started; explicit mapping confirmation and tag remain open**.
 Dokumen ini menjelaskan batas tanggung jawab, bukan menyatakan seluruh fitur master prompt selesai.
 
 ## DAG 19 crate

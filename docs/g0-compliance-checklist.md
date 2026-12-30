@@ -1,7 +1,8 @@
 # Checklist kepatuhan G0 — kontrak 0.3.0
 
 Status: **G0 0.3.0 — source/contract review; exact-head CI evidence is tracked in
-Status Board #2; AGENT-UI confirmation and contract tag remain open.**
+Status Board #2; user reports AGENT-UI started, but explicit mapping
+confirmation and contract tag remain open.**
 Tanggal: 2026-12-29 UTC.
 
 Checklist ini mendefinisikan gerbang dan lokasi bukti. `REVIEWED` hanya berarti
@@ -22,7 +23,7 @@ ada Run ID historis yang boleh dipindahkan ke head 0.3.0.
 | G0-A06 | Primitive/scaffold/future dibedakan | Kolom status setiap tabel API | REVIEWED |
 | G0-A07 | Setiap future stub eksplisit `NotImplemented`, operation, target wave | `stg-chat` G3; `stg-downloader`/`stg-stream` G2; `stg-lab`/`stg-probe` G1; core/FFI | REVIEWED; CI-EVIDENCE: Status Board #2 |
 | G0-A08 | Rich error mempertahankan code/retry/action/seconds/operation/target_wave | `stg-core`, `stg-ffi` unit tests; generated Kotlin metadata | REVIEWED; CI-EVIDENCE: Status Board #2 |
-| G0-A09 | Handoff kepada AGENT-UI sebelum breaking change | Issue #4 dan `contract-change`; konfirmasi UI belum ada | OPEN-UI |
+| G0-A09 | Handoff kepada AGENT-UI sebelum breaking change | Issue #4 dan `contract-change`; pengguna melaporkan UI telah dijalankan, konfirmasi pemetaan belum tercatat | OPEN-UI |
 | G0-A10 | Lockfile reproducible dan verifikasi lock | `.github/scripts/verify_lockfile.py`; `rust/Cargo.lock`; CI | CI-EVIDENCE: Status Board #2 |
 
 ## B. Verifikasi host dan supply chain
@@ -70,7 +71,7 @@ ada Run ID historis yang boleh dipindahkan ke head 0.3.0.
 | G0-E02 | README/CHANGELOG/progress tidak memuat status usang atau klaim palsu | Dokumen status; referensi historis diberi label | REVIEWED |
 | G0-E03 | Commit tanpa hook/co-author AI, tanpa `[skip ci]` untuk pembuktian final | Commit final/PR #5; CI exact head | See PR #5 and Status Board #2 |
 | G0-E04 | Core, supply-chain, no_std, Android exact-head sukses | API GitHub Actions berdasarkan SHA | CI-EVIDENCE: Status Board #2 |
-| G0-E05 | Tag baru hanya setelah CI, binding Kotlin, dan konfirmasi AGENT-UI lulus | Tag kontrak baru; tag lama tidak dipindahkan | OPEN-UI; tag belum diterbitkan |
+| G0-E05 | Tag baru hanya setelah CI, binding Kotlin, dan konfirmasi AGENT-UI lulus | Tag kontrak baru; tag lama tidak dipindahkan | OPEN-UI: konfirmasi pemetaan belum tercatat; tag belum diterbitkan |
 | G0-E06 | GitHub Release | Belum dibuat; bukan klaim G0 tanpa tindakan eksplisit | OPEN-EXTERNAL |
 | G0-E07 | Live Test DC dan perangkat fisik | Belum dijalankan; `NotImplemented { operation, target_wave = G1 }` | OPEN-EXTERNAL; bukan klaim G0 selesai |
 

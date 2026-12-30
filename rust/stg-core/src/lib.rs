@@ -348,15 +348,17 @@ mod tests {
             operation: "future drive operation".to_owned(),
             target_wave: "G2",
         };
-        match &error {
-            CoreError::NotImplemented {
-                operation,
-                target_wave,
-            } => {
-                assert_eq!(operation.as_str(), "future drive operation");
-                assert_eq!(*target_wave, "G2");
-            }
-            _ => panic!("expected NotImplemented"),
+        assert!(matches!(
+            &error,
+            CoreError::NotImplemented { .. }
+        ));
+        if let CoreError::NotImplemented {
+            operation,
+            target_wave,
+        } = &error
+        {
+            assert_eq!(operation.as_str(), "future drive operation");
+            assert_eq!(*target_wave, "G2");
         }
         assert_eq!(error.info().code, ErrorCode::NotImplemented);
     }
