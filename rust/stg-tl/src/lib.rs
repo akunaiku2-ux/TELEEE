@@ -14,9 +14,14 @@ pub mod generated {
     include!(concat!(env!("OUT_DIR"), "/tl_constructors.rs"));
 }
 
+mod typed;
+
 pub use generated::{
-    GeneratedConstructor, generated_constructor_by_id, generated_constructor_by_name,
+    GeneratedCategory, GeneratedConstructor, GeneratedParameter, GeneratedParameterKind,
+    GeneratedType, GeneratedTypeKind, GeneratedWireKind, generated_constructor_by_id,
+    generated_constructor_by_name, generated_type,
 };
+pub use typed::{TlField, TlGenerics, TlObject};
 
 use alloc::boxed::Box;
 use alloc::string::String;
@@ -44,6 +49,17 @@ pub enum TlError {
     DepthExceeded,
     InvalidConstructor,
     TypeMismatch,
+    MissingField,
+    UnknownField,
+    DuplicateField,
+    MissingGeneric,
+    InvalidGeneric,
+    FlagMismatch,
+    IncompleteFlagGroup,
+    UnknownFlagBits,
+    InvalidRepeatLength,
+    InvalidResultType,
+    UnsupportedType,
 }
 
 impl fmt::Display for TlError {
@@ -61,6 +77,17 @@ impl fmt::Display for TlError {
             Self::DepthExceeded => "TL nesting depth limit exceeded",
             Self::InvalidConstructor => "unexpected TL constructor ID",
             Self::TypeMismatch => "TL value does not match the requested type",
+            Self::MissingField => "required TL constructor field is missing",
+            Self::UnknownField => "unknown TL constructor field",
+            Self::DuplicateField => "duplicate TL constructor field",
+            Self::MissingGeneric => "TL generic type binding is missing",
+            Self::InvalidGeneric => "TL generic type binding is invalid",
+            Self::FlagMismatch => "TL conditional field has no matching flags word",
+            Self::IncompleteFlagGroup => "TL flag presence group is incomplete",
+            Self::UnknownFlagBits => "TL flags word contains undeclared bits",
+            Self::InvalidRepeatLength => "TL repeated value has the wrong length",
+            Self::InvalidResultType => "TL constructor result does not match the requested type",
+            Self::UnsupportedType => "TL type is not supported by this codec",
         };
         f.write_str(text)
     }
@@ -79,10 +106,15 @@ pub enum TlType {
     Int128,
     Int256,
     Bool,
+    True,
     String,
     Bytes,
     Vector(Box<TlType>),
     BareVector(Box<TlType>),
+    Named(String),
+    Generic(String),
+    Repeat(usize, Box<TlType>),
+    Object,
 }
 
 impl TlType {
@@ -93,11 +125,23 @@ impl TlType {
     pub fn bare_vector(element: Self) -> Self {
         Self::BareVector(Box::new(element))
     }
+
+    pub fn named(name: impl Into<String>) -> Self {
+        Self::Named(name.into())
+    }
+
+    pub fn generic(name: impl Into<String>) -> Self {
+        Self::Generic(name.into())
+    }
+
+    pub fn repeat(count: usize, element: Self) -> Self {
+        Self::Repeat(count, Box::new(element))
+    }
 }
 
 /// A typed value used by `Reader::read_value` and `Writer::write_value`.
 /// Strings retain their original bytes, including non-UTF-8 input.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub enum TlValue<'a> {
     Int(i32),
     Long(i64),
@@ -105,14 +149,40 @@ pub enum TlValue<'a> {
     Int128([u8; 16]),
     Int256([u8; 32]),
     Bool(bool),
+    True,
     String(TlString<'a>),
     Bytes(&'a [u8]),
     Vector(Vec<TlValue<'a>>),
+    Object(TlObject<'a>),
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub struct TlString<'a> {
     bytes: &'a [u8],
+}
+
+impl fmt::Debug for TlString<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("TlString(<redacted>)")
+    }
+}
+
+impl fmt::Debug for TlValue<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Int(value) => formatter.debug_tuple("Int").field(value).finish(),
+            Self::Long(value) => formatter.debug_tuple("Long").field(value).finish(),
+            Self::Double(value) => formatter.debug_tuple("Double").field(value).finish(),
+            Self::Int128(_) => formatter.write_str("Int128(<redacted>)"),
+            Self::Int256(_) => formatter.write_str("Int256(<redacted>)"),
+            Self::Bool(value) => formatter.debug_tuple("Bool").field(value).finish(),
+            Self::True => formatter.write_str("True"),
+            Self::String(_) => formatter.write_str("String(<redacted>)"),
+            Self::Bytes(_) => formatter.write_str("Bytes(<redacted>)"),
+            Self::Vector(values) => formatter.debug_tuple("Vector").field(values).finish(),
+            Self::Object(object) => formatter.debug_tuple("Object").field(object).finish(),
+        }
+    }
 }
 
 impl<'a> TlString<'a> {
@@ -321,10 +391,14 @@ impl<'a> Reader<'a> {
                 TL_BOOL_FALSE_CONSTRUCTOR_ID => Ok(TlValue::Bool(false)),
                 _ => Err(TlError::InvalidConstructor),
             },
+            TlType::True => Ok(TlValue::True),
             TlType::String => self.read_string().map(TlValue::String),
             TlType::Bytes => self.read_bytes().map(TlValue::Bytes),
             TlType::Vector(element) => self.read_vector(element, true).map(TlValue::Vector),
             TlType::BareVector(element) => self.read_vector(element, false).map(TlValue::Vector),
+            TlType::Named(_) | TlType::Generic(_) | TlType::Repeat(_, _) | TlType::Object => {
+                self.read_value_with_generics(ty, &TlGenerics::new())
+            }
         }
     }
 
@@ -420,6 +494,10 @@ impl Writer {
 
     pub fn into_inner(self) -> Vec<u8> {
         self.output
+    }
+
+    pub(crate) fn truncate(&mut self, len: usize) {
+        self.output.truncate(len);
     }
 
     fn reserve(&mut self, additional: usize) -> Result<(), TlError> {
@@ -534,6 +612,7 @@ impl Writer {
                 };
                 self.write_u32(id)
             }
+            (TlType::True, TlValue::True) => Ok(()),
             (TlType::String, TlValue::String(value)) => self.write_bytes(value.as_bytes()),
             (TlType::Bytes, TlValue::Bytes(value)) => self.write_bytes(value),
             (TlType::Vector(element), TlValue::Vector(values)) => {
@@ -541,6 +620,9 @@ impl Writer {
             }
             (TlType::BareVector(element), TlValue::Vector(values)) => {
                 self.write_vector(element, values, false)
+            }
+            (TlType::Named(_) | TlType::Generic(_) | TlType::Repeat(_, _) | TlType::Object, _) => {
+                self.write_value_with_generics(ty, value, &TlGenerics::new())
             }
             _ => Err(TlError::TypeMismatch),
         }
@@ -577,7 +659,7 @@ impl Writer {
         Ok(())
     }
 
-    fn enter(&mut self) -> Result<(), TlError> {
+    pub(crate) fn enter(&mut self) -> Result<(), TlError> {
         if self.depth >= self.max_depth {
             return Err(TlError::DepthExceeded);
         }
@@ -585,7 +667,7 @@ impl Writer {
         Ok(())
     }
 
-    fn leave(&mut self) {
+    pub(crate) fn leave(&mut self) {
         self.depth = self.depth.saturating_sub(1);
     }
 

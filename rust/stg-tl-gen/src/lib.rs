@@ -2,6 +2,7 @@
 
 //! Host-side schema profile, parser, validator, and generator types for G1.
 
+mod metadata;
 mod schema;
 
 pub use schema::{
@@ -43,6 +44,14 @@ impl SchemaProfile {
             Self::BotWorker => &[
                 "req_pq_multi",
                 "req_DH_params",
+                "req_pq",
+                "set_client_DH_params",
+                "destroy_auth_key",
+                "invokeAfterMsg",
+                "invokeAfterMsgs",
+                "initConnection",
+                "invokeWithLayer",
+                "invokeWithoutUpdates",
                 "upload.saveFilePart",
                 "upload.saveBigFilePart",
                 "upload.getFile",
@@ -55,6 +64,14 @@ impl SchemaProfile {
             Self::DriveOnly => &[
                 "req_pq_multi",
                 "req_DH_params",
+                "req_pq",
+                "set_client_DH_params",
+                "destroy_auth_key",
+                "invokeAfterMsg",
+                "invokeAfterMsgs",
+                "initConnection",
+                "invokeWithLayer",
+                "invokeWithoutUpdates",
                 "upload.saveFilePart",
                 "upload.saveBigFilePart",
                 "upload.getFile",
@@ -112,6 +129,14 @@ impl SchemaProfile {
             Self::ChatFull => &[
                 "req_pq_multi",
                 "req_DH_params",
+                "req_pq",
+                "set_client_DH_params",
+                "destroy_auth_key",
+                "invokeAfterMsg",
+                "invokeAfterMsgs",
+                "initConnection",
+                "invokeWithLayer",
+                "invokeWithoutUpdates",
                 "upload.saveFilePart",
                 "upload.saveBigFilePart",
                 "upload.getFile",
