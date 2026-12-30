@@ -67,7 +67,8 @@ A local edit is never evidence of a passing build; only GitHub Actions runs coun
 | G0 | #7 (wrapper-isolation) | `52739856857` | Gradle 9 wrapper task requires a settings file even in an empty dir ("does not contain a Gradle build"); evidence context capture now works (full error body visible) |
 | G0 | #8 (wrapper-fix) | `52740860325` | wrapper still missing: step kept `working-directory: app-android` while cp destinations were `app-android/...` => copied into app-android/app-android/. sdk platforms android-37.0/37.1 present. |
 | G0 | #9 (no-wrapper) | `52742051301` | Gradle runs now. True error: applying `com.android.application` 9.4.1 fails at `com.android.internal.version-check` (Gradle 9.4.1 / JDK 17.0.21 / embedded Kotlin 2.3.0). SDK platforms 37.0+37.1 present. |
-| G0 | #10 (jdk21) | triggered after `10dce5d` | setup-java 21 (AGP 9.4.1 version-check likely requires newer JDK; bytecode target remains 17) + wider error context |
+| G0 | #10 (jdk21) | `52743221782` | JDK 21.0.13 confirmed; version-check STILL fails (same 3-line block). Root cause line (Caused by:) not yet captured. |
+| G0 | #11 (evidence+kotlin) | triggered after `1ef2a53` | capture Caused-by chains; kotlin catalog 2.2.10 -> 2.3.0 (matches Gradle 9.4.1 embedded Kotlin) |
 
 Root-cause note (run #5 evidence): the Gradle steps never executed —
 exit 127 (command not found) in all four, zero report files, no APK.
