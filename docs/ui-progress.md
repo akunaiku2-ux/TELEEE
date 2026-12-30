@@ -64,7 +64,8 @@ A local edit is never evidence of a passing build; only GitHub Actions runs coun
 | G0 | #4 (repair) | `52736676516` | GatewayResult fix applied; upload still skipped => assembleRelease outcome != success; PR-comment evidence failed silently (no pull-requests:write) |
 | G0 | #5 (evidence) | `52738014300` | annotations readable: wrapper OK?, test/lint/asmDebug/asmRelease ALL failure, exit 127 x4, 0 report files, no APK; UniFFI bindings generated fine (StgEngine, uniffi.stg_ffi) => gradlew never existed => `gradle wrapper` failed at project configuration |
 | G0 | #6 (config) | `52738911051` | wrapper=failure confirmed (BUILD FAILED 38s at configuration); gradlew absent => 127 cascade. Error body not yet captured. Script fixes alone insufficient. |
-| G0 | #7 (wrapper-isolation) | triggered after `0a8537f` | generate wrapper in empty temp dir (config-independent) + evidence captures full "What went wrong" context |
+| G0 | #7 (wrapper-isolation) | `52739856857` | Gradle 9 wrapper task requires a settings file even in an empty dir ("does not contain a Gradle build"); evidence context capture now works (full error body visible) |
+| G0 | #8 (wrapper-fix) | triggered after `3265217` | touch empty settings for wrapper gen; real builds then surface the true configuration error with full context |
 
 Root-cause note (run #5 evidence): the Gradle steps never executed —
 exit 127 (command not found) in all four, zero report files, no APK.

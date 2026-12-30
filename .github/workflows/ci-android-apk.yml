@@ -106,6 +106,7 @@ jobs:
           set -o pipefail
           GEN_DIR="$RUNNER_TEMP/wrappergen"
           mkdir -p "$GEN_DIR"
+          touch "$GEN_DIR/settings.gradle.kts"
           (cd "$GEN_DIR" && gradle wrapper --gradle-version 9.4.1 --distribution-type bin) 2>&1 | tee "$GITHUB_WORKSPACE/gradle-wrapper.log"
           cp "$GEN_DIR/gradlew" "$GEN_DIR/gradlew.bat" app-android/
           mkdir -p app-android/gradle/wrapper
@@ -218,6 +219,7 @@ jobs:
             grep -E "Could not|Failed to|Unresolved|error:" "$wlog" | head -6 | while IFS= read -r line; do emit "wrapper-log: $line"; done
           done
           GEN="$(find app-android/app/build/generated/source/uniffi -name '*.kt' -print -quit)"
+          emit "sdk-platforms: $(ls "$ANDROID_HOME/platforms" 2>&1 | tr '\n' ' ')"
           emit "generated-bindings: ${GEN:-NOT-FOUND}"
           if [ -n "$GEN" ]; then
             grep -E "^package |sealed class|class Stg|fun (initialize|shutdown|state|versionInfo|selfCheck)" "$GEN" | head -12 | while IFS= read -r line; do emit "binding: $line"; done
