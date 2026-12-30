@@ -132,6 +132,23 @@ fn is_bare_named_type(name: &str) -> bool {
         .is_some_and(|character| character.is_ascii_lowercase())
 }
 
+/// Returns the unique exact constructor name, rejecting ambiguous registry
+/// entries instead of letting a later fallback hide the ambiguity.
+fn exact_constructor_by_name(
+    name: &str,
+) -> Result<Option<&'static GeneratedConstructor>, TlError> {
+    let mut found = None;
+    for constructor in GENERATED_CONSTRUCTORS {
+        if constructor.name == name {
+            if found.is_some() {
+                return Err(TlError::UnsupportedType);
+            }
+            found = Some(constructor);
+        }
+    }
+    Ok(found)
+}
+
 /// Resolves the constructor implied by a bare type name. Lowercase names
 /// normally denote their exact constructor; `%Type` is the explicit form for
 /// the bare body of a single-constructor boxed type. Ambiguous abstract types
@@ -140,7 +157,7 @@ fn resolve_bare_constructor(
     name: &str,
     generics: &TlGenerics,
 ) -> Result<&'static GeneratedConstructor, TlError> {
-    if let Some(constructor) = generated_constructor_by_name(name) {
+    if let Some(constructor) = exact_constructor_by_name(name)? {
         if constructor.category != GeneratedCategory::Type {
             return Err(TlError::InvalidResultType);
         }
@@ -165,7 +182,7 @@ fn bare_constructor_by_name(
     name: &str,
     generics: &TlGenerics,
 ) -> Result<&'static GeneratedConstructor, TlError> {
-    match generated_constructor_by_name(name) {
+    match exact_constructor_by_name(name)? {
         Some(constructor) => Ok(constructor),
         None => resolve_bare_constructor(name, generics),
     }
@@ -2095,6 +2112,35 @@ mod tests {
         assert_eq!(
             writer.write_value_with_generics(&ty, &wrong, &generics),
             Err(TlError::InvalidResultType)
+        );
+        assert!(writer.as_slice().is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn explicit_bare_types_are_unique_and_fail_closed() -> Result<(), TlError> {
+        let salt = TlObject::new(constructor("future_salt"))
+            .with_field("valid_since", TlValue::Int(10))
+            .with_field("valid_until", TlValue::Int(20))
+            .with_field("salt", TlValue::Long(30));
+        let bare = TlType::named("%FutureSalt");
+        let mut writer = Writer::new();
+        writer.write_value(&bare, &TlValue::Object(salt.clone()))?;
+        let mut body = Writer::new();
+        body.write_object_body(&salt)?;
+        assert_eq!(writer.as_slice(), body.as_slice());
+        let mut reader = Reader::new(writer.as_slice());
+        assert_eq!(reader.read_value(&bare)?, TlValue::Object(salt));
+        reader.finish()?;
+
+        let ambiguous = TlType::named("%IpPort");
+        let mut writer = Writer::new();
+        assert_eq!(
+            writer.write_value(
+                &ambiguous,
+                &TlValue::Object(TlObject::new(constructor("ipPort"))),
+            ),
+            Err(TlError::UnsupportedType)
         );
         assert!(writer.as_slice().is_empty());
         Ok(())
