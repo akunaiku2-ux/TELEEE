@@ -144,3 +144,8 @@ Budget per wave: 1 full run + at most 2 repair runs (BAB 3.6). Report actuals he
 - Static audits and the gate self-test are source checks only. Exact-head CI
   for the resulting commit is still required; no compile, physical-device,
   live Test DC, R8/JNA release, GitHub Release, or G1–G5 result is claimed here.
+- Repair after exact-head APK run `52757927802` (**FAILURE**): removed two
+  stray braces at the end of `AuthScreen.kt`, moved all three suspend
+  `setClipEntry` calls into `rememberCoroutineScope` coroutines, and added
+  Gradle logs to the CI evidence artifact. The repair requires a new exact-head
+  batch; the failed run is not presented as a passing result.

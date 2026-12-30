@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,6 +70,7 @@ import io.github.akunaiku2ux.teleee.ui.components.PillKind
 import io.github.akunaiku2ux.teleee.ui.navigation.Routes
 import io.github.akunaiku2ux.teleee.viewmodel.TeleeeViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -279,6 +281,7 @@ private fun QuotaChips(vm: TeleeeViewModel) {
 fun SecurityScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
     val prefs by vm.prefsUi.collectAsState()
     val clipboard = LocalClipboard.current
+    val clipboardScope = rememberCoroutineScope()
     var exported by remember { mutableStateOf(false) }
     SubScreenScaffold(title = stringResource(R.string.security_title), onBack = onBack) {
         ToggleRow(
@@ -301,8 +304,10 @@ fun SecurityScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
         )
         Button(
             onClick = {
-                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("TELEEE", vm.buildRedactedConfig())))
-                exported = true
+                clipboardScope.launch {
+                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("TELEEE", vm.buildRedactedConfig())))
+                    exported = true
+                }
             },
             modifier = Modifier.fillMaxWidth(),
         ) { Text(stringResource(R.string.security_export_config)) }

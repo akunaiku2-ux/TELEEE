@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import android.content.ClipData
 import androidx.compose.ui.platform.ClipEntry
@@ -49,6 +50,7 @@ import io.github.akunaiku2ux.teleee.ui.screens.StorageScreen
 import io.github.akunaiku2ux.teleee.ui.screens.TransfersScreen
 import io.github.akunaiku2ux.teleee.ui.theme.TeleeeTheme
 import io.github.akunaiku2ux.teleee.viewmodel.TeleeeViewModel
+import kotlinx.coroutines.launch
 
 object Routes {
     const val ONBOARDING = "onboarding"
@@ -231,6 +233,7 @@ private fun SharedTextDialog() {
     val app = context.applicationContext as TeleeeApplication
     val pending by app.pendingSharedText.collectAsState()
     val clipboard = LocalClipboard.current
+    val clipboardScope = rememberCoroutineScope()
     val text = pending
     if (text != null) {
         AlertDialog(
@@ -240,8 +243,10 @@ private fun SharedTextDialog() {
             confirmButton = {
                 TextButton(
                     onClick = {
-                        clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("TELEEE", text)))
-                        app.consumeSharedText()
+                        clipboardScope.launch {
+                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("TELEEE", text)))
+                            app.consumeSharedText()
+                        }
                     },
                 ) { Text(stringResource(R.string.common_copy)) }
             },

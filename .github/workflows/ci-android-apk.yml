@@ -209,11 +209,11 @@ jobs:
           cat "$EVID" >> "$GITHUB_STEP_SUMMARY" || true
           emit() { printf '::error::%s\n' "$(printf '%s' "$1" | tr '%' '#')"; }
           emit "CI-EVIDENCE run=$GITHUB_RUN_ID test=$TEST_OUTCOME lint=$LINT_OUTCOME asmDebug=$ASM_DEBUG_OUTCOME asmRelease=$ASM_RELEASE_OUTCOME"
-          grep -E "\.kt:[0-9]+:[0-9]+|^e: " "$GITHUB_WORKSPACE/gradle-assemble-release.log" 2>/dev/null | head -14 | while IFS= read -r line; do emit "asmRelease: $line"; done
+          grep -E "\.kt:[0-9]+:[0-9]+|^e: " "$GITHUB_WORKSPACE/gradle-assemble-release.log" 2>/dev/null | head -80 | while IFS= read -r line; do emit "asmRelease: $line"; done
           grep -E "Caused by:" "$GITHUB_WORKSPACE/gradle-assemble-release.log" 2>/dev/null | head -3 | while IFS= read -r line; do emit "cause: $line"; done
           for log in "$GITHUB_WORKSPACE"/gradle-test.log "$GITHUB_WORKSPACE"/gradle-lint.log "$GITHUB_WORKSPACE"/gradle-assemble-debug.log; do
             [ -f "$log" ] || continue
-            grep -E "\.kt:[0-9]+:[0-9]+|^e: " "$log" | head -6 | while IFS= read -r line; do emit "$(basename "$log"): $line"; done
+            grep -E "\.kt:[0-9]+:[0-9]+|^e: " "$log" | head -80 | while IFS= read -r line; do emit "$(basename "$log"): $line"; done
           done
           if [ -n "${{ github.event.pull_request.number }}" ]; then
             gh pr comment "${{ github.event.pull_request.number }}" --repo "$GITHUB_REPOSITORY" --body-file "$EVID" 2>&1 | head -2 | while IFS= read -r line; do emit "pr-comment: $line"; done
@@ -327,7 +327,12 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: teleee-reports-${{ github.run_number }}
-          path: app-android/app/build/reports/
+          path: |
+            app-android/app/build/reports/
+            gradle-test.log
+            gradle-lint.log
+            gradle-assemble-debug.log
+            gradle-assemble-release.log
           if-no-files-found: warn
           retention-days: 14
 

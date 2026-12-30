@@ -331,5 +331,3 @@ fun AuthScreen(
         )
     }
 }
-  }
-}
