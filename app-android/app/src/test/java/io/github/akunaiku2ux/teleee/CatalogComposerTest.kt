@@ -1,0 +1,147 @@
+package io.github.akunaiku2ux.teleee
+
+import io.github.akunaiku2ux.teleee.core.CatalogBounds
+import io.github.akunaiku2ux.teleee.core.CatalogCollection
+import io.github.akunaiku2ux.teleee.core.CatalogItemUi
+import io.github.akunaiku2ux.teleee.core.CatalogKind
+import io.github.akunaiku2ux.teleee.core.CatalogPageUi
+import io.github.akunaiku2ux.teleee.core.CatalogPager
+import io.github.akunaiku2ux.teleee.core.DriveSummaryComposer
+import io.github.akunaiku2ux.teleee.core.GalleryComposer
+import io.github.akunaiku2ux.teleee.core.GatewayResult
+import io.github.akunaiku2ux.teleee.core.UiError
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Issue #8 local composition (ADR 0107): bounded pagination, honest
+ * truncation, failure propagation (no partial fake aggregates), and
+ * media filtering — all over a fake page source, no engine involved.
+ */
+class CatalogComposerTest {
+
+    private fun item(id: String, kind: CatalogKind, size: Long? = null) =
+        CatalogItemUi(id = id, name = "$id.bin", kind = kind, sizeBytes = size)
+
+    private fun pager(pages: Map<String?, CatalogPageUi>) =
+        { cursor: String?, _: Int ->
+            pages[cursor]?.let { GatewayResult.Success(it) }
+                ?: GatewayResult.Failure(UiError.NotFound)
+        }
+
+    @Test
+    fun collectSinglePageComplete() = runBlocking {
+        val result = CatalogPager.collect(
+            pager(mapOf(null to CatalogPageUi(listOf(item("a", CatalogKind.FILE, 10L)), null))),
+        )
+        val collection = (result as GatewayResult.Success).value
+        assertEquals(1, collection.items.size)
+        assertFalse(collection.truncated)
+    }
+
+    @Test
+    fun collectFollowsCursorsUntilLastPage() = runBlocking {
+        val result = CatalogPager.collect(
+            pager(
+                mapOf(
+                    null to CatalogPageUi(listOf(item("a", CatalogKind.FILE)), "c2"),
+                    "c2" to CatalogPageUi(listOf(item("b", CatalogKind.PHOTO)), null),
+                ),
+            ),
+        )
+        val collection = (result as GatewayResult.Success).value
+        assertEquals(listOf("a", "b"), collection.items.map { it.id })
+        assertFalse(collection.truncated)
+    }
+
+    @Test
+    fun collectTruncatesAtWorkBound() = runBlocking {
+        val result = CatalogPager.collect(
+            pager(
+                mapOf(
+                    null to CatalogPageUi(listOf(item("a", CatalogKind.FILE)), "c2"),
+                    "c2" to CatalogPageUi(listOf(item("b", CatalogKind.FILE)), "c3"),
+                    "c3" to CatalogPageUi(listOf(item("c", CatalogKind.FILE)), null),
+                ),
+            ),
+            maxPages = 2,
+        )
+        val collection = (result as GatewayResult.Success).value
+        assertEquals(listOf("a", "b"), collection.items.map { it.id })
+        assertTrue(collection.truncated)
+    }
+
+    @Test
+    fun collectStopsOnStuckCursor() = runBlocking {
+        val result = CatalogPager.collect(
+            pager(
+                mapOf(
+                    null to CatalogPageUi(listOf(item("a", CatalogKind.FILE)), "x"),
+                    "x" to CatalogPageUi(listOf(item("b", CatalogKind.FILE)), "x"),
+                ),
+            ),
+        )
+        val collection = (result as GatewayResult.Success).value
+        assertEquals(listOf("a", "b"), collection.items.map { it.id })
+        assertTrue(collection.truncated)
+    }
+
+    @Test
+    fun collectPropagatesPageFailureWithoutPartialResult() = runBlocking {
+        val fetch = { cursor: String?, _: Int ->
+            if (cursor == null) {
+                GatewayResult.Success(CatalogPageUi(listOf(item("a", CatalogKind.FILE)), "c2"))
+            } else {
+                GatewayResult.Failure(UiError.Network)
+            }
+        }
+        val result = CatalogPager.collect(fetch)
+        val failure = result as GatewayResult.Failure
+        assertEquals(UiError.Network, failure.error)
+    }
+
+    @Test
+    fun driveSummaryExcludesFoldersAndSumsKnownSizes() {
+        val summary = DriveSummaryComposer.compose(
+            CatalogCollection(
+                items = listOf(
+                    item("dir", CatalogKind.FOLDER, 1_000L),
+                    item("p", CatalogKind.PHOTO, 200L),
+                    item("v", CatalogKind.VIDEO, null),
+                    item("d", CatalogKind.DOCUMENT, 300L),
+                    item("f", CatalogKind.FILE, 50L),
+                ),
+                truncated = true,
+            ),
+        )
+        assertEquals(5, summary.itemsScanned)
+        assertEquals(4, summary.fileCount)
+        assertEquals(550L, summary.totalBytes)
+        assertTrue(summary.truncated)
+    }
+
+    @Test
+    fun galleryComposerKeepsOnlyPhotoAndVideoInOrder() {
+        val media = GalleryComposer.mediaItems(
+            listOf(
+                item("a", CatalogKind.FILE),
+                item("p", CatalogKind.PHOTO),
+                item("au", CatalogKind.AUDIO),
+                item("v", CatalogKind.VIDEO),
+                item("d", CatalogKind.DOCUMENT),
+            ),
+        )
+        assertEquals(listOf("p", "v"), media.map { it.id })
+        assertTrue(media.all { it.durationLabel == null })
+    }
+
+    @Test
+    fun boundsAreExplicitAndFinite() {
+        assertEquals(8, CatalogBounds.MAX_PAGES)
+        assertEquals(50, CatalogBounds.PAGE_SIZE)
+        assertEquals(400, CatalogBounds.MAX_PAGES * CatalogBounds.PAGE_SIZE)
+    }
+}
