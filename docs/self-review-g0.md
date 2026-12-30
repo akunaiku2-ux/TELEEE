@@ -229,13 +229,14 @@ head `877c3d1` dan `193bf8b` adalah bukti historis, bukan bukti head 0.3.0 sekar
 - [x] Tidak ada dependensi baru atau perubahan `Cargo.lock`; tidak ada kompilasi
   Rust lokal yang diklaim.
 
-### Gerbang yang belum lulus / belum dilakukan
+### Gerbang verifikasi dan gerbang yang masih terbuka
 
 - Exact-head `cargo fmt`, clippy, workspace tests, no_std, supply-chain, dan Android
-  pada SHA commit 0.3.0: Run ID dan conclusion dicatat di Status Board #2.
+  pada SHA commit 0.3.0: `CI-EVIDENCE` — SHA, Run ID, dan conclusion dicatat di
+  Status Board #2; jangan menganggap run historis sebagai bukti head ini.
 - Binding Kotlin yang dihasilkan dari library exact-head memuat `targetWave`
-  serta metadata `operation`, `seconds`, `code`, `retry`, dan `action`: bukti dicatat
-  di Status Board #2/PR #5.
+  serta metadata `operation`, `seconds`, `code`, `retry`, dan `action`:
+  `CI-EVIDENCE` dicatat di Status Board #2/PR #5.
 - [ ] AGENT-UI mengonfirmasi pemetaan rich error dan migrasi `targetWave`; Issue #4
   tetap terbuka sampai tautan PR, bukti CI, dan konfirmasi tersebut tersedia.
 - [ ] Tag `core-contract-v0.3.0` baru hanya setelah seluruh gerbang di atas lulus;

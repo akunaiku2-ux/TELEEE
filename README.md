@@ -21,9 +21,10 @@ Brand/applicationId scaffold: TELEEE / `io.github.akunaiku2ux.teleee`.
 ## Menjalankan verifikasi
 
 Setelah lockfile tersedia, workflow `ci-core` dan `ci-android-ffi` dapat dipicu
-secara manual melalui `workflow_dispatch`, atau melalui push/PR yang memenuhi filter
-workflow. Verifikasi branch sesi memakai `workflow_dispatch` pada SHA head lengkap
-karena push filter hanya menargetkan `main`. Workflow Test DC hanya
+secara manual melalui `workflow_dispatch`, atau melalui PR/push yang memenuhi filter
+workflow. Push branch sesi hanya memicu push workflow bila targetnya `main`; verifikasi
+branch sesi dapat memakai event PR atau `workflow_dispatch` pada SHA head lengkap.
+Workflow Test DC hanya
 `workflow_dispatch` dan memerlukan persetujuan eksplisit serta `STG_TEST_DC_ONLY=1`.
 Jangan membuat tag pada commit `[skip ci]`; tag lama `core-contract-v0.1.0` tetap
 **non-compliant dan tidak boleh dipakai atau dipindahkan**. Tag kontrak baru hanya

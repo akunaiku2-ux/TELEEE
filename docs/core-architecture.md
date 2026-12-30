@@ -103,4 +103,5 @@ sudah berjalan pada G0.
 
 Hanya primitive/scaffold yang tercantum memiliki test statis. Semua klaim
 `CI PASSED`, Android link, binding, live Test DC, dan perangkat fisik harus diisi
-from run evidence pada `docs/core-progress.md`; jangan disimpulkan dari source.
+from exact-head run evidence pada Status Board #2 dan `docs/core-progress.md`;
+jangan disimpulkan dari source.

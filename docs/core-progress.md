@@ -2,7 +2,7 @@
 
 Source of truth for AGENT-CORE. Update at every wave boundary and record the related pull request or issue in the pinned Status Board (#2).
 
-Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-reviewed source checkpoint, not a release claim; `CI PASSED` = required checks green on the exact head; `RELEASED` = contract tag published after review. A local edit is never evidence of a passing build. The current checkpoint is not `READY`, `CI PASSED`, or `RELEASED`.
+Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-reviewed source checkpoint, not a release claim; `CI PASSED` = required checks green on the exact head; `RELEASED` = contract tag published after review. A local edit is never evidence of a passing build. The current 0.3.0 candidate is not `READY` or `RELEASED`; exact-head CI results are recorded separately in Status Board #2 and do not close the AGENT-UI/tag gates.
 
 ## Master Prompt
 
