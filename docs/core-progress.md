@@ -17,7 +17,7 @@ device, GitHub Release, or `core-ready-v1.0.0` claim is made here.
   1,998 lines plus final newline. The prompt itself is not edited by this work.
 - Brand `TELEEE`; Android applicationId `io.github.akunaiku2ux.teleee`; Rust `1.89.0`;
   local TL pin `237`; Android `arm64-v8a` / `aarch64-linux-android`, minimum API 26.
-- ADR `0001`–`0024` are the current core decision set. ADR-0023 records the G0/G3
+- ADR `0001`–`0025` are the current core decision set. ADR-0023 records the G0/G3
   DoD boundary, the non-compliant historical tag, and the new contract-version rule;
   ADR-0024 records the separate manual MTProto object codec and its remaining gates.
 
@@ -106,6 +106,32 @@ record-layer, session, network, Lab/probe, service-message, and live Test DC wor
 tracked in Issue #9. Live Test DC requires `STG_TEST_DC_ONLY=1` and explicit
 authorization and remains unverified. No `core-wave1-ready` claim is made.
 
+### G1 record-layer code checkpoint — 2026-12-29
+
+- `stg-wire::record` implements MTProto 2.0 KDF, AES-256-IGE over audited AES block
+  primitives, constant-time `msg_key` verification, opaque record bodies, injected
+  CSPRNG/time, mandatory expected session validation, direction/length/padding
+  checks, and bounded replay handling.
+- The module is exported from `stg-wire`; direct pinned dependencies are `aes
+  0.9.1`, `sha2 0.11.3`, `subtle 2.6.1`, and `zeroize 1.8.1`. No `SessionStore`
+  redefinition or `app-android/**` change is included.
+- Independent synthetic KDF/IGE/full-envelope fixtures and tests beside the
+  implementation cover tamper, direction, session, length, padding, time, RNG,
+  duplicate, and replay-outside-window cases. The initial fixture `msg_id`
+  mismatch was corrected and both envelopes were independently decrypted again
+  with Python/OpenSSL. ADR-0025 and `docs/self-review-g1-record-layer.md` contain
+  the BAB 28 review, repair history, and final fixture provenance.
+- **Exact code head `945d547cac545b87039b49a92efe4cbbad75525d` has CI PASSED:**
+  `ci-core` run `52852508246` (host fmt/clippy/tests, supply-chain, and no_std),
+  `ci-android-ffi` run `52852508183`, and `ci-android-apk` run `52852508222` are
+  all **SUCCESS**. Earlier runs `52851202776` and `52852002248` are repair history,
+  not final evidence. The following documentation-only `[skip ci]` checkpoint has
+  no new CI result inferred for its SHA.
+- Obfuscated2, auth-key handshakes, PFS/SRP, session/network integration, and live
+  Test DC remain open. Live Test DC still requires `STG_TEST_DC_ONLY=1` and explicit
+  authorization. No `core-wave1-ready`, release, physical-device, or G1–G5
+  completion claim is made.
+
 ## G2 — Storage, PQC, cloud drive, and synchronization
 
 In progress as scaffold/primitives only; not complete. Account/session isolation,
@@ -159,10 +185,11 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
 
 ## Current Core coordination checkpoint
 
-- Last verified code head `fcbf49d0b6f36d9d02014502024db2a0dca27f1f` has exact-head
-  `ci-core` run `52836127434`, `ci-android-ffi` run `52836131729`, and
-  `ci-android-apk` run `52836135985`, all **SUCCESS**. These runs verify that code
-  head only; they do not verify a later documentation-only checkpoint.
+- Last verified record-layer code head `945d547cac545b87039b49a92efe4cbbad75525d`
+  has exact-head `ci-core` run `52852508246`, `ci-android-ffi` run `52852508183`,
+  and `ci-android-apk` run `52852508222`, all **SUCCESS**. The earlier `fcbf49d0…`
+  runs `52836127434`/`52836131729`/`52836135985` remain historical evidence for
+  that older head, not for this record-layer checkpoint.
 - The ADR/spec/progress edits in this synchronization are documentation-only and use
   `[skip ci]`; no new CI result is claimed for that documentation commit. Status Board
   #2 must record the actual full SHA and run results when they exist; this document

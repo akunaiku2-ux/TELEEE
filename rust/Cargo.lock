@@ -3537,9 +3537,13 @@ version = "0.1.0"
 name = "stg-wire"
 version = "0.1.0"
 dependencies = [
+ "aes",
  "crc32fast",
  "miniz_oxide",
+ "sha2",
  "stg-tl",
+ "subtle",
+ "zeroize",
 ]
 
 [[package]]

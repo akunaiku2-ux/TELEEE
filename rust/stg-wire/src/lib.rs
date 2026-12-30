@@ -14,6 +14,7 @@
 extern crate alloc;
 
 pub mod mtproto;
+pub mod record;
 pub mod service;
 
 use alloc::vec::Vec;

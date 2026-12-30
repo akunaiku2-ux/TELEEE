@@ -13,6 +13,10 @@ description.workspace = true
 stg-tl = { workspace = true }
 miniz_oxide = { version = "=0.9.1", default-features = false, features = ["with-alloc"] }
 crc32fast = { version = "=1.5.6", default-features = false }
+aes = { version = "=0.9.1", default-features = false, features = ["zeroize"] }
+sha2 = { version = "=0.11.3", default-features = false, features = ["zeroize"] }
+subtle = { workspace = true }
+zeroize = { workspace = true }
 
 [lints.rust]
 unsafe_code = "forbid"
