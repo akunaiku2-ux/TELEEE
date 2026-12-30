@@ -3536,6 +3536,11 @@ version = "0.1.0"
 [[package]]
 name = "stg-wire"
 version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "miniz_oxide",
+ "stg-tl",
+]
 
 [[package]]
 name = "strsim"

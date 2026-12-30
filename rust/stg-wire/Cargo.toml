@@ -9,5 +9,10 @@ description.workspace = true
 
 [lib]
 
+[dependencies]
+stg-tl = { workspace = true }
+miniz_oxide = { version = "=0.9.1", default-features = false, features = ["with-alloc"] }
+crc32fast = { version = "=1.5.6", default-features = false }
+
 [lints.rust]
 unsafe_code = "forbid"

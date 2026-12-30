@@ -19,24 +19,31 @@ Tanggal akses: 2026-12-30 UTC. Label: **terkonfirmasi** = source lokal/pin;
   strict validation menolak mismatch. Audit perubahan constructor dari layer sebelumnya
   masih terbuka.
 
-## Objek MTProto manual (belum aktif di parser)
+## Objek MTProto manual (schema terpisah dan codec non-live)
 
 Pinned `schemas/mtproto.tl` mempunyai **69 definisi aktif**. Baris berikut sengaja
-masih berupa komentar dan tidak ikut dalam jumlah tersebut, registry, atau closure:
+masih berupa komentar dan tidak ikut dalam jumlah tersebut, registry, atau closure.
+`schemas/mtproto-manual.tl` menyimpan enam deklarasi manual terpisah yang diturunkan
+from gotd pin `fa000d40b71cadc554e5129ba2612ab11d46d9ea` serta bentuk service canonical
+yang dicatat di bawah; provenance dan hash ada pada `schemas/PROVENANCE.md`. Schema ini
+**tidak** di-uncomment ke `mtproto.tl` dan tidak digabungkan ke registry API karena API
+sudah mempunyai constructor `message` dengan ID berbeda.
 
-| Objek | Bentuk pada pinned comment | Varian referensi lokal / status |
+| Objek | Bentuk referensi/canonical lokal | Status increment ini (source, belum compile) |
 | :--- | :--- | :--- |
-| `rpc_result` | `rpc_result#f35c6d01 req_msg_id:long result:Object = RpcResult;` | gotd `mt.tl` memakai `Object`; decoder request-ID dan `Object` masih manual. |
-| `message` | `message msg_id:long seqno:int bytes:int body:Object = Message;` | gotd `mt.tl` juga tanpa ID eksplisit; jangan menebak ID atau menganggap API `message` sama. |
-| `msg_container` | `msg_container#73f1f8dc messages:vector<message> = MessageContainer;` | gotd `mt.tl` memakai bare `vector<%message>`; bentuk bare/boxed dan batas container harus diverifikasi sebelum runtime. |
-| `msg_copy` | `msg_copy#e06046b2 orig_message:Message = MessageCopy;` | Pinned comment menandai tidak dipakai; jangan aktifkan tanpa kebutuhan dan uji. |
-| `gzip_packed` | `gzip_packed#3072cfa1 packed_data:string = Object;` | gotd `mt.tl` memakai `packed_data:bytes`; varian `string`/`bytes` dan batas 32 MiB belum diverifikasi live. |
+| `rpc_result` | `rpc_result#f35c6d01 req_msg_id:long result:Object = RpcResult;` | Schema/CRC dan codec `stg-wire::mtproto` ditulis. `req_msg_id` diverifikasi; result `Object` disimpan sebagai byte mentah sampai batas input, sesuai `proto/rpc_result.go`. |
+| `message` | `message msg_id:long seqno:int bytes:int body:Object = Message;` | ID computed `0x5bb8e511` diverifikasi dari canonical definition. Codec bare (container element) dan boxed ditulis; `bytes` menjadi batas body yang eksplisit, bukan tebakan panjang Object. |
+| `msg_container` | Referensi gotd memakai `vector<%message>`; canonical lokal memakai `vector<message>` (`vector message` pada CRC) | Vector bare dan CRC `0x73f1f8dc` diverifikasi secara independen. Canonicalizer tidak menghapus `%Name`; varian legacy tetap mismatch. Codec menolak simple container langsung yang bersarang dan menerapkan batas lokal master prompt. |
+| `msg_copy` | `msg_copy#e06046b2 orig_message:Message = MessageCopy;` | Schema/CRC dan codec boxed original message ditulis untuk preservasi. Pemakaian runtime dan validasi rekursif payload tersembunyi belum diklaim. |
+| `gzip_packed` | Referensi legacy memakai `bytes`; canonical lokal memakai `string` (`packed_data:string`) | CRC `0x3072cfa1` diverifikasi secara independen. Codec menyimpan byte terkompresi; dekompresi raw-DEFLATE bertahap, header opsional, CRC32/ISIZE, trailing rejection, batas 32 MiB, serta validasi container terkompresi sudah ditulis. Belum ada hasil compile/test/live. |
 
-Objek ini tetap **manual dan belum diimplementasikan** dalam `stg-tl-gen`/`stg-wire`.
-Jangan meng-uncomment-nya ke schema pinned hanya untuk menaikkan counts: hash dan
-provenance input harus tetap utuh. Implementasi berikutnya harus membuat schema
-manual terpisah, memverifikasi CRC dan varian tipe, serta menguji container, gzip,
-`rpc_result`, dan service-message behavior.
+Codec manual ditulis bersama test deterministik untuk round-trip, panjang body
+negatif/truncated/trailing, batas jumlah container, container
+bersarang, urutan `msg_id`/`seq_no`, parity `seq_no`, duplicate/reordered replay,
+gzip optional header/checksum/trailing/32 MiB batas, dan container terkompresi.
+Hasil compile/test baru harus diverifikasi pada exact-head CI remote; dokumen ini
+bukan bukti CI hijau. Canonicalizer saat ini tetap mempertahankan `%Name` agar
+varian yang tidak cocok tidak disamarkan.
 
 ## Transport framing G1 (draft)
 
@@ -87,10 +94,14 @@ codec custom.
 
 ## Service message dan PFS
 
-Daftar `content-related` belum disalin sebagai fakta final. G1 harus membandingkan
-source primer dan menguji setiap service message; jangan menganggap semua seq_no
-sama. Temporary auth key/PFS, binding MTProto v1, expiry, dan perilaku server saat
-kunci kedaluwarsa masih **belum diketahui secara live** dan belum diimplementasikan.
+Parity `seq_no` sudah diimplementasikan sebagai bit content-related/acknowledgment.
+Aturan eksplisit yang ditulis untuk client adalah `msgs_ack`, `msg_container`,
+`msg_copy`, dan `gzip_packed` harus memakai `seq_no` genap; constructor lain tidak
+secara diam-diam diberi policy (`UnsupportedConstructor`). Tabel klasifikasi untuk
+setiap service message masih harus diverifikasi terhadap source primer dan diuji;
+jangan menganggap semua seq_no sama. Temporary auth key/PFS, binding MTProto v1,
+expiry, dan perilaku server saat kunci kedaluwarsa masih **belum diketahui secara
+live** dan belum diimplementasikan.
 
 Error yang hanya muncul tanpa `initConnection` atau layer terlalu lama belum
 diverifikasi; G1 harus menguji `initConnection`, layer mismatch, dan error terkait
@@ -114,7 +125,10 @@ aktual melalui RPC dan fail closed saat batas tidak diketahui.
 ## Verifikasi berikutnya
 
 G1 wajib membaca sumber primer yang dapat diakses, membuat diff layer, vektor RSA
-live yang diizinkan, vektor Obfuscated2, dan tabel error/service message. Setiap
+live yang diizinkan, vektor Obfuscated2, exact-head compile/test CI untuk dekompresi
+gzip berbatas, tabel error/service message, validasi `thumbv7em-none-eabi`, serta uji
+live yang diizinkan. Schema manual, codec non-live, gzip berbatas, dan replay window
+pada increment ini sudah ditulis; exact-head CI dan uji live tetap terpisah. Setiap
 nilai “belum diketahui” harus mempunyai rencana uji dan cadangan fail-closed.
 
 ## Tabel batas dan asal angka
@@ -131,13 +145,14 @@ nilai “belum diketahui” harus mempunyai rencana uji dan cadangan fail-closed
 | `file_reference` | belum diketahui secara praktis | konteks asal belum diimplementasikan | simpan konteks asal dan refresh saat error |
 | FLOOD_WAIT/paralelisme | belum diketahui | tidak ada angka tetap | backoff terbatas dari server + jitter terkendali |
 | Admin/bot/channel | belum diketahui | tidak diasumsikan 50 sebagai aturan current | ambil rights/config aktual dan reject overflow |
-| Message/container | belum diketahui | belum diimplementasikan | batas lokal dan uji server |
+| Message/container | body maksimum 1 MiB; container maksimum 1.020 pesan dan 1 MiB | batas lokal dari master prompt; codec dan test ditulis, bukan batas server/live | konfigurasi dapat diperketat; compile/test exact-head dan uji server masih terbuka |
+| Gzip decompression | batas target 32 MiB | implementasi streaming bertahap dan fixture batas tepat/berlebih ditulis; belum ada hasil compile/test/live | exact-head Rust test diperlukan; tidak ada klaim ketahanan live gzip bomb |
 
 ## Error dan service message
 
 | Pertanyaan | Status | Rencana verifikasi/cadangan |
 | :--- | :--- | :--- |
-| Service message `content-related` | belum diketahui lengkap | bandingkan gotd/tdesktop primer dan buat tabel constructor/seq_no |
+| Service message `content-related` | parity dan empat larangan client sudah ditulis; tabel lengkap belum final | bandingkan gotd/tdesktop primer dan buat tabel constructor/seq_no |
 | Kunci sementara kedaluwarsa saat transfer | belum diketahui live | uji PFS expiry pada server tiruan; retry dengan key baru tanpa plaintext fallback |
 | Error tanpa `initConnection` atau layer lama | belum diketahui | uji RPC server tiruan dengan varian init/layer; simpan katalog error resmi bila tersedia |
 | Bot method/access hash channel | sebagian simbol minimum terkonfirmasi | verifikasi izin aktual dan akses melalui RPC, bukan handle tebakan |

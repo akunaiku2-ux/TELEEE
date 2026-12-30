@@ -17,8 +17,9 @@ device, GitHub Release, or `core-ready-v1.0.0` claim is made here.
   1,998 lines plus final newline. The prompt itself is not edited by this work.
 - Brand `TELEEE`; Android applicationId `io.github.akunaiku2ux.teleee`; Rust `1.89.0`;
   local TL pin `237`; Android `arm64-v8a` / `aarch64-linux-android`, minimum API 26.
-- ADR `0001`–`0023` are the current core decision set. ADR-0023 records the G0/G3
-  DoD boundary, the non-compliant historical tag, and the new contract-version rule.
+- ADR `0001`–`0024` are the current core decision set. ADR-0023 records the G0/G3
+  DoD boundary, the non-compliant historical tag, and the new contract-version rule;
+  ADR-0024 records the separate manual MTProto object codec and its remaining gates.
 
 ## G0 — Research, ADR, contract, and scaffold
 
@@ -84,11 +85,17 @@ modified by this core work; its checks are not a substitute for the core batch.
 In progress, not complete. The parser/registry increment includes strict/pinned CRC32,
 deterministic registry generation, profile roots, transitive closure, golden output,
 and layer diffs. `stg-tl` has bounded primitive/vector/object codec work; `stg-wire`
-has Sans-I/O Abridged/Intermediate/Padded Intermediate framing. Generated typed field
-constructors, manual MTProto objects/service messages, authorization keys, PFS/SRP,
-encrypted transport, and complete `stg-net`/`stg-lab`/`stg-probe` integration remain.
-Live Test DC requires `STG_TEST_DC_ONLY=1` and explicit authorization; it remains
-unverified. No `core-wave1-ready` claim is made.
+has Sans-I/O Abridged/Intermediate/Padded Intermediate framing and a separate manual
+MTProto codec for `rpc_result`, bare/boxed `message`, `msg_container`, `msg_copy`, and
+`gzip_packed`. The manual schema is `schemas/mtproto-manual.tl`; it is not merged into
+the pinned API registry because the API has a different `message` constructor. Bounded
+gzip inflation, checksum/header/trailing validation, compressed-container validation,
+and a bounded reordered-ID replay window are written with deterministic fixtures. The
+complete service `seq_no` table, authorization keys, PFS/SRP, encrypted transport, and
+complete `stg-net`/`stg-lab`/`stg-probe` integration remain. Exact-head compile/test/
+clippy/no_std CI has not run for this source checkpoint; live Test DC requires
+`STG_TEST_DC_ONLY=1` and explicit authorization and remains unverified. No
+`core-wave1-ready` claim is made.
 
 ## G2 — Storage, PQC, cloud drive, and synchronization
 
