@@ -60,7 +60,28 @@ A local edit is never evidence of a passing build; only GitHub Actions runs coun
 | :--- | :--- | :--- | :--- |
 | G0 | #1 | `52733124719` (PR #6) | substantive steps green incl. assemble+APK verify; gradle outcome failure hidden by continue-on-error, APK upload skipped — see repair #1 |
 | G0 | #2 (repair) | `52734376357` | test/lint/assemble conclusions success but assemble outcome != success (upload skipped); reports artifact empty — root cause not yet isolated |
-| G0 | #3 (repair) | triggered after `ea6cff4` | tee logs + annotations evidence + split assemble debug/release |
+| G0 | #3 (repair) | `52735443940` | assemble outcome still != success; annotations emitted in an unparseable form (0 recorded) — root cause found by audit below |
+
+### BAB 3.6 stop-and-analyze (after runs #1–#3)
+
+Self-review failure class: the gateway boundary was written against a
+`Result<T, UiError>` shape that does not exist in Kotlin — stdlib
+`kotlin.Result` has a single type parameter and carries only `Throwable`.
+Every gateway signature (46) and construction (37) therefore failed
+compilation in main, debug, and test source sets alike, which explains all
+observed symptoms: no APK was ever produced (verify/ci-sign conclusions were
+`success` only through `continue-on-error`), no lint/test reports existed,
+and outcome-based steps (APK upload, aggregate) correctly failed.
+Fix applied class-wide: a dedicated `GatewayResult<T>` sealed type in
+`core/Gateway.kt` (no `kotlin.Result` remains in app sources, verified by
+grep) plus PR-comment CI evidence (annotations were emitted with an invalid
+title format and recorded nowhere readable from the sandbox).
+
+Budget honesty: runs #1–#3 were consumed isolating this — run #1 combined
+step hid the failure, run #2 repeated it, run #3 proved the evidence channel
+(annotations) was unreadable. Run #4 is therefore the final G0 attempt on
+this path; if it is not green, the full evidence is escalated to the user
+before any further CI spend.
 
 Budget per wave: 1 full run + at most 2 repair runs (BAB 3.6). Report actuals here.
 

@@ -26,6 +26,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.github.akunaiku2ux.teleee.core.onSuccess
+import io.github.akunaiku2ux.teleee.core.onFailure
+import io.github.akunaiku2ux.teleee.core.fold
 
 enum class AuthStep { PHONE, CODE, PASSWORD, DONE }
 

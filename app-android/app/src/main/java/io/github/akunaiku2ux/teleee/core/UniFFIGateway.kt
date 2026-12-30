@@ -38,28 +38,28 @@ class UniFFIGateway : SovereignGateway {
         EngineHandle.Missing(UiError.NativeLibraryMissing)
     }
 
-    private suspend fun <T> call(block: (StgEngine) -> T): Result<T, UiError> =
+    private suspend fun <T> call(block: (StgEngine) -> T): GatewayResult<T> =
         withContext(Dispatchers.Default) {
             when (val current = handle) {
-                is EngineHandle.Missing -> Result.failure(current.error)
+                is EngineHandle.Missing -> GatewayResult.Failure(current.error)
                 is EngineHandle.Ready -> try {
-                    Result.success(block(current.engine))
+                    GatewayResult.Success(block(current.engine))
                 } catch (e: StgException) {
-                    Result.failure(e.toUiError())
+                    GatewayResult.Failure(e.toUiError())
                 } catch (e: Exception) {
-                    Result.failure(UiError.Internal("FFI_CALL"))
+                    GatewayResult.Failure(UiError.Internal("FFI_CALL"))
                 }
             }
         }
 
-    override suspend fun initialize(): Result<Unit, UiError> = call { it.initialize() }
+    override suspend fun initialize(): GatewayResult<Unit> = call { it.initialize() }
 
-    override suspend fun shutdown(): Result<Unit, UiError> = call { it.shutdown() }
+    override suspend fun shutdown(): GatewayResult<Unit> = call { it.shutdown() }
 
-    override suspend fun engineState(): Result<EngineUiState, UiError> =
+    override suspend fun engineState(): GatewayResult<EngineUiState> =
         call { it.state() }.fold(
             onSuccess = { state ->
-                Result.success(
+                GatewayResult.Success(
                     when (state) {
                         "new" -> EngineUiState.NEW
                         "ready" -> EngineUiState.READY
@@ -68,13 +68,13 @@ class UniFFIGateway : SovereignGateway {
                     },
                 )
             },
-            onFailure = { Result.failure(it) },
+            onFailure = { GatewayResult.Failure(it) },
         )
 
-    override suspend fun versionInfo(): Result<VersionUi, UiError> =
+    override suspend fun versionInfo(): GatewayResult<VersionUi> =
         call { it.versionInfo() }.fold(
             onSuccess = { info ->
-                Result.success(
+                GatewayResult.Success(
                     VersionUi(
                         coreVersion = info.coreVersion,
                         tlLayer = info.pinnedTlLayer.toInt(),
@@ -83,18 +83,18 @@ class UniFFIGateway : SovereignGateway {
                     ),
                 )
             },
-            onFailure = { Result.failure(it) },
+            onFailure = { GatewayResult.Failure(it) },
         )
 
-    override suspend fun selfCheck(): Result<SelfCheckUi, UiError> =
+    override suspend fun selfCheck(): GatewayResult<SelfCheckUi> =
         call { it.selfCheck() }.fold(
             onSuccess = { report ->
-                Result.success(SelfCheckUi(storage = report.storage, pqc = report.pqc, tls = report.tls))
+                GatewayResult.Success(SelfCheckUi(storage = report.storage, pqc = report.pqc, tls = report.tls))
             },
-            onFailure = { Result.failure(it) },
+            onFailure = { GatewayResult.Failure(it) },
         )
 
-    override suspend fun restartEngine(): Result<Unit, UiError> {
+    override suspend fun restartEngine(): GatewayResult<Unit> {
         shutdown()
         val old = handle
         if (old is EngineHandle.Ready) {
@@ -106,37 +106,37 @@ class UniFFIGateway : SovereignGateway {
 
     // --- Operations not present in the G0 contract yet (BAB 2.2 waves). ---
 
-    override suspend fun requestLoginCode(phoneE164: String): Result<Unit, UiError> =
-        Result.failure(UiError.NotImplemented("request_login_code", "G1"))
+    override suspend fun requestLoginCode(phoneE164: String): GatewayResult<Unit> =
+        GatewayResult.Failure(UiError.NotImplemented("request_login_code", "G1"))
 
-    override suspend fun verifyLoginCode(phoneE164: String, code: String): Result<Unit, UiError> =
-        Result.failure(UiError.NotImplemented("verify_login_code", "G1"))
+    override suspend fun verifyLoginCode(phoneE164: String, code: String): GatewayResult<Unit> =
+        GatewayResult.Failure(UiError.NotImplemented("verify_login_code", "G1"))
 
-    override suspend fun submitTwoFactorPassword(password: String): Result<Unit, UiError> =
+    override suspend fun submitTwoFactorPassword(password: String): GatewayResult<Unit> =
         // The password argument is intentionally not stored, logged or sent
         // anywhere in this build; the operation simply does not exist yet.
-        Result.failure(UiError.NotImplemented("submit_two_factor_password", "G1"))
+        GatewayResult.Failure(UiError.NotImplemented("submit_two_factor_password", "G1"))
 
-    override suspend fun requestQrToken(): Result<String, UiError> =
-        Result.failure(UiError.NotImplemented("request_qr_token", "G1"))
+    override suspend fun requestQrToken(): GatewayResult<String> =
+        GatewayResult.Failure(UiError.NotImplemented("request_qr_token", "G1"))
 
-    override suspend fun dialogs(): Result<List<DialogUi>, UiError> =
-        Result.failure(UiError.NotImplemented("dialogs", "G3"))
+    override suspend fun dialogs(): GatewayResult<List<DialogUi>> =
+        GatewayResult.Failure(UiError.NotImplemented("dialogs", "G3"))
 
-    override suspend fun driveSummary(): Result<DriveSummaryUi, UiError> =
-        Result.failure(UiError.NotImplemented("drive_summary", "G2"))
+    override suspend fun driveSummary(): GatewayResult<DriveSummaryUi> =
+        GatewayResult.Failure(UiError.NotImplemented("drive_summary", "G2"))
 
-    override suspend fun galleryItems(): Result<List<GalleryItemUi>, UiError> =
-        Result.failure(UiError.NotImplemented("gallery_items", "G2"))
+    override suspend fun galleryItems(): GatewayResult<List<GalleryItemUi>> =
+        GatewayResult.Failure(UiError.NotImplemented("gallery_items", "G2"))
 
-    override suspend fun jobs(): Result<List<JobUi>, UiError> =
-        Result.failure(UiError.NotImplemented("jobs", "G2"))
+    override suspend fun jobs(): GatewayResult<List<JobUi>> =
+        GatewayResult.Failure(UiError.NotImplemented("jobs", "G2"))
 
-    override suspend fun checkDownloadUrl(url: String): Result<Unit, UiError> = withContext(Dispatchers.Default) {
+    override suspend fun checkDownloadUrl(url: String): GatewayResult<Unit> = withContext(Dispatchers.Default) {
         if (Validators.isLocalOrPrivateHost(url)) {
-            Result.failure(UiError.Permission)
+            GatewayResult.Failure(UiError.Permission)
         } else {
-            Result.failure(UiError.NotImplemented("check_download_url", "G2"))
+            GatewayResult.Failure(UiError.NotImplemented("check_download_url", "G2"))
         }
     }
 

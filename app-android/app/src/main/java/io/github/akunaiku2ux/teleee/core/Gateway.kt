@@ -9,28 +9,28 @@ package io.github.akunaiku2ux.teleee.core
  * from BAB 2.2 — they are never faked as success (UI-HC-07/UI-HC-08).
  */
 interface SovereignGateway {
-    suspend fun initialize(): Result<Unit, UiError>
-    suspend fun shutdown(): Result<Unit, UiError>
-    suspend fun engineState(): Result<EngineUiState, UiError>
-    suspend fun versionInfo(): Result<VersionUi, UiError>
+    suspend fun initialize(): GatewayResult<Unit>
+    suspend fun shutdown(): GatewayResult<Unit>
+    suspend fun engineState(): GatewayResult<EngineUiState>
+    suspend fun versionInfo(): GatewayResult<VersionUi>
 
     /** Blocking engine diagnostic; implementations must not call it on Main. */
-    suspend fun selfCheck(): Result<SelfCheckUi, UiError>
+    suspend fun selfCheck(): GatewayResult<SelfCheckUi>
 
-    suspend fun requestLoginCode(phoneE164: String): Result<Unit, UiError>
-    suspend fun verifyLoginCode(phoneE164: String, code: String): Result<Unit, UiError>
+    suspend fun requestLoginCode(phoneE164: String): GatewayResult<Unit>
+    suspend fun verifyLoginCode(phoneE164: String, code: String): GatewayResult<Unit>
 
     /** The password is never retained by implementations beyond the call. */
-    suspend fun submitTwoFactorPassword(password: String): Result<Unit, UiError>
-    suspend fun requestQrToken(): Result<String, UiError>
-    suspend fun dialogs(): Result<List<DialogUi>, UiError>
-    suspend fun driveSummary(): Result<DriveSummaryUi, UiError>
-    suspend fun galleryItems(): Result<List<GalleryItemUi>, UiError>
-    suspend fun jobs(): Result<List<JobUi>, UiError>
-    suspend fun checkDownloadUrl(url: String): Result<Unit, UiError>
+    suspend fun submitTwoFactorPassword(password: String): GatewayResult<Unit>
+    suspend fun requestQrToken(): GatewayResult<String>
+    suspend fun dialogs(): GatewayResult<List<DialogUi>>
+    suspend fun driveSummary(): GatewayResult<DriveSummaryUi>
+    suspend fun galleryItems(): GatewayResult<List<GalleryItemUi>>
+    suspend fun jobs(): GatewayResult<List<JobUi>>
+    suspend fun checkDownloadUrl(url: String): GatewayResult<Unit>
 
     /** Full engine restart used by account switching (BAB 13.3 sequence). */
-    suspend fun restartEngine(): Result<Unit, UiError>
+    suspend fun restartEngine(): GatewayResult<Unit>
 }
 
 enum class EngineUiState { NEW, READY, STOPPED, UNKNOWN }
@@ -99,6 +99,34 @@ sealed interface UiError {
     data object InvalidState : UiError
     data class Internal(val code: String) : UiError
     data object NativeLibraryMissing : UiError
+}
+
+/**
+ * Typed success/failure for gateway calls. Kotlin's stdlib `Result` only
+ * carries `Throwable`, and [UiError] deliberately is not an exception
+ * (it must never be thrown across the FFI boundary or logged raw).
+ */
+sealed interface GatewayResult<out T> {
+    data class Success<T>(val value: T) : GatewayResult<T>
+    data class Failure(val error: UiError) : GatewayResult<Nothing>
+}
+
+inline fun <T> GatewayResult<T>.onSuccess(block: (T) -> Unit): GatewayResult<T> {
+    if (this is GatewayResult.Success) block(value)
+    return this
+}
+
+inline fun <T> GatewayResult<T>.onFailure(block: (UiError) -> Unit): GatewayResult<T> {
+    if (this is GatewayResult.Failure) block(error)
+    return this
+}
+
+inline fun <T, R> GatewayResult<T>.fold(
+    onSuccess: (T) -> R,
+    onFailure: (UiError) -> R,
+): R = when (this) {
+    is GatewayResult.Success -> onSuccess(value)
+    is GatewayResult.Failure -> onFailure(error)
 }
 
 /** Per-screen state (BAB 15.1). No fragile boolean combinations. */

@@ -182,31 +182,42 @@ jobs:
           set -o pipefail
           ./gradlew :app:assembleRelease --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-assemble-release.log"
 
-      - name: Publish failure evidence (annotations + summary)
+      - name: Publish CI evidence as PR comment
         if: always()
         continue-on-error: true
         env:
+          GH_TOKEN: ${{ github.token }}
           TEST_OUTCOME: ${{ steps.gradle_test.outcome }}
           LINT_OUTCOME: ${{ steps.gradle_lint.outcome }}
           ASM_DEBUG_OUTCOME: ${{ steps.gradle_assemble_debug.outcome }}
           ASM_RELEASE_OUTCOME: ${{ steps.gradle_assemble.outcome }}
         run: |
-          emit() { printf '%s\n' "$*" >> "$GITHUB_STEP_SUMMARY"; printf '::error title=CI evidence::%s\n' "$(printf '%s' "$*" | tr '\n' ' ' | tr '%' '#')"; }
-          emit "outcomes test=$TEST_OUTCOME lint=$LINT_OUTCOME assembleDebug=$ASM_DEBUG_OUTCOME assembleRelease=$ASM_RELEASE_OUTCOME"
-          GEN="$(find app-android/app/build/generated/source/uniffi -name '*.kt' -print -quit)"
-          emit "generated bindings file: $GEN"
-          if [ -n "$GEN" ]; then
-            grep -E "^package |sealed class|class Stg|fun (initialize|shutdown|state|versionInfo|selfCheck)" "$GEN" | head -25 | while IFS= read -r line; do emit "binding: $line"; done
+          EVID="$GITHUB_WORKSPACE/ci-evidence.md"
+          {
+            echo "### AGENT-UI CI evidence (run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT)"
+            echo "outcomes: test=$TEST_OUTCOME lint=$LINT_OUTCOME assembleDebug=$ASM_DEBUG_OUTCOME assembleRelease=$ASM_RELEASE_OUTCOME"
+            GEN="$(find app-android/app/build/generated/source/uniffi -name '*.kt' -print -quit)"
+            echo "generated bindings: $GEN"
+            if [ -n "$GEN" ]; then
+              grep -E "^package |sealed class|class Stg|fun (initialize|shutdown|state|versionInfo|selfCheck)" "$GEN" | head -30
+            fi
+            for log in "$GITHUB_WORKSPACE"/gradle-*.log; do
+              [ -f "$log" ] || continue
+              echo "--- errors from $(basename "$log") ---"
+              grep -E "^e: |error:|FAILED|What went wrong" "$log" | head -15 || true
+            done
+            echo "--- report files ---"
+            find app-android/app/build/reports app-android/app/build/test-results -type f 2>/dev/null | head -30 || true
+            for f in $(find app-android/app/build/reports -name 'lint-results-*.txt' 2>/dev/null | head -1) $(find app-android/app/build/test-results -name '*.txt' 2>/dev/null | head -3); do
+              [ -f "$f" ] || continue
+              echo "--- tail $(basename "$f") ---"
+              tail -n 12 "$f" || true
+            done
+          } > "$EVID"
+          if [ -n "${{ github.event.pull_request.number }}" ]; then
+            gh pr comment "${{ github.event.pull_request.number }}" --body-file "$EVID" --repo "$GITHUB_REPOSITORY" || true
           fi
-          for log in "$GITHUB_WORKSPACE"/gradle-*.log; do
-            [ -f "$log" ] || continue
-            grep -E "^e: |error:|FAILED|What went wrong" "$log" | head -12 | while IFS= read -r line; do emit "$(basename "$log"): $line"; done
-          done
-          find app-android/app/build/reports app-android/app/build/test-results -type f 2>/dev/null | head -30 | while IFS= read -r line; do emit "artifact-file: $line"; done
-          for f in $(find app-android/app/build/reports -name 'lint-results-*.txt' 2>/dev/null | head -1) $(find app-android/app/build/test-results -name '*.txt' 2>/dev/null | head -3); do
-            [ -f "$f" ] || continue
-            tail -n 15 "$f" | while IFS= read -r line; do emit "$(basename "$f"): $line"; done
-          done
+          cat "$EVID" >> "$GITHUB_STEP_SUMMARY" || true
 
       - name: Merged-manifest permission gate
         id: merged_gate
