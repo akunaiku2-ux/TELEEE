@@ -706,6 +706,19 @@ mod tests {
     }
 
     #[test]
+    fn parenthesized_and_explicit_bare_types_are_retained() -> Result<(), SchemaError> {
+        let schema = parse_schema(
+            "// LAYER 237\n\
+             vector {t:Type} # [ t ] = Vector t;\n\
+             sample value:(Vector<(int)>) bare:%int = Sample;\n",
+        )?;
+        let output = generate_typed_metadata(&[&schema], &[], &["vector", "sample"])?;
+        assert!(output.contains("kind: GeneratedTypeKind::Vector"));
+        assert!(output.contains("name: \"%int\""));
+        Ok(())
+    }
+
+    #[test]
     fn pinned_schema_generates_typed_fields_for_every_profile() -> Result<(), SchemaError> {
         let api = parse_schema(include_str!("../../../schemas/api.tl"))?;
         let mtproto = parse_schema(include_str!("../../../schemas/mtproto.tl"))?;

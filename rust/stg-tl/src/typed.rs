@@ -161,6 +161,16 @@ fn resolve_bare_constructor(
     found.ok_or(TlError::InvalidConstructor)
 }
 
+fn bare_constructor_by_name(
+    name: &str,
+    generics: &TlGenerics,
+) -> Result<&'static GeneratedConstructor, TlError> {
+    match generated_constructor_by_name(name) {
+        Some(constructor) => Ok(constructor),
+        None => resolve_bare_constructor(name, generics),
+    }
+}
+
 fn minimum_bare_constructor_size(
     constructor: &GeneratedConstructor,
     generics: &TlGenerics,
@@ -948,8 +958,7 @@ impl<'a> Reader<'a> {
                 .map(TlValue::Vector);
         }
         if is_bare_named_type(name) {
-            let constructor =
-                generated_constructor_by_name(name).ok_or(TlError::InvalidConstructor)?;
+            let constructor = bare_constructor_by_name(name, generics)?;
             if constructor.category == GeneratedCategory::Function {
                 if !allow_functions {
                     return Err(TlError::InvalidResultType);
@@ -1578,8 +1587,7 @@ impl Writer {
             return self.write_vector_constructor_body(values, generics);
         }
         if is_bare_named_type(name) {
-            let constructor =
-                generated_constructor_by_name(name).ok_or(TlError::InvalidConstructor)?;
+            let constructor = bare_constructor_by_name(name, generics)?;
             if constructor.category == GeneratedCategory::Function {
                 if !allow_functions {
                     return Err(TlError::InvalidResultType);
@@ -2015,6 +2023,125 @@ mod tests {
             object
         );
         reader.finish()
+    }
+
+    #[test]
+    fn bare_vector_elements_keep_boxed_constructor_ids() -> Result<(), TlError> {
+        let ip = TlObject::new(constructor("ipPort"))
+            .with_field("ipv4", TlValue::Int(0x7f00_0001))
+            .with_field("port", TlValue::Int(443));
+        let rule = TlObject::new(constructor("accessPointRule"))
+            .with_field("phone_prefix_rules", TlValue::String(TlString::from_text("")))
+            .with_field("dc_id", TlValue::Int(2))
+            .with_field("ips", TlValue::Vector(vec![TlValue::Object(ip)]));
+        let mut writer = Writer::new();
+        writer.write_object(&rule)?;
+        let expected = [
+            0x5f, 0xb6, 0x79, 0x46, // accessPointRule
+            0x00, 0x00, 0x00, 0x00, // empty phone_prefix_rules string
+            0x02, 0x00, 0x00, 0x00, // dc_id
+            0x01, 0x00, 0x00, 0x00, // bare vector count
+            0x73, 0xad, 0x33, 0xd4, // boxed ipPort constructor
+            0x7f, 0x00, 0x00, 0x01, // ipv4
+            0xbb, 0x01, 0x00, 0x00, // port
+        ];
+        assert_eq!(writer.as_slice(), expected.as_slice());
+        let mut reader = Reader::new(writer.as_slice());
+        assert_eq!(reader.read_object(constructor("accessPointRule"))?, rule);
+        reader.finish()
+    }
+
+    #[test]
+    fn dynamic_object_values_and_vectors_use_boxed_constructors() -> Result<(), TlError> {
+        let mut writer = Writer::new();
+        writer.write_value(&TlType::Object, &TlValue::True)?;
+        assert_eq!(writer.as_slice(), &TL_TRUE_CONSTRUCTOR_ID.to_le_bytes());
+
+        let vector = TlValue::Vector(vec![TlValue::Bool(false), TlValue::True]);
+        writer.write_value(&TlType::Object, &vector)?;
+        let bytes = writer.into_inner();
+        let mut reader = Reader::new(&bytes);
+        assert_eq!(reader.read_value(&TlType::Object)?, TlValue::True);
+        assert_eq!(reader.read_value(&TlType::Object)?, vector);
+        reader.finish()
+    }
+
+    #[test]
+    fn zero_sized_bare_elements_and_boxed_true_have_distinct_forms() -> Result<(), TlError> {
+        let bare_type = TlType::bare_vector(TlType::True);
+        let bare_value = TlValue::Vector(vec![TlValue::True, TlValue::True, TlValue::True]);
+        let mut bare_writer = Writer::new();
+        bare_writer.write_value(&bare_type, &bare_value)?;
+        assert_eq!(bare_writer.as_slice(), &3_i32.to_le_bytes());
+        let mut bare_reader = Reader::new(bare_writer.as_slice());
+        assert_eq!(bare_reader.read_value(&bare_type)?, bare_value);
+        bare_reader.finish()?;
+
+        let boxed_type = TlType::vector(TlType::named("True"));
+        let boxed_value = TlValue::Vector(vec![TlValue::True, TlValue::True]);
+        let mut boxed_writer = Writer::new();
+        boxed_writer.write_value(&boxed_type, &boxed_value)?;
+        let mut expected = TL_VECTOR_CONSTRUCTOR_ID.to_le_bytes().to_vec();
+        expected.extend_from_slice(&2_i32.to_le_bytes());
+        expected.extend_from_slice(&TL_TRUE_CONSTRUCTOR_ID.to_le_bytes());
+        expected.extend_from_slice(&TL_TRUE_CONSTRUCTOR_ID.to_le_bytes());
+        assert_eq!(boxed_writer.as_slice(), expected.as_slice());
+        let mut boxed_reader = Reader::new(boxed_writer.as_slice());
+        assert_eq!(boxed_reader.read_value(&boxed_type)?, boxed_value);
+        boxed_reader.finish()
+    }
+
+    #[test]
+    fn named_values_reject_a_wrong_constructor_result() -> Result<(), TlError> {
+        let ip = TlObject::new(constructor("ipPort"))
+            .with_field("ipv4", TlValue::Int(0x7f00_0001))
+            .with_field("port", TlValue::Int(443));
+        let mut writer = Writer::new();
+        writer.write_object(&ip)?;
+        let mut reader = Reader::new(writer.as_slice());
+        assert_eq!(
+            reader.read_value(&TlType::named("FutureSalt")),
+            Err(TlError::InvalidResultType)
+        );
+
+        let mut writer = Writer::new();
+        assert_eq!(
+            writer.write_value(
+                &TlType::named("FutureSalt"),
+                &TlValue::Object(TlObject::new(constructor("ipPort"))),
+            ),
+            Err(TlError::InvalidResultType)
+        );
+        assert!(writer.as_slice().is_empty());
+        Ok(())
+    }
+
+    #[cfg(any(feature = "drive-only", feature = "chat-full"))]
+    #[test]
+    fn lowercase_function_names_require_the_exact_constructor() -> Result<(), TlError> {
+        let sign_in = constructor("auth.signIn");
+        let object = TlObject::new(sign_in)
+            .with_field("phone_number", TlValue::String(TlString::from_text("+1000")))
+            .with_field("phone_code_hash", TlValue::String(TlString::from_text("hash")));
+        let generics = TlGenerics::new().with_binding("X", TlType::named("auth.signIn"));
+        let ty = TlType::generic("X");
+        let mut writer = Writer::new();
+        writer.write_value_with_generics(&ty, &TlValue::Object(object.clone()), &generics)?;
+        let mut reader = Reader::new(writer.as_slice());
+        assert_eq!(
+            reader.read_value_with_generics(&ty, &generics)?,
+            TlValue::Object(object)
+        );
+        reader.finish()?;
+
+        let wrong = TlValue::Object(TlObject::new(constructor("auth.signUp")));
+        let mut writer = Writer::new();
+        assert_eq!(
+            writer.write_value_with_generics(&ty, &wrong, &generics),
+            Err(TlError::InvalidResultType)
+        );
+        assert!(writer.as_slice().is_empty());
+        Ok(())
     }
 
     #[test]
