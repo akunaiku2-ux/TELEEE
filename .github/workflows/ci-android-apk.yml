@@ -52,11 +52,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@5896cecc08fd8a1fbdfaf517e29b571164b031f7 # v4.2.0
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Set up Gradle 9.4.1
         uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
@@ -202,11 +202,14 @@ jobs:
           if [ -n "$GEN" ]; then
             grep -E "^package |sealed class|class Stg|fun (initialize|shutdown|state|versionInfo|selfCheck)" "$GEN" | head -12 | while IFS= read -r line; do emit "binding: $line"; done
           fi
-          for log in "$GITHUB_WORKSPACE"/gradle-*.log; do
+          for log in "$GITHUB_WORKSPACE"/gradle-assemble-release.log "$GITHUB_WORKSPACE"/gradle-test.log "$GITHUB_WORKSPACE"/gradle-lint.log "$GITHUB_WORKSPACE"/gradle-assemble-debug.log; do
             [ -f "$log" ] || continue
-            grep -E "^e: |error:|> Task .*FAILED|No such file" "$log" | head -6 | while IFS= read -r line; do emit "$(basename "$log"): $line"; done
-            grep -A8 "What went wrong" "$log" | head -9 | while IFS= read -r line; do emit "$(basename "$log") wtw: $line"; done
-            head -n 3 "$log" | tail -n 2 | while IFS= read -r line; do emit "$(basename "$log") head: $line"; done
+            case "$(basename "$log")" in
+              gradle-assemble-release.log) WIN=18 ;;
+              *) WIN=7 ;;
+            esac
+            grep -A"$WIN" "What went wrong" "$log" | head -n "$((WIN + 1))" | while IFS= read -r line; do emit "$(basename "$log") wtw: $line"; done
+            grep -E "^e: |error:|> Task .*FAILED|No such file" "$log" | head -4 | while IFS= read -r line; do emit "$(basename "$log"): $line"; done
           done
           emit "report-files: $(find app-android/app/build/reports app-android/app/build/test-results -type f 2>/dev/null | wc -l) files"
           find app-android/app/build/reports -name 'lint-results-*.txt' 2>/dev/null | head -1 | while IFS= read -r f; do

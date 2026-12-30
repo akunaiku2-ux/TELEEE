@@ -66,7 +66,8 @@ A local edit is never evidence of a passing build; only GitHub Actions runs coun
 | G0 | #6 (config) | `52738911051` | wrapper=failure confirmed (BUILD FAILED 38s at configuration); gradlew absent => 127 cascade. Error body not yet captured. Script fixes alone insufficient. |
 | G0 | #7 (wrapper-isolation) | `52739856857` | Gradle 9 wrapper task requires a settings file even in an empty dir ("does not contain a Gradle build"); evidence context capture now works (full error body visible) |
 | G0 | #8 (wrapper-fix) | `52740860325` | wrapper still missing: step kept `working-directory: app-android` while cp destinations were `app-android/...` => copied into app-android/app-android/. sdk platforms android-37.0/37.1 present. |
-| G0 | #9 (no-wrapper) | triggered after `3cd344b` | wrapper step deleted; pinned gradle binary from setup-gradle used directly; real configuration error captured with full context |
+| G0 | #9 (no-wrapper) | `52742051301` | Gradle runs now. True error: applying `com.android.application` 9.4.1 fails at `com.android.internal.version-check` (Gradle 9.4.1 / JDK 17.0.21 / embedded Kotlin 2.3.0). SDK platforms 37.0+37.1 present. |
+| G0 | #10 (jdk21) | triggered after `10dce5d` | setup-java 21 (AGP 9.4.1 version-check likely requires newer JDK; bytecode target remains 17) + wider error context |
 
 Root-cause note (run #5 evidence): the Gradle steps never executed —
 exit 127 (command not found) in all four, zero report files, no APK.
