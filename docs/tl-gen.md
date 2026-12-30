@@ -19,7 +19,8 @@ not discarded before the typed serializer exists.
 
 The tests also cover the vector constructor, `4*[ int ]`/`8*[ int ]` repeated types,
 generic `!X` references, conditional flags, all required profile symbols, deterministic
-registry output, golden output, official CRC examples, and layer/definition diffs.
+registry output, golden output, the documented vector CRC example and local CRC
+regressions, and layer/definition diffs.
 `transitive_closure` joins the API and MTProto graphs, includes every constructor with
 a referenced result type (including empty/forbidden variants), skips generic variables,
 and rejects unknown roots or types. The schema bytes and provenance remain those
@@ -61,6 +62,7 @@ stg-tl-gen validate ../schemas/api.tl ../schemas/mtproto.tl
 stg-tl-gen generate-registry ../schemas/api.tl
 stg-tl-gen closure drive-only ../schemas/api.tl ../schemas/mtproto.tl
 stg-tl-gen diff OLD.tl NEW.tl
+stg-tl-gen diff OLD.tl NEW.tl drive-only ../schemas/mtproto.tl
 ```
 
 `generate-registry` sorts entries by category and fully qualified name and emits a
@@ -68,9 +70,12 @@ Rust `DefinitionEntry` registry containing both explicit and computed IDs. Outpu
 not depend on hash-map iteration order or input path names. A golden test fixes the
 complete output for a small schema; the closure command prints a deterministic,
 sorted constructor list for a profile. `diff` reports layer, added, removed, and
-changed definitions after validating both inputs. Semantic changes are reported even
-when canonicalization gives two definitions the same CRC (for example, adding or
-removing an optional `?true` field).
+changed definitions after validating both inputs. With `PROFILE` and optional
+`COMPANION...` schemas, it also reports required function symbols missing from the
+new schema plus companions; this lets an API-only layer diff use `mtproto.tl` for
+authentication roots without hiding a genuinely missing symbol. Semantic changes
+are reported even when canonicalization gives two definitions the same CRC (for
+example, adding or removing an optional `?true` field).
 
 ## Source and license review
 
@@ -99,7 +104,9 @@ not evidence for a later code change. PR #3 remains open pending G0 review.
 The registry generator is not yet a typed serializer. The parser/registry increment
 now includes transitive closure and golden tests, but generated constructors are not
 consumed by `stg-tl` yet. The closure tests use the existing scaffold roots; full
-BAB 7.3 profile-root coverage remains G1 work. G1 still requires canonical encoding
+BAB 7.3 profile-root coverage remains G1 work. The manual MTProto objects are listed
+in `docs/mtproto-spec-notes.md`; they are not silently included in the active schema
+count or presented as generated/runtime support. G1 still requires canonical encoding
 tests, MTProto 2.0 authorization-key derivation, RSA fingerprint verification,
 AES/CTR/IGE transport, session/container handling, network/lab/probe integration,
 and the applicable live/device gates.

@@ -1,11 +1,11 @@
 use std::str::FromStr;
 
 use stg_tl_gen::{
-    CrcPolicy, Schema, SchemaProfile, diff_schemas, generate_registry, parse_schema,
-    transitive_closure, validate_layer,
+    CrcPolicy, Schema, SchemaProfile, diff_schemas_with_required_symbols, generate_registry,
+    parse_schema, transitive_closure, validate_layer,
 };
 
-const USAGE: &str = "usage: stg-tl-gen profiles | layer N | profile NAME | validate SCHEMA... | generate-registry SCHEMA | diff OLD NEW | closure PROFILE SCHEMA...";
+const USAGE: &str = "usage: stg-tl-gen profiles | layer N | profile NAME | validate SCHEMA... | generate-registry SCHEMA | diff OLD NEW [PROFILE [COMPANION...]] | closure PROFILE SCHEMA...";
 
 fn load_schema(path: &str) -> Result<Schema, String> {
     let input = std::fs::read_to_string(path).map_err(|error| format!("{path}: {error}"))?;
@@ -113,12 +113,31 @@ fn run() -> Result<(), String> {
             Ok(())
         }
         "diff" => {
-            if rest.len() != 2 {
+            if rest.len() < 2 {
                 return Err(USAGE.to_string());
             }
             let old = load_schema(&rest[0])?;
             let new = load_schema(&rest[1])?;
-            let diff = diff_schemas(&old, &new).map_err(|error| error.to_string())?;
+            let (required_symbols, companion_paths) = match rest.get(2) {
+                None => (&[][..], &rest[2..]),
+                Some(value) => {
+                    let profile = SchemaProfile::from_str(value)
+                        .map_err(|error| error.to_string())?;
+                    (profile.required_symbols(), &rest[3..])
+                }
+            };
+            let companions = companion_paths
+                .iter()
+                .map(|path| load_schema(path))
+                .collect::<Result<Vec<_>, _>>()?;
+            let companion_refs: Vec<&Schema> = companions.iter().collect();
+            let diff = diff_schemas_with_required_symbols(
+                &old,
+                &new,
+                required_symbols,
+                &companion_refs,
+            )
+            .map_err(|error| error.to_string())?;
             print!("{}", diff.render());
             Ok(())
         }

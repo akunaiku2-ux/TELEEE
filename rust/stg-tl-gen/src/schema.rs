@@ -1104,6 +1104,7 @@ pub struct LayerDiff {
     pub added: Vec<DefinitionChange>,
     pub removed: Vec<DefinitionChange>,
     pub changed: Vec<DefinitionChange>,
+    pub missing_required_symbols: Vec<String>,
 }
 
 impl LayerDiff {
@@ -1147,6 +1148,9 @@ impl LayerDiff {
                 )),
             }
         }
+        for symbol in &self.missing_required_symbols {
+            lines.push(format!("! missing required symbol {symbol}"));
+        }
         lines.push(String::new());
         lines.join("\n")
     }
@@ -1164,8 +1168,23 @@ fn same_definition_semantics(left: &Definition, right: &Definition) -> bool {
 
 /// Computes a deterministic layer/definition diff after validating both inputs.
 pub fn diff_schemas(old: &Schema, new: &Schema) -> Result<LayerDiff, SchemaError> {
+    diff_schemas_with_required_symbols(old, new, &[], &[])
+}
+
+/// Computes a layer diff and reports required function symbols absent from the
+/// new schema or its companion schemas. The companion inputs are used only for
+/// symbol lookup; the definition diff itself remains between `old` and `new`.
+pub fn diff_schemas_with_required_symbols(
+    old: &Schema,
+    new: &Schema,
+    required_symbols: &[&str],
+    companions: &[&Schema],
+) -> Result<LayerDiff, SchemaError> {
     old.validate(CrcPolicy::Pinned)?;
     new.validate(CrcPolicy::Pinned)?;
+    for schema in companions {
+        schema.validate(CrcPolicy::Pinned)?;
+    }
     let mut old_definitions = BTreeMap::new();
     for definition in &old.definitions {
         old_definitions.insert((definition.category, definition.name.clone()), definition);
@@ -1180,6 +1199,7 @@ pub fn diff_schemas(old: &Schema, new: &Schema) -> Result<LayerDiff, SchemaError
         added: Vec::new(),
         removed: Vec::new(),
         changed: Vec::new(),
+        missing_required_symbols: Vec::new(),
     };
     for (key, old_definition) in &old_definitions {
         match new_definitions.get(key) {
@@ -1213,6 +1233,21 @@ pub fn diff_schemas(old: &Schema, new: &Schema) -> Result<LayerDiff, SchemaError
             });
         }
     }
+    let mut missing = BTreeSet::new();
+    for symbol in required_symbols {
+        let found = new
+            .definitions
+            .iter()
+            .chain(companions.iter().flat_map(|schema| schema.definitions.iter()))
+            .any(|definition| {
+                definition.category == Category::Function
+                    && definition.name.as_str() == *symbol
+            });
+        if !found {
+            missing.insert((*symbol).to_string());
+        }
+    }
+    diff.missing_required_symbols = missing.into_iter().collect();
     Ok(diff)
 }
 
@@ -1395,6 +1430,26 @@ mod tests {
         assert_eq!(diff.removed.len(), 1);
         assert_eq!(diff.changed.len(), 1);
         assert!(diff.render().contains("layer 236 -> 237"));
+        Ok(())
+    }
+
+    #[test]
+    fn layer_diff_reports_missing_required_symbols_with_companions() -> Result<(), SchemaError> {
+        let old = parse_schema("// LAYER 236\n---functions---\noldRoot = Old;\n")?;
+        let new = parse_schema("// LAYER 237\n---functions---\n")?;
+        let companion = parse_schema("---functions---\nsharedRoot = Shared;\n")?;
+        let diff = diff_schemas_with_required_symbols(
+            &old,
+            &new,
+            &["oldRoot", "sharedRoot", "absent"],
+            &[&companion],
+        )?;
+        assert_eq!(
+            diff.missing_required_symbols,
+            vec!["absent".to_string(), "oldRoot".to_string()]
+        );
+        assert!(diff.render().contains("! missing required symbol absent"));
+        assert!(!diff.render().contains("sharedRoot"));
         Ok(())
     }
 
