@@ -121,8 +121,8 @@ fn run() -> Result<(), String> {
             let (required_symbols, companion_paths) = match rest.get(2) {
                 None => (&[][..], &rest[2..]),
                 Some(value) => {
-                    let profile = SchemaProfile::from_str(value)
-                        .map_err(|error| error.to_string())?;
+                    let profile =
+                        SchemaProfile::from_str(value).map_err(|error| error.to_string())?;
                     (profile.required_symbols(), &rest[3..])
                 }
             };
@@ -131,13 +131,9 @@ fn run() -> Result<(), String> {
                 .map(|path| load_schema(path))
                 .collect::<Result<Vec<_>, _>>()?;
             let companion_refs: Vec<&Schema> = companions.iter().collect();
-            let diff = diff_schemas_with_required_symbols(
-                &old,
-                &new,
-                required_symbols,
-                &companion_refs,
-            )
-            .map_err(|error| error.to_string())?;
+            let diff =
+                diff_schemas_with_required_symbols(&old, &new, required_symbols, &companion_refs)
+                    .map_err(|error| error.to_string())?;
             print!("{}", diff.render());
             Ok(())
         }

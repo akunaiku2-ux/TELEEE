@@ -1238,10 +1238,13 @@ pub fn diff_schemas_with_required_symbols(
         let found = new
             .definitions
             .iter()
-            .chain(companions.iter().flat_map(|schema| schema.definitions.iter()))
+            .chain(
+                companions
+                    .iter()
+                    .flat_map(|schema| schema.definitions.iter()),
+            )
             .any(|definition| {
-                definition.category == Category::Function
-                    && definition.name.as_str() == *symbol
+                definition.category == Category::Function && definition.name.as_str() == *symbol
             });
         if !found {
             missing.insert((*symbol).to_string());
