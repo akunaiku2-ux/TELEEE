@@ -1,0 +1,76 @@
+# UI progress — AGENT-UI
+
+Source of truth for AGENT-UI wave state. Update at every checkpoint.
+A local edit is never evidence of a passing build; only GitHub Actions runs count.
+
+## Master prompt (STEP 0)
+
+- `docs/prompts/PROMPT-AGENT-UI.md`: 119,509 bytes, 1,988 lines,
+  SHA-256 `14e85480924a23356516dac6a42cb5ab0f1bb8f2d7e84fca7a3b305868b52226`.
+- Copied byte-for-byte from the session attachment and committed with
+  `[skip ci]` as `0920b80`. Source and destination `cmp` identical,
+  `wc -l` and `sha256sum` verified.
+
+## Coordination state when G0 started (read before every write)
+
+- Brand `TELEEE`, applicationId `io.github.akunaiku2ux.teleee` (ADR-0001),
+  Rust `1.89.0`, `TL_LAYER 237` — from Status Board #2.
+- Contract on `main` is G0 **0.1.0**: `StgEngine.new/initialize/shutdown/state/
+  versionInfo/selfCheck`, `StgError.NotImplemented{operation}`.
+- Contract **0.3.0** (`targetWave` + `FfiErrorInfo`) exists only on CORE PR #5
+  (OPEN, head `7feeb96`); Issue #4 remains OPEN pending AGENT-UI confirmation.
+  UI code therefore targets 0.1.0 and keeps the 0.3.0 migration inside
+  `UniFFIGateway.kt` + `UiError.NotImplemented.targetWave`.
+- Tags present remotely: `core-contract-v0.1.0` (PUBLISHED BUT NON-COMPLIANT —
+  DO NOT USE), `core-contract-v0.2.0` (historical candidate).
+  `core-wave1-ready`, `core-wave2-ready`, `core-wave3-ready`,
+  `core-ready-v1.0.0` do **not** exist — G1–G5 exit gates cannot be claimed.
+
+## Wave status
+
+| Wave | State | Evidence |
+| :--- | :--- | :--- |
+| G0 Audit/Design/Scaffold | READY FOR FIRST CI BATCH | code written this wave; see run counter below |
+| G1 Shell/Auth/Lab live | BLOCKED on `core-wave1-ready` | Auth/Lab UI exists over G0 contract; live ops return explicit NotImplemented(G1) |
+| G2 Drive/Viewers/Downloads | BLOCKED on `core-wave2-ready` | screens show honest unavailable states; no fake data in release |
+| G3 Chat/Ghost/Bridge | BLOCKED on `core-wave3-ready` | dialog list shell only |
+| G4 Polish/zero-dead-ui | NOT STARTED | — |
+| G5 Release v1.0.0 | NOT STARTED (gated) | `release.yml` fails closed without core/UI ready tags + release keystore (UI-HC-29) |
+
+## Files written in G0
+
+- Docs: `AGENTS-UI.md`, `NOTICE-UI.md`, `CHANGELOG-UI.md`, this file,
+  `docs/ui-inventory.md`, `docs/design-system.md`, `docs/reference-audit-ui.md`,
+  `docs/api-notes-ui.md`, `docs/distribution.md`, `docs/user-guide-ui.md`,
+  `docs/device-test-checklist.md`, ADR `0100,0101,0102,0103,0105`.
+- App: `app-android/` Gradle catalog + build scripts, Manifest,
+  network/data-extraction configs, themes/colors/icons, EN+ID strings,
+  `core/` (gateway, UniFFI impl, error localizer, formatters, engine store),
+  `data/Prefs.kt`, `platform/` (Keystore, CacheScanner, PermissionsHelper),
+  theme + components, navigation, 8 screen files (Onboarding, Auth, Lab,
+  Chats, Drive, Gallery, Transfers, Settings+subs), ViewModel, Application,
+  MainActivity; debug-only `PreviewSovereignGateway` + previews; JVM tests
+  (formatters/validators, error+cache, EN/ID parity).
+- CI: `.github/workflows/ci-android-apk.yml`, `.github/workflows/release.yml`,
+  `app-android/tools/check_gates.py` (with fixture self-test).
+
+## CI run counter (AGENT-UI waves)
+
+| Wave | Batch | Run ID | Result |
+| :--- | :--- | :--- | :--- |
+| G0 | #1 | pending first consolidated run | — |
+
+Budget per wave: 1 full run + at most 2 repair runs (BAB 3.6). Report actuals here.
+
+## Decisions pending / next steps
+
+1. First CI batch for G0; collect **all** errors in one pass before any rerun.
+2. After green: comment AGENT-UI section on Status Board #2 and confirm the
+   `targetWave` mapping on Issue #4 (exact-head evidence attached).
+3. CORE PR #5 (0.3.0) merge is CORE-owned; afterwards migrate the single
+   mapping point in `UniFFIGateway.kt` in the next UI wave batch.
+4. G1 begins only when `core-wave1-ready` exists: wire real login/QR/lab ops,
+   ZXing QR rendering decision, Media3 viewer groundwork.
+5. Provision repository secrets `RELEASE_KEYSTORE_BASE64`,
+   `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, `RELEASE_KEY_PASSWORD`
+   (owner-only; see `docs/distribution.md`) before any `v1.0.0` attempt.

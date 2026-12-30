@@ -1,0 +1,283 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TELEEE</string>
+
+    <string name="tab_chats">Chat</string>
+    <string name="tab_drive">Drive</string>
+    <string name="tab_gallery">Galeri</string>
+    <string name="tab_transfers">Transfer</string>
+    <string name="tab_settings">Pengaturan</string>
+
+    <string name="common_retry">Coba lagi</string>
+    <string name="common_cancel">Batal</string>
+    <string name="common_close">Tutup</string>
+    <string name="common_copy">Salin</string>
+    <string name="common_copied">Tersalin</string>
+    <string name="common_continue">Lanjut</string>
+    <string name="common_done">Selesai</string>
+    <string name="common_save">Simpan</string>
+    <string name="common_search">Cari</string>
+    <string name="common_refresh">Segarkan</string>
+    <string name="common_loading">Memuat…</string>
+    <string name="common_show_secret">Tampilkan</string>
+    <string name="common_hide_secret">Sembunyikan</string>
+
+    <string name="status_test_dc">TEST DC</string>
+    <string name="status_production">PRODUCTION</string>
+    <string name="status_read_only">READ-ONLY</string>
+    <string name="status_offline">OFFLINE</string>
+    <string name="status_ready">Siap</string>
+    <string name="status_new">Baru</string>
+    <string name="status_stopped">Berhenti</string>
+
+    <plurals name="cooldown_seconds">
+        <item quantity="one">Cooldown %1$d detik</item>
+        <item quantity="other">Cooldown %1$d detik</item>
+    </plurals>
+    <plurals name="files_count">
+        <item quantity="one">%1$d berkas</item>
+        <item quantity="other">%1$d berkas</item>
+    </plurals>
+    <plurals name="resend_in_seconds">
+        <item quantity="one">Kirim ulang dalam %1$d dtk</item>
+        <item quantity="other">Kirim ulang dalam %1$d dtk</item>
+    </plurals>
+    <plurals name="rate_limit_seconds">
+        <item quantity="one">Telegram meminta menunggu %1$d detik. Tidak ada yang hilang; unggahan lanjut otomatis.</item>
+        <item quantity="other">Telegram meminta menunggu %1$d detik. Tidak ada yang hilang; unggahan lanjut otomatis.</item>
+    </plurals>
+
+    <string name="onboarding_title">Ruang berdaulat Anda</string>
+    <string name="onboarding_subtitle">Chat, cloud drive ratusan terabyte, dan laboratorium protokol langsung — dalam satu aplikasi Android native.</string>
+    <string name="onboarding_point_chat">Chat harian plus PQC Ghost Chat untuk percakapan privat.</string>
+    <string name="onboarding_point_drive">Drive serverless di atas channel penyimpanan Telegram Anda sendiri.</string>
+    <string name="onboarding_point_lab">Protocol Lab untuk memverifikasi engine ke Telegram Test DC.</string>
+    <string name="onboarding_api_id_label">API ID</string>
+    <string name="onboarding_api_id_hint">Angka dari my.telegram.org</string>
+    <string name="onboarding_api_id_error">API ID hanya boleh berisi angka.</string>
+    <string name="onboarding_api_hash_label">API hash</string>
+    <string name="onboarding_api_hash_hint">Jaga kerahasiaannya; tidak pernah dicatat.</string>
+    <string name="onboarding_api_hash_error">Masukkan API hash 32 karakter.</string>
+    <string name="onboarding_api_hash_show">Tampilkan API hash</string>
+    <string name="onboarding_api_hash_hide">Sembunyikan API hash</string>
+    <string name="onboarding_get_credentials">Cara mendapatkan API ID dan hash</string>
+    <string name="onboarding_get_credentials_body">Di browser ponsel, buka my.telegram.org, masuk dengan nomor Anda, buka “API development tools”, lalu buat aplikasi. Salin API ID dan API hash ke sini. Aplikasi ini tidak pernah mengunggahnya ke mana pun.</string>
+    <string name="onboarding_env_label">Lingkungan</string>
+    <string name="onboarding_env_production">Production DC</string>
+    <string name="onboarding_env_test">Test DC</string>
+    <string name="onboarding_env_test_note">Test DC untuk pengujian aman dengan akun test. Production memakai akun asli Anda.</string>
+    <string name="onboarding_risk_note">Klien tidak resmi membawa risiko pembatasan akun. Telegram bukan satu-satunya tempat menyimpan satu-satunya salinan data penting.</string>
+    <string name="onboarding_continue">Lanjut</string>
+    <string name="onboarding_have_account">Saya sudah punya akun — masuk</string>
+    <string name="onboarding_saved_note">API hash hanya berada di perangkat ini dan dipegang di memori untuk sesi ini.</string>
+
+    <string name="auth_title_phone">Masuk dengan nomor</string>
+    <string name="auth_tab_phone">Telepon</string>
+    <string name="auth_tab_qr">Kode QR</string>
+    <string name="auth_phone_label">Nomor telepon</string>
+    <string name="auth_phone_hint">Sertakan kode negara, contoh +62…</string>
+    <string name="auth_phone_error">Masukkan nomor telepon valid dengan kode negara.</string>
+    <string name="auth_get_code">Kirim kode</string>
+    <string name="auth_code_label">Kode masuk</string>
+    <string name="auth_code_hint">Biasanya masuk ke chat resmi Telegram di perangkat lain — bukan lewat SMS.</string>
+    <string name="auth_code_error">Masukkan angka kode masuk.</string>
+    <string name="auth_verify_code">Verifikasi kode</string>
+    <string name="auth_resend">Kirim ulang kode</string>
+    <string name="auth_password_label">Password dua langkah</string>
+    <string name="auth_password_hint">Hint dari Telegram tampil setelah kode dimasukkan bila verifikasi dua langkah aktif.</string>
+    <string name="auth_sign_in">Masuk</string>
+    <string name="auth_back">Kembali</string>
+    <string name="auth_forgot_password">Saya lupa password dua langkah</string>
+    <string name="auth_forgot_body">Pemulihan password lewat aplikasi resmi Telegram dan alur email pemulihan. Aplikasi ini tidak dapat me-reset untuk Anda.</string>
+    <string name="auth_qr_title">Masuk lewat QR</string>
+    <string name="auth_qr_hint">Di Telegram perangkat lain: Pengaturan → Perangkat → Tautkan perangkat desktop, lalu pindai kode ini.</string>
+    <string name="auth_qr_refresh">Kode baru</string>
+    <string name="auth_qr_expires_in">Kode kedaluwarsa dalam %1$d dtk</string>
+    <string name="auth_login_again">Masuk lagi</string>
+    <string name="auth_done_title">Berhasil masuk</string>
+    <string name="auth_done_body">Sesi Anda aktif pada build ini. Channel drive dapat diatur berikutnya.</string>
+    <string name="auth_enter_app">Masuk aplikasi</string>
+    <string name="auth_ghost_title">Ghost Chat baru</string>
+    <string name="auth_ghost_body">Ghost Chat membutuhkan akun di aplikasi ini di sisi lawan. Masuk dulu, lalu verifikasi Safety Number bersama.</string>
+
+    <string name="lab_title">Protocol Lab</string>
+    <string name="lab_engine_version">Engine %1$s</string>
+    <string name="lab_tl_layer">TL layer %1$d</string>
+    <string name="lab_engine_state">Status engine: %1$s</string>
+    <string name="lab_run_self_check">Jalankan self-check</string>
+    <string name="lab_self_check_title">Self-check lokal (tanpa jaringan)</string>
+    <string name="lab_row_storage">Diagnostik penyimpanan</string>
+    <string name="lab_row_pqc">Diagnostik PQC</string>
+    <string name="lab_row_tls">Diagnostik TLS</string>
+    <string name="lab_pass">LULUS</string>
+    <string name="lab_fail">GAGAL</string>
+    <string name="lab_not_run">Belum dijalankan</string>
+    <string name="lab_wave_row_title">Uji jaringan langsung</string>
+    <string name="lab_wave_row_body">Handshake, ping DC, dan transfer Test DC tiba bersama engine jaringan core (Gelombang G1). Keduanya tidak pernah dilaporkan lulus sebelum dijalankan.</string>
+    <string name="lab_master_key_title">Master key</string>
+    <string name="lab_master_key_ok">Master key terbungkus tersimpan dengan proteksi Android Keystore di perangkat ini.</string>
+    <string name="lab_master_key_missing">Belum ada master key terbungkus. Dibuat setelah onboarding.</string>
+    <string name="lab_copy_report">Salin laporan uji</string>
+    <string name="lab_report_copied">Laporan tersalin</string>
+    <string name="lab_inspector_title">Aktivitas ter-redact</string>
+    <string name="lab_empty_log">Belum ada aktivitas tercatat pada sesi ini.</string>
+    <string name="lab_clear_log">Bersihkan</string>
+
+    <string name="chats_title">Chat</string>
+    <string name="chats_search_hint">Cari chat</string>
+    <string name="chats_filter_all">Semua</string>
+    <string name="chats_filter_unread">Belum dibaca</string>
+    <string name="chats_filter_ghost">Ghost PQC</string>
+    <string name="chats_empty_title">Belum ada chat termuat</string>
+    <string name="chats_empty_body">Chat tampil di sini setelah engine chat (Gelombang G3) tersambung. Posisi dan filter Anda tetap disimpan.</string>
+    <string name="chats_new_message">Pesan baru</string>
+    <string name="chats_new_ghost">Ghost Chat baru</string>
+    <string name="chats_ghost_badge">GHOST PQC</string>
+    <string name="chats_unread_count">%1$d belum dibaca</string>
+
+    <string name="drive_title">Drive</string>
+    <string name="drive_empty_title">Katalog Drive belum tersambung pada build ini</string>
+    <string name="drive_empty_body">Katalog file tiba bersama engine drive core (Gelombang G2). Tidak ada yang diunduh atau diubah.</string>
+    <string name="drive_fab_label">Aksi Drive</string>
+    <string name="drive_open_lab">Buka Protocol Lab</string>
+    <string name="drive_wave_note_title">Unggahan tiba di Gelombang G2</string>
+    <string name="drive_wave_note_body">Unggahan, folder, dan berbagi membutuhkan engine drive. Anda sudah dapat memverifikasi engine lokal di Protocol Lab.</string>
+
+    <string name="gallery_title">Galeri</string>
+    <string name="gallery_empty_title">Belum ada foto atau video terindeks</string>
+    <string name="gallery_empty_body">Media tampil setelah katalog Drive tersambung (Gelombang G2). Thumbnail tidak pernah diambil dengan mengunduh file utuh.</string>
+
+    <string name="transfers_title">Transfer</string>
+    <string name="transfers_empty_title">Tidak ada transfer</string>
+    <string name="transfers_empty_body">Unggahan dan unduhan akan tampil di sini dengan kontrol jeda dan lanjut (Gelombang G2).</string>
+    <string name="transfers_add_download">Tambah unduhan</string>
+    <string name="transfers_filter_all">Semua</string>
+    <string name="transfers_filter_uploads">Unggahan</string>
+    <string name="transfers_filter_downloads">Unduhan</string>
+    <string name="transfers_filter_http">HTTP</string>
+    <string name="transfers_filter_torrents">Torrent</string>
+    <string name="add_download_title">Tambah unduhan</string>
+    <string name="add_download_url_label">URL HTTP(S)</string>
+    <string name="add_download_check">Periksa link</string>
+    <string name="add_download_local_note">Alamat lokal atau privat ditolak aturan downloader. Tidak ada yang dimulai.</string>
+
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_search_hint">Cari pengaturan</string>
+    <string name="settings_appearance">Tampilan &amp; bahasa</string>
+    <string name="settings_appearance_sub">Tema, warna dinamis, bahasa per aplikasi</string>
+    <string name="settings_storage">Penyimpanan &amp; cache</string>
+    <string name="settings_storage_sub">Pemakaian nyata di perangkat, bersihkan cache</string>
+    <string name="settings_security">Keamanan</string>
+    <string name="settings_security_sub">Mode baca-saja, FLAG_SECURE, ekspor config</string>
+    <string name="settings_accounts">Akun</string>
+    <string name="settings_accounts_sub">Ganti, tambah, label</string>
+    <string name="settings_lab">Protocol Lab</string>
+    <string name="settings_lab_sub">Diagnostik engine dan Test DC</string>
+    <string name="settings_permissions">Izin &amp; baterai</string>
+    <string name="settings_permissions_sub">Izin just-in-time dan panduan OEM</string>
+    <string name="settings_drive_system">Drive di Files sistem</string>
+    <string name="settings_drive_system_sub">DocumentsProvider (Gelombang G2)</string>
+    <string name="settings_notifications">Notifikasi</string>
+    <string name="settings_notifications_sub">Tanpa layanan push; batasan jujur</string>
+    <string name="settings_about">Tentang</string>
+    <string name="settings_about_sub">Versi, lisensi, catatan klien tidak resmi</string>
+
+    <string name="appearance_title">Tampilan &amp; bahasa</string>
+    <string name="appearance_theme">Tema</string>
+    <string name="theme_system">Sistem</string>
+    <string name="theme_light">Terang</string>
+    <string name="theme_dark">Graphite night</string>
+    <string name="theme_amoled">AMOLED murni</string>
+    <string name="appearance_dynamic_color">Warna dinamis</string>
+    <string name="appearance_dynamic_color_sub">Warna wallpaper di Android 12 ke atas. Warna status tetap terkunci.</string>
+    <string name="appearance_language_current">Bahasa: %1$s</string>
+    <string name="appearance_open_language_settings">Buka pengaturan bahasa per aplikasi</string>
+
+    <string name="storage_title">Penyimpanan &amp; cache</string>
+    <string name="storage_scan">Pindai ulang</string>
+    <string name="storage_cache_dir">Cache</string>
+    <string name="storage_files_dir">Berkas aplikasi</string>
+    <string name="storage_code_cache_dir">Code cache</string>
+    <string name="storage_clear_cache">Bersihkan cache</string>
+    <string name="storage_cleared">Dibebaskan %1$s</string>
+    <string name="storage_pins_note">Offline Pins berada di luar cache dan tidak pernah dibersihkan tombol ini.</string>
+    <string name="storage_quota_label">Kuota cache total</string>
+    <string name="quota_256">256 MiB</string>
+    <string name="quota_512">512 MiB</string>
+    <string name="quota_1g">1 GiB</string>
+    <string name="quota_2g">2 GiB</string>
+    <string name="quota_4g">4 GiB</string>
+    <string name="quota_8g">8 GiB</string>
+    <string name="quota_unbounded">Tanpa batas</string>
+
+    <string name="security_title">Keamanan</string>
+    <string name="security_flag_secure">Blokir screenshot di layar sensitif</string>
+    <string name="security_flag_secure_sub">Memakai FLAG_SECURE pada field rahasia dan Ghost Chat.</string>
+    <string name="security_read_only">Mode aman baca-saja</string>
+    <string name="security_read_only_sub">Aksi tulis menjelaskan diri dan berhenti sebelum mengubah apa pun.</string>
+    <string name="security_export_config">Salin config ter-redact</string>
+    <string name="security_exported">Config ter-redact tersalin — tidak berisi rahasia</string>
+    <string name="security_auto_clear">Hapus otomatis cache akun sebelumnya saat ganti</string>
+    <string name="security_auto_clear_sub">Menjaga katalog, sesi, dan Offline Pins. Default ON.</string>
+
+    <string name="accounts_title">Akun</string>
+    <string name="accounts_current">Akun saat ini</string>
+    <string name="accounts_local_label">Perangkat ini</string>
+    <string name="accounts_add">Tambah akun</string>
+    <string name="accounts_switch_restart">Mulai ulang engine (simulasi ganti akun)</string>
+    <string name="accounts_switch_done">Engine dimulai ulang dengan bersih</string>
+    <string name="accounts_label_edit">Ubah label</string>
+    <string name="account_label_title">Label akun</string>
+    <string name="account_label_hint">Nama panggilan lokal, hanya tersimpan di perangkat ini</string>
+
+    <string name="permissions_title">Izin &amp; baterai</string>
+    <string name="perm_notifications">Notifikasi</string>
+    <string name="perm_media">Foto dan video</string>
+    <string name="perm_microphone">Mikrofon</string>
+    <string name="perm_camera">Kamera</string>
+    <string name="perm_battery">Optimisasi baterai</string>
+    <string name="perm_granted">Diberikan</string>
+    <string name="perm_denied">Belum diberikan</string>
+    <string name="perm_open_settings">Buka pengaturan sistem</string>
+    <string name="perm_note">Izin diminta just-in-time, tepat sebelum fitur yang membutuhkannya. Aplikasi tetap berfungsi terbatas bila izin ditolak.</string>
+
+    <string name="drive_system_title">Drive di Files sistem</string>
+    <string name="drive_system_body">DocumentsProvider mengekspos katalog Drive Anda ke aplikasi Files sistem dan pemilih dokumen. Komponen ini tiba bersama engine Drive di Gelombang G2 dan default nonaktif.</string>
+    <string name="drive_system_understand">Mengerti</string>
+
+    <string name="notifications_title">Notifikasi</string>
+    <string name="notifications_body">TELEEE tidak memiliki layanan push dan tidak memiliki SDK pelacak pihak ketiga. Tanpa channel push, notifikasi pesan hanya andal selama proses aplikasi dapat berjalan. Transfer tetap menampilkan statusnya di aplikasi meski tanpa izin notifikasi.</string>
+    <string name="notifications_open_settings">Pengaturan notifikasi</string>
+
+    <string name="about_title">Tentang</string>
+    <string name="about_version">Versi %1$s</string>
+    <string name="about_app_id">Application ID: %1$s</string>
+    <string name="about_tl_layer">TL layer: %1$d</string>
+    <string name="about_engine_state">Engine: %1$s</string>
+    <string name="about_licenses">Lisensi open-source</string>
+    <string name="about_licenses_body">TELEEE adalah Apache-2.0. Komponen: Jetpack Compose / Material 3 (Apache-2.0), UniFFI 0.32.2 + JNA (MIT/Apache-2.0), pustaka standar Kotlin dan coroutines (Apache-2.0). Pemberitahuan lengkap tersedia di NOTICE-UI.md dalam repositori.</string>
+    <string name="about_unofficial_note">TELEEE adalah klien tidak resmi dan tidak berafiliasi dengan Telegram. Klien tidak resmi membawa risiko pembatasan akun.</string>
+    <string name="about_no_telemetry">Tanpa telemetri, tanpa iklan, tanpa SDK analitik.</string>
+
+    <string name="intent_shared_title">Diterima</string>
+    <string name="intent_shared_body">Anda membagikan teks ke TELEEE:\n%1$s\nUnduhan dari link tiba di Gelombang G2. Anda dapat menyalin teksnya sekarang; tidak ada yang diambil.</string>
+
+    <string name="err_network">Tidak ada koneksi. Daftar lokal Anda tetap tersedia; coba lagi saat jaringan kembali.</string>
+    <string name="err_authentication">Sesi ini tidak lagi valid. Masuk lagi — katalog lokal Anda tetap disimpan.</string>
+    <string name="err_permission">Izin ditolak untuk aksi ini. Periksa izin akun di Pengaturan.</string>
+    <string name="err_not_found">Item itu tidak lagi ada. Daftar sudah disegarkan.</string>
+    <string name="err_conflict">Ada yang berubah di tempat lain. Muat ulang lalu coba lagi.</string>
+    <string name="err_integrity">Pemeriksaan integritas gagal. Data terdampak tidak dipakai sampai diperbaiki; lihat Protocol Lab.</string>
+    <string name="err_crypto">Operasi kriptografi gagal. Tidak ada fallback plaintext.</string>
+    <string name="err_storage_full">Ruang kosong tidak cukup. Bebaskan ruang di Penyimpanan &amp; cache, lalu coba lagi.</string>
+    <string name="err_database">Database lokal tidak dapat dibaca. Berkas Anda tidak dihapus; lihat diagnostik Protocol Lab.</string>
+    <string name="err_read_only">Akun ini dalam mode aman baca-saja. Ubah di pengaturan Keamanan.</string>
+    <string name="err_cancelled">Dibatalkan. Tidak ada yang diubah.</string>
+    <string name="err_invalid_argument">Periksa field yang ditandai lalu coba lagi.</string>
+    <string name="err_unsupported">Operasi ini tidak didukung pada platform atau build ini.</string>
+    <string name="err_not_implemented">“%1$s” belum tersedia pada build ini (Gelombang core %2$s). Operasi ini tidak dianggap selesai.</string>
+    <string name="err_not_implemented_no_wave">“%1$s” belum tersedia pada build ini. Operasi ini tidak dianggap selesai.</string>
+    <string name="err_invalid_state">Engine berada pada status yang tidak mengizinkan ini sekarang. Mulai ulang aplikasi atau periksa Protocol Lab.</string>
+    <string name="err_internal">Terjadi kesalahan di dalam engine (kode %1$s). Data Anda tidak diubah. Anda dapat menyalin laporan Lab untuk membagikannya.</string>
+    <string name="err_native_missing">Pustaka native engine tidak dapat dimuat di perangkat ini. Pasang ulang build arm64-v8a; katalog lokal Anda tidak tersentuh.</string>
+</resources>

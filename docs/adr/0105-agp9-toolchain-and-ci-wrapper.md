@@ -1,0 +1,44 @@
+# ADR-0105: AGP 9 toolchain, CI-generated Gradle wrapper, background-work plan
+
+- Status: **ACCEPTED for G0** (2026-12-30). Review trigger: first green batch.
+- Owner: AGENT-UI.
+- Covers BAB 32 rows: navigation library choice is in ADR-0100; this ADR owns
+  toolchain, wrapper, DI (with ADR-0100), background work, target SDK, and QR.
+
+## Context
+
+Material 3 Expressive 1.5.0 forces AGP ≥ 9.1.0 and compileSdk 37.1
+(see `docs/api-notes-ui.md`). AGP 9 removes the `org.jetbrains.kotlin.android`
+plugin application (built-in Kotlin 2.2.10) — applying it fails the build.
+The repo also forbids local compilation, so no Gradle wrapper binary can be
+produced on a developer machine inside this workflow.
+
+## Decision
+
+- AGP **9.4.1** + Gradle **9.4.1** + built-in Kotlin **2.2.10**; only
+  `org.jetbrains.kotlin.plugin.compose` is applied by the app module.
+  `kotlin { compilerOptions { jvmTarget.set(JVM_17) } }` pins the target.
+- `compileSdk` uses the minor-level DSL `release(37) { minorApiLevel = 1 }`
+  (available since AGP 8.13); CI installs `platforms;android-37.1`.
+  `targetSdk 37`, `minSdk 26`.
+- **Wrapper generated in CI:** `gradle/actions/setup-gradle` provides Gradle
+  9.4.1; the job runs `gradle wrapper --gradle-version 9.4.1` and prints
+  `gradle-wrapper.properties` (with its distribution checksum) to the step
+  summary. No `gradle-wrapper.jar` is committed. If the project later allows
+  a committed wrapper, generate it in CI once and commit the artifact via PR.
+- **Background work (design; implementation G2):** API 34+ uses UIDT
+  scheduled while the app is visible (`RUN_USER_INITIATED_JOBS`); below that,
+  a `dataSync` foreground service with partial WakeLock/Wi-Fi lock held only
+  during activity and a strict `onTimeout` handler (persist + stop; resume
+  only after the user reopens the app — no service-type abuse). WorkManager
+  handles periodic/short work. Revisit when the transfer engine lands.
+- **QR:** rendering/scanning library (ZXing core, Apache-2.0, no GMS) is
+  adopted in G1 with a fresh 16 KiB `.so` audit; until then the QR tab shows
+  the token text/countdown honestly instead of a fake bitmap.
+
+## Consequences
+
+- Reproducibility relies on the pinned Gradle/AGP/Kotlin versions plus the
+  printed wrapper checksum; `libs.versions.toml` has no dynamic versions.
+- The first CI batch is the compatibility proof for this ADR; failures are
+  fixed as one collected batch (BAB 18.1), never by downgrading gates.
