@@ -10,66 +10,137 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex};
 
-use stg_core::{CoreError, Engine, EngineState, SelfCheckReport, VersionInfo};
+use stg_core::{CoreError, Engine, EngineState, ErrorCode, ErrorInfo, SelfCheckReport, VersionInfo};
+
+/// Stable error metadata exposed as an owned UniFFI record. Backend error
+/// strings are deliberately not copied into this record.
+#[derive(Clone, Debug, Eq, PartialEq, uniffi::Record)]
+pub struct FfiErrorInfo {
+    pub code: String,
+    pub retry: String,
+    pub action: String,
+}
+
+impl FfiErrorInfo {
+    fn internal() -> Self {
+        Self {
+            code: ErrorCode::Internal.as_str().to_owned(),
+            retry: "conditional".to_owned(),
+            action: "report_redacted_diagnostic".to_owned(),
+        }
+    }
+}
+
+impl From<ErrorInfo> for FfiErrorInfo {
+    fn from(info: ErrorInfo) -> Self {
+        Self {
+            code: info.code.as_str().to_owned(),
+            retry: info.retry.to_owned(),
+            action: info.action.to_owned(),
+        }
+    }
+}
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum StgError {
     #[error("network error")]
-    Network,
+    Network { info: FfiErrorInfo },
     #[error("rate limited for {seconds} seconds")]
-    RateLimit { seconds: u64 },
+    RateLimit { seconds: u64, info: FfiErrorInfo },
     #[error("authentication required")]
-    Authentication,
+    Authentication { info: FfiErrorInfo },
     #[error("permission denied")]
-    Permission,
+    Permission { info: FfiErrorInfo },
     #[error("record not found")]
-    NotFound,
+    NotFound { info: FfiErrorInfo },
     #[error("conflicting state")]
-    Conflict,
+    Conflict { info: FfiErrorInfo },
     #[error("integrity verification failed")]
-    Integrity,
+    Integrity { info: FfiErrorInfo },
     #[error("cryptographic operation failed")]
-    Crypto,
+    Crypto { info: FfiErrorInfo },
     #[error("storage is full")]
-    StorageFull,
+    StorageFull { info: FfiErrorInfo },
     #[error("database error")]
-    Database,
+    Database { info: FfiErrorInfo },
     #[error("safe read-only mode")]
-    ReadOnly,
+    ReadOnly { info: FfiErrorInfo },
     #[error("operation cancelled")]
-    Cancelled,
+    Cancelled { info: FfiErrorInfo },
     #[error("invalid argument")]
-    InvalidArgument,
+    InvalidArgument { info: FfiErrorInfo },
     #[error("unsupported operation")]
-    Unsupported,
+    Unsupported { info: FfiErrorInfo },
     #[error("operation is not implemented: {operation}")]
-    NotImplemented { operation: String },
+    NotImplemented { operation: String, info: FfiErrorInfo },
     #[error("invalid engine state")]
-    InvalidState,
+    InvalidState { info: FfiErrorInfo },
     #[error("internal FFI error")]
-    Internal,
+    Internal { info: FfiErrorInfo },
+}
+
+impl StgError {
+    /// Returns the stable metadata carried by this error.
+    pub fn info(&self) -> &FfiErrorInfo {
+        match self {
+            Self::Network { info }
+            | Self::Authentication { info }
+            | Self::Permission { info }
+            | Self::NotFound { info }
+            | Self::Conflict { info }
+            | Self::Integrity { info }
+            | Self::Crypto { info }
+            | Self::StorageFull { info }
+            | Self::Database { info }
+            | Self::ReadOnly { info }
+            | Self::Cancelled { info }
+            | Self::InvalidArgument { info }
+            | Self::Unsupported { info }
+            | Self::InvalidState { info }
+            | Self::Internal { info } => info,
+            Self::RateLimit { info, .. } | Self::NotImplemented { info, .. } => info,
+        }
+    }
+
+    /// Maps a non-special stable code. RateLimit and NotImplemented need their
+    /// original payload and are handled before this helper is called.
+    fn from_code(code: ErrorCode, info: FfiErrorInfo) -> Option<Self> {
+        match code {
+            ErrorCode::Network => Some(Self::Network { info }),
+            ErrorCode::RateLimit | ErrorCode::NotImplemented => None,
+            ErrorCode::Authentication => Some(Self::Authentication { info }),
+            ErrorCode::Permission => Some(Self::Permission { info }),
+            ErrorCode::NotFound => Some(Self::NotFound { info }),
+            ErrorCode::Conflict => Some(Self::Conflict { info }),
+            ErrorCode::Integrity => Some(Self::Integrity { info }),
+            ErrorCode::Crypto => Some(Self::Crypto { info }),
+            ErrorCode::StorageFull => Some(Self::StorageFull { info }),
+            ErrorCode::Database => Some(Self::Database { info }),
+            ErrorCode::ReadOnly => Some(Self::ReadOnly { info }),
+            ErrorCode::Cancelled => Some(Self::Cancelled { info }),
+            ErrorCode::InvalidArgument => Some(Self::InvalidArgument { info }),
+            ErrorCode::Unsupported => Some(Self::Unsupported { info }),
+            ErrorCode::InvalidState => Some(Self::InvalidState { info }),
+            ErrorCode::Internal => Some(Self::Internal { info }),
+        }
+    }
 }
 
 impl From<CoreError> for StgError {
     fn from(error: CoreError) -> Self {
+        let code = error.info().code;
+        let info = FfiErrorInfo::from(error.info());
         match error {
-            CoreError::Network => Self::Network,
-            CoreError::RateLimit { seconds } => Self::RateLimit { seconds },
-            CoreError::Authentication => Self::Authentication,
-            CoreError::Permission => Self::Permission,
-            CoreError::NotFound => Self::NotFound,
-            CoreError::Conflict => Self::Conflict,
-            CoreError::Integrity => Self::Integrity,
-            CoreError::Crypto => Self::Crypto,
-            CoreError::StorageFull => Self::StorageFull,
-            CoreError::Database => Self::Database,
-            CoreError::ReadOnly => Self::ReadOnly,
-            CoreError::Cancelled => Self::Cancelled,
-            CoreError::InvalidArgument => Self::InvalidArgument,
-            CoreError::Unsupported => Self::Unsupported,
-            CoreError::NotImplemented { operation } => Self::NotImplemented { operation },
-            CoreError::InvalidState => Self::InvalidState,
-            CoreError::Internal => Self::Internal,
+            CoreError::RateLimit { seconds } => Self::RateLimit { seconds, info },
+            CoreError::NotImplemented { operation } => {
+                Self::NotImplemented { operation, info }
+            }
+            _ => match Self::from_code(code, info) {
+                Some(mapped) => mapped,
+                None => Self::Internal {
+                    info: FfiErrorInfo::internal(),
+                },
+            },
         }
     }
 }
@@ -121,7 +192,9 @@ where
 {
     match catch_unwind(AssertUnwindSafe(operation)) {
         Ok(result) => result,
-        Err(_payload) => Err(StgError::Internal),
+        Err(_payload) => Err(StgError::Internal {
+            info: FfiErrorInfo::internal(),
+        }),
     }
 }
 
@@ -130,7 +203,9 @@ impl StgEngine {
     where
         F: FnOnce(&mut Engine) -> Result<T, CoreError>,
     {
-        let mut guard = self.inner.lock().map_err(|_| StgError::Internal)?;
+        let mut guard = self.inner.lock().map_err(|_| StgError::Internal {
+            info: FfiErrorInfo::internal(),
+        })?;
         operation(&mut guard).map_err(StgError::from)
     }
 }
@@ -202,8 +277,49 @@ mod tests {
     }
 
     #[test]
-    fn stable_error_mapping_preserves_rate_limit() {
+    fn stable_error_mapping_preserves_rate_limit_and_metadata() {
         let error = StgError::from(CoreError::RateLimit { seconds: 9 });
-        assert!(matches!(error, StgError::RateLimit { seconds: 9 }));
+        assert!(matches!(&error, StgError::RateLimit { seconds: 9, .. }));
+        assert_eq!(error.info().code.as_str(), "RATE_LIMIT");
+        assert_eq!(error.info().retry, "after_delay");
+    }
+
+    #[test]
+    fn not_implemented_preserves_operation_and_metadata() {
+        let error = StgError::from(CoreError::NotImplemented {
+            operation: "future drive operation".to_owned(),
+        });
+        assert!(matches!(&error, StgError::NotImplemented { .. }));
+        assert_eq!(
+            error.to_string(),
+            "operation is not implemented: future drive operation"
+        );
+        assert_eq!(error.info().code.as_str(), "NOT_IMPLEMENTED");
+        assert_eq!(error.info().action.as_str(), "do_not_assume_success");
+    }
+
+    #[test]
+    fn stable_errors_have_metadata_without_backend_details() {
+        let errors = [
+            CoreError::Authentication,
+            CoreError::Permission,
+            CoreError::NotFound,
+            CoreError::Conflict,
+            CoreError::Integrity,
+            CoreError::StorageFull,
+            CoreError::Database,
+            CoreError::ReadOnly,
+            CoreError::Cancelled,
+            CoreError::InvalidArgument,
+            CoreError::Unsupported,
+            CoreError::InvalidState,
+            CoreError::Internal,
+        ];
+        for core in errors {
+            let error = StgError::from(core);
+            assert_ne!(error.info().code.as_str(), ErrorCode::Internal.as_str());
+            assert!(!error.info().retry.is_empty());
+            assert!(!error.info().action.is_empty());
+        }
     }
 }

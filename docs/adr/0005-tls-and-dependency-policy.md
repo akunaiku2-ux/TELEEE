@@ -1,11 +1,11 @@
 # ADR-0005: TLS, rusqlite, dan kebijakan dependensi
 
-- Status: **DRAFT G0 — policy ditulis; graph lockfile dan hasil CI belum lulus**.
-- Tanggal: 2026-12-29 UTC.
+- Status: **G0 REVIEW — policy dan pin aktual ditulis; exact-head CI pending**.
+- Tanggal: 2026-12-30 UTC.
 
 ## Keputusan
 
-TLS inti memakai `rustls 0.23.49` dengan provider **ring** dan
+TLS inti memakai `rustls 0.23.47` (sesuai `Cargo.toml` dan `Cargo.lock`) dengan provider **ring** dan
 `webpki-roots 1.0.12` yang dibangun eksplisit di `stg-net`. Untuk spike downloader,
 reqwest **0.12.24** memakai feature `rustls-tls-webpki-roots`; client diagnostic
 mematikan root bawaan dan proxy lalu memakai `use_preconfigured_tls` dengan config

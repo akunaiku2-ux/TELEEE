@@ -1,7 +1,7 @@
 # Model ancaman dan keamanan — G0
 
-Status: **DRAFT G0**. Tabel ini mencakup risiko yang relevan dengan scaffold dan
-gerbang sebelum fitur berikutnya diaktifkan; bukan sertifikasi keamanan produk.
+Status: **G0 CANDIDATE**. Tabel ini mencakup risiko scaffold dan gerbang sebelum
+fitur berikutnya diaktifkan; bukan sertifikasi keamanan produk.
 
 ## STRIDE
 

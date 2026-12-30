@@ -199,3 +199,49 @@ Review statis mencakup `rust/stg-wire/src/lib.rs`, test di modul yang sama,
   setelah batch remote. Run awal `52716577918` dan `52717251426` gagal pada
   diagnostik formatting/clippy dan tetap tercatat sebagai histori. Tidak ada
   tag, merge, live Test DC, atau klaim device.
+
+## G0 contract correction self-review — 2026-12-30 UTC
+
+Ruang lingkup: tiga dokumen kontrak, ADR G0, `stg-core`, `stg-ffi`, dan catatan
+progres. Status: **review statis selesai; kompilasi/test/Android exact-head pending**.
+
+### 28.1 Kompilasi dan dependensi (review statis)
+
+- [x] `stg-core` dan `stg-ffi` diperiksa terhadap dependensi workspace yang sudah
+  ada; tidak ada dependensi baru atau perubahan lockfile.
+- [x] `ErrorCode`, `ErrorInfo`, wrapper cause, `FfiErrorInfo`, dan seluruh varian
+  `StgError` diperiksa untuk kelengkapan `match` dan konversi.
+- [x] Pin dokumentasi rustls dikoreksi dari `0.23.49` menjadi `0.23.47`, sesuai
+  `rust/Cargo.toml` dan `rust/Cargo.lock`; source tag `v/0.23.47` diperiksa untuk
+  root store dan client builder.
+- [x] Tidak ada `cargo build`, `cargo check`, `cargo test`, `rustc`, `cargo ndk`,
+  atau `uniffi-bindgen` lokal yang diklaim. Delimiter scan dan `git diff --check`
+  lulus secara statis; ini bukan compiler.
+- [ ] rustfmt, clippy, workspace tests, no_std, supply-chain, Android build,
+  binding generation, dan 16 KiB alignment menunggu exact-head CI.
+
+### 28.2 Kebenaran dan kontrak
+
+- [x] Kontrak memuat operasi aktual, parameter/return/error, thread, pembatalan,
+  idempotensi, event, dan ownership; operasi future BAB 32 mempunyai target
+  `NotImplemented` dan gelombang.
+- [x] Lifecycle `New -> Ready -> Stopped`, initialize/shutdown idempoten di tempat
+  yang ditentukan, dan self-check hanya saat `Ready` tetap sesuai source/test.
+- [x] Cause storage tidak lagi dibuang; integrity dan unsupported schema tidak
+  lagi disamakan dengan database generic. RateLimit dan NotImplemented payload
+  tetap dipertahankan.
+- [x] Event minimum, delivery/outbox, redactor allowlist, dan uji canary didokumentasikan
+  sebagai kontrak future; tidak ada klaim event bus/redactor sudah berjalan.
+- [ ] Uji receiver lambat, restart, duplicate, ordering, redactor canary, live
+  Test DC, dan perangkat fisik tetap gerbang gelombangnya.
+
+### 28.3–28.5 Keamanan, kebersihan, dan proses
+
+- [x] Tidak ada secret, dependensi baru, `unsafe` buatan tangan, `todo!`,
+  `unimplemented!`, atau file milik AGENT-UI yang diubah.
+- [x] Error FFI mengekspor metadata stabil, bukan string backend mentah; ownership
+  FD/ByteBuffer/listener future dinyatakan eksplisit.
+- [x] Tag `core-contract-v0.1.0` tetap ditandai non-compliant dan tidak boleh dipakai
+  atau dipindahkan. Tidak ada tag baru yang dibuat pada review ini.
+- [ ] Commit pemicu tanpa `[skip ci]`, exact-head CI hijau, pembaruan run ID,
+  dan hanya setelah itu persiapan tag koreksi versi baru.

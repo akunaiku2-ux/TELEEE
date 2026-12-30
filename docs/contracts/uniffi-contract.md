@@ -1,37 +1,108 @@
-# Kontrak UniFFI — kandidat G0 0.1.0
+# Kontrak UniFFI `stg-ffi` — kandidat G0 0.2.0
 
-Status: **DRAFT sampai binding Kotlin dan Android CI hijau**. UniFFI dikunci pada
-`0.32.2` untuk runtime `stg-ffi` dan generator `stg-uniffi-bindgen`.
+Status: **G0 CANDIDATE — binding/Android exact-head CI belum selesai; bukan klaim release**.
+Tanggal: 2026-12-30 UTC. UniFFI dikunci pada `0.32.2` untuk runtime `stg-ffi` dan
+generator `stg-uniffi-bindgen`. Target hanya `arm64-v8a` /
+`aarch64-linux-android`, API 26.
 
-## Object dan method
+## 1. Object dan method aktual
 
-`StgEngine` diekspos sebagai UniFFI object dengan constructor `new()`.
+`StgEngine` diekspos sebagai UniFFI object dengan constructor `new()`. Semua method
+berikut adalah permukaan aktual; tidak ada method login, drive, chat, stream, raw FD,
+event listener, atau live Test DC yang diekspos pada kandidat ini.
 
-- `initialize() -> Result<(), StgError>`: inisialisasi lokal, tanpa jaringan.
-- `shutdown() -> Result<(), StgError>`: shutdown idempoten.
-- `state() -> Result<String, StgError>`: `new`, `ready`, atau `stopped`.
-- `version_info() -> FfiVersionInfo`: versi, layer, target, dan toolchain sebagai
-  record owned `String`/`u32`.
-- `self_check() -> Result<FfiSelfCheckReport, StgError>`: diagnostic blocking;
-  Kotlin wajib memanggilnya dari worker thread.
+| Method | Parameter / kembalian | Error yang mungkin | Thread, pembatalan, idempotensi | Event dan ownership |
+| :--- | :--- | :--- | :--- | :--- |
+| `new()` | Tidak ada parameter; mengembalikan `Arc<StgEngine>` / object Kotlin | Alokasi object dapat gagal pada boundary runtime; tidak ada error domain | Konstruksi lokal; object dimiliki caller melalui handle UniFFI | Tidak ada event; engine dimiliki object |
+| `initialize()` | `()` → `Result<(), StgError>` | `InvalidState` setelah `Stopped`; error internal boundary | Local; non-cancelable; idempotent pada `Ready` | `EngineStateChanged` direncanakan, belum dipancarkan |
+| `shutdown()` | `()` → `Result<(), StgError>` | Error internal boundary | Local; non-cancelable; idempotent, termasuk dua kali | `EngineStateChanged` direncanakan, belum dipancarkan; data tidak dihapus |
+| `state()` | `()` → `Result<String, StgError>` dengan nilai `new`, `ready`, `stopped` | Error internal boundary | Local; non-cancelable; aman diulang | Tidak ada event; string owned |
+| `version_info()` | `()` → `FfiVersionInfo` | Tidak ada error domain | Local; non-cancelable; idempotent | Record owned `String`/`u32`; tidak ada event |
+| `self_check()` | `()` → `Result<FfiSelfCheckReport, StgError>` | `InvalidState`, `Database`/`Integrity`/`Unsupported` dari storage, `Crypto`, `Network`, `Internal` | **Blocking; worker thread wajib**; non-cancelable G0; retry manual | `SelfCheckCompleted` direncanakan, belum dipancarkan; temporary files dimiliki diagnostic |
 
-`FfiSelfCheckReport` hanya memuat boolean `storage`, `pqc`, dan `tls`. Tidak ada
-event bus, raw FD, login, chat, drive, atau live Test DC pada kontrak G0 ini.
+`FfiVersionInfo` berisi `core_version: String`, `pinned_tl_layer: u32`,
+`android_target: String`, dan `rust_toolchain: String`.
+`FfiSelfCheckReport` hanya berisi boolean `storage`, `pqc`, dan `tls`; tidak ada
+field yang menyiratkan live Test DC atau perangkat fisik telah diverifikasi.
 
-## Error dan panic
+## 2. Error dan metadata
 
-`StgError` memetakan seluruh varian `CoreError` tanpa kehilangan `RateLimit`
-atau `NotImplemented.operation`. Panic di boundary ditangkap dengan
-`catch_unwind(AssertUnwindSafe(...))` dan dipetakan ke `Internal`; mutex poison
-juga menjadi `Internal`. Profil release mempertahankan `panic = "unwind"`.
+Setiap varian `StgError` mempunyai field `info: FfiErrorInfo`:
 
-## Binding dan Android
+```text
+FfiErrorInfo {
+    code: String,       // token stabil, contoh NETWORK, RATE_LIMIT
+    retry: String,      // yes | no | conditional | after_delay
+    action: String      // token tindakan pemulihan stabil
+}
+```
+
+Varian: `Network`, `RateLimit { seconds }`, `Authentication`, `Permission`,
+`NotFound`, `Conflict`, `Integrity`, `Crypto`, `StorageFull`, `Database`,
+`ReadOnly`, `Cancelled`, `InvalidArgument`, `Unsupported`,
+`NotImplemented { operation }`, `InvalidState`, dan `Internal`; masing-masing juga
+membawa `info`. `seconds` dan `operation` dipertahankan. `StgError::info()` pada
+Rust mengembalikan record yang sama untuk pemeriksaan dan pengujian; field record
+adalah permukaan data yang dihasilkan UniFFI.
+
+Pemetaan dari `CoreError` memakai `ErrorInfo` sebagai sumber kategori. Cause
+`Network`, `Crypto`, `Storage`, dan `Backend` tetap tersedia di core Rust, tetapi
+tidak disalin sebagai string backend ke FFI. Panic pada method yang dibungkus
+`boundary` ditangkap dengan `catch_unwind(AssertUnwindSafe(...))` dan dipetakan ke
+`Internal`; mutex poison juga menjadi `Internal`. Profil release mempertahankan
+`panic = "unwind"`.
+
+Kotlin harus memetakan kode ke sumber daya lokalnya; core tidak mengirim kalimat
+antarmuka. Error tidak boleh memuat nomor telepon, kode login, password, API hash,
+token bot, auth key, salt, kunci PQC, token stream, header HTTP kustom, isi pesan,
+atau nama file drive terenkripsi.
+
+## 3. Tipe, byte buffer, listener, dan ownership
+
+- Permukaan aktual tidak mempunyai parameter byte-slice. Karena itu belum ada
+  `ByteBuffer` yang harus dialokasikan caller pada method aktual.
+- Untuk operasi future yang memakai byte-slice, kontrak wajib mensyaratkan direct
+  `ByteBuffer` sesuai UniFFI 0.32; buffer tetap dimiliki caller selama panggilan,
+  tidak boleh dipakai setelah handle ditutup, dan tidak boleh disalin ke log/event.
+- `StreamHandle`, FD, listener, dan job future mempunyai owner eksplisit pada
+  `core-api-spec.md`. `close_stream` menutup FD tepat sekali; listener menggunakan
+  `Weak` dan cleanup saat object dilepas; tidak ada listener aktual pada kandidat.
+- `self_check` membuat temporary directory unik; sukses membersihkannya, kegagalan
+  mempertahankannya untuk diagnosis. Panggilan blocking tidak boleh dijalankan di
+  UI thread dan tidak boleh dianggap sebagai network probe.
+
+## 4. Operasi future dan status `NotImplemented`
+
+Katalog lengkap operasi target BAB 32 terdapat pada `core-api-spec.md` bagian 4.
+Semua baris dengan `NI-Gx` belum diekspos dan belum diimplementasikan. Ketika stub
+diekspos, stub harus mengembalikan `StgError::NotImplemented { operation, info }`
+dengan `info.code = NOT_IMPLEMENTED`; ia tidak boleh panic, mengembalikan data palsu,
+atau membuka jaringan. Target gelombang terdapat pada setiap baris.
+
+Event bus, persistent outbox, acknowledgement, listener registration, dan allowlist
+redactor juga belum diimplementasikan. Kontraknya terdapat pada
+`events-and-errors.md`; tidak ada klaim delivery saat ini.
+
+## 5. Binding dan gerbang Android
 
 Binding Kotlin harus dihasilkan dari library yang sama yang di-upload, non-kosong,
-dan memuat simbol `StgEngine`. Target hanya `arm64-v8a`/`aarch64-linux-android`,
-API 26, dengan alignment ELF minimal `0x4000` pada setiap LOAD segment. Binding
-Kotlin/JNA untuk rilis yang diperkecil belum diverifikasi dan harus diuji pada
-perangkat fisik sebelum rilis.
+dan memuat simbol `StgEngine`, `FfiVersionInfo`, `FfiSelfCheckReport`,
+`FfiErrorInfo`, dan `StgError`. Target build adalah arm64-v8a API 26 dengan flag
+linker `-Wl,-z,max-page-size=16384`; setiap LOAD segment diperiksa minimal `0x4000`
+menggunakan `llvm-readelf`.
 
-Tidak ada business rule di layer FFI. Secret types tidak boleh diekspos melalui
-record/error/event, dan log tidak boleh memuat payload mentah.
+CI host/Android harus membuktikan compile, test, binding generation, dan alignment
+pada exact head. Binding Kotlin/JNA untuk rilis yang diperkecil serta perilaku pada
+perangkat fisik belum diverifikasi dan memerlukan gate terpisah. Tidak ada klaim
+live Test DC, perangkat fisik, GitHub Release, atau status `READY`/`RELEASED` dari
+dokumen ini.
+
+## 6. Compatibility dan migrasi
+
+Kandidat `0.2.0` menambahkan metadata error dan mengubah bentuk varian `StgError`
+menjadi rich error dengan field `info`; ini adalah perubahan kontrak relatif terhadap
+tag prematur `core-contract-v0.1.0`. Tag tersebut tetap **non-compliant, tidak boleh
+dipakai, dan tidak boleh dipindahkan**. Tidak ada migrasi dari kontrak yang sah
+sebelumnya. Setelah tag koreksi diterbitkan, perubahan breaking berikutnya wajib
+melalui issue `handoff:core-to-ui` + `contract-change` dengan diff, alasan, migrasi,
+dan kenaikan versi.

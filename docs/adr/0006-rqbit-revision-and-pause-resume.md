@@ -1,7 +1,7 @@
 # ADR-0006: Revisi rqbit dan mitigasi pause/resume
 
-- Status: **DRAFT G0 — spike isolated dipilih; kompilasi host/Android dan audit remote belum lulus**.
-- Tanggal: 2026-12-29 UTC.
+- Status: **G0 REVIEW — spike isolated dipilih; kompilasi/audit exact-head pending**.
+- Tanggal: 2026-12-30 UTC.
 
 ## Riset dan penolakan
 

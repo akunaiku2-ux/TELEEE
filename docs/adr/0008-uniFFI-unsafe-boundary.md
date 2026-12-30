@@ -1,7 +1,7 @@
 # ADR-0008: Batas unsafe UniFFI
 
-- Status: **DRAFT G0 — batas source ditulis; binding dan Android CI belum dijalankan**.
-- Tanggal: 2026-12-29 UTC.
+- Status: **G0 REVIEW — batas source dan metadata error ditulis; binding/Android CI pending**.
+- Tanggal: 2026-12-30 UTC.
 
 ## Keputusan
 

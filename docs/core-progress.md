@@ -11,11 +11,28 @@ Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-r
 
 ## G0 — Contract and toolchain foundation
 
-**State: RELEASE COMPLIANCE BLOCKED — `core-contract-v0.1.0` was published prematurely at `7fcc9eb`. G0 contract freeze/review was not complete and the tagged commit contains a forbidden AI co-author trailer. Do not use or move the tag; a corrected new tag requires the full G0 review and exact-head CI.**
+**State: G0 CONTRACT CORRECTION IN PROGRESS — candidate contract `0.2.0` and error-boundary tests are written; exact-head CI is pending. Historical `core-contract-v0.1.0` at `7fcc9eb` was published prematurely and its target contains a forbidden AI co-author trailer. Do not use or move that tag; a corrected new tag requires the full G0 review and exact-head CI.**
 
-- Workspace draft lists 19 crates under `rust/`.
+### G0 correction — 2026-12-30 UTC
+
+- `docs/contracts/core-api-spec.md`, `uniffi-contract.md`, and `events-and-errors.md`
+  now define the actual Android surface, future BAB 32 operations with typed
+  `NotImplemented` targets, lifecycle/thread/cancellation/idempotency/resource
+  ownership, all minimum events, stable error metadata, and redactor gates.
+- `stg-core` now retains network/PQC/storage causes and derives stable error
+  categories from them; `stg-ffi` carries `FfiErrorInfo` on every error variant.
+  Unit tests cover lifecycle, cause preservation, metadata, and rate-limit mapping.
+- Review found and corrected the documentation pin mismatch: rustls is `0.23.47`
+  in the actual manifest/lockfile, not `0.23.49`.
+- Event bus, persistent outbox, listener API, and allowlist redactor remain
+  `NotImplemented` for their later waves. No live Test DC, physical-device,
+  GitHub Release, or `READY`/`RELEASED` claim is made.
+- Exact-head `ci-core` and `ci-android-ffi` results must be recorded before any
+  corrected tag is prepared.
+
+- Workspace lists 19 crates under `rust/`.
 - Target is Android `arm64-v8a` only (`aarch64-linux-android`), Rust 1.89, minimum Android API 26, with 16 KiB ELF page alignment checks.
-- The G0 draft now contains all 19 crate manifests/sources/tests, ADRs 0001–0020, contracts, required documents, three verification workflows, and a manual lockfile-bootstrap workflow. No local Rust compilation is permitted or performed.
+- The G0 scaffold contains all 19 crate manifests/sources/tests, ADRs 0001–0020, contracts, required documents, three verification workflows, and a manual lockfile-bootstrap workflow. No local Rust compilation is permitted or performed.
 - Pinned public protocol inputs are in `schemas/`; see `schemas/PROVENANCE.md` for source hashes and verification limits.
 - Dependency decisions are drafted: SurrealKV 1.4.0 without default encryption, matching UniFFI 0.32.2, Rusqlite 0.43.0 bundled, and rustls ring + explicit webpki-roots. Android compatibility is not proven by registry metadata alone.
 - GitHub Actions are pinned to full commit SHA values. CI contains host formatting/lint/tests, dependency/license checks, resolved-feature checks, Android cross-build, 16 KiB checks, and binding consistency. Live Test DC and physical-device checks remain explicit/manual gates.

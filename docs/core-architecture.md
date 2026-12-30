@@ -1,7 +1,7 @@
 # Arsitektur core TELEEE — G0
 
-Status: **DRAFT scaffold**. Dokumen ini menjelaskan batas tanggung jawab, bukan
-menyatakan bahwa seluruh fitur master prompt sudah selesai.
+Status: **G0 CANDIDATE — kontrak dan scaffold; exact-head CI pending**. Dokumen ini
+menjelaskan batas tanggung jawab, bukan menyatakan seluruh fitur master prompt selesai.
 
 ## DAG 19 crate
 
