@@ -309,10 +309,7 @@ mod tests {
             operation: "future drive operation".to_owned(),
             target_wave: "G2",
         });
-        assert!(matches!(
-            &error,
-            StgError::NotImplemented { .. }
-        ));
+        assert!(matches!(&error, StgError::NotImplemented { .. }));
         if let StgError::NotImplemented {
             operation,
             target_wave,
