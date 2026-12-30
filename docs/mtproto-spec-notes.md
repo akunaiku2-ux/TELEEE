@@ -38,6 +38,26 @@ provenance input harus tetap utuh. Implementasi berikutnya harus membuat schema
 manual terpisah, memverifikasi CRC dan varian tipe, serta menguji container, gzip,
 `rpc_result`, dan service-message behavior.
 
+## Transport framing G1 (draft)
+
+- `stg-wire` menulis decoder Sans-I/O untuk Abridged, Intermediate, dan Padded
+  Intermediate MTProxy/gotd, dengan fragmentasi, multiple frame, batas packet
+  16 MiB, dan batas buffer agregat. Encoder Intermediate telah diperbaiki agar
+  length field berisi panjang body, bukan panjang total termasuk header.
+- Padded Intermediate memakai tag koneksi `dd dd dd dd` (tidak disertakan dalam
+  frame), payload asli tidak kosong/kelipatan 4, dan padding caller-CSPRNG 0–3
+  byte. Decoder memotong `body_len % 4`; quick ACK dan body yang tidak dapat
+  di-decode dengan aman ditolak.
+- Sumber implementasi: gotd/td pin
+  `fa000d40b71cadc554e5129ba2612ab11d46d9ea`, file
+  `proto/codec/padded_intermediate.go` dan `proto/codec/intermediate.go`, diakses
+  2026-12-29 UTC. Dokumentasi resmi langsung mengembalikan HTTP 403; teks 0–15 byte
+  tidak dijadikan dasar klaim kompatibilitas. Varian padding lain, Obfuscated2,
+  encrypted records, dan quick ACK handling lanjutan tetap terbuka.
+- Test deterministik mencakup seluruh panjang padding, fragmentasi, multiple
+  frame, vektor wire, quick ACK, alignment, length field, dan oversized input.
+  Implementasi ini belum mempunyai bukti CI untuk head barunya.
+
 ## RSA dan fingerprint
 
 Dua PEM publik produksi/Test DC berasal dari TDLib pin
@@ -102,7 +122,7 @@ nilai “belum diketahui” harus mempunyai rencana uji dan cadangan fail-closed
 | TL layer | 237 | terkonfirmasi pada pin lokal/gotd/tdesktop | wajib revalidasi official sebelum G1 |
 | TL value/frame | maksimal 16 MiB | batas keamanan lokal, bukan batas server | konfigurasi dapat diperketat; tidak menaikkan tanpa ADR |
 | TL depth/vector | 64 / 1.000.000 | batas anti-DoS lokal | generator harus memakai batas yang sama |
-| Abridged/Intermediate packet | maksimal 16 MiB | batas anti-DoS lokal | padded intermediate belum didukung |
+| Abridged/Intermediate/Padded Intermediate packet | maksimal 16 MiB | batas anti-DoS lokal | Padded Intermediate MTProxy/gotd 0–3 byte ditulis pada draft `stg-wire`; varian padding lain belum diverifikasi |
 | Upload part | belum diketahui | tidak boleh dikarang dari memori | baca `help.getAppConfig`/`help.getConfig`; fallback fail-closed |
 | Jumlah part akun/Premium/bot | belum diketahui | belum ada sumber primer yang dapat dibaca | jangan hardcode; konfigurasi runtime + error bertipe |
 | Retensi part server | belum diketahui | belum diverifikasi | uji server tiruan/Test DC yang diizinkan |

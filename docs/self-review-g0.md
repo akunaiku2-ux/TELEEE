@@ -153,3 +153,37 @@ pada kode head `2ed66af`; kegagalan run pertama tetap tercatat di histori.
   `workflow_dispatch`. Tidak ada tag atau klaim live/device.
 - Run ID final dan hasil agregat dicatat di Status Board #2 setelah batch CI;
   review statis ini tidak mengklaim keberhasilan remote.
+
+## G1 transport framing self-review (BAB 28)
+
+Review statis mencakup `rust/stg-wire/src/lib.rs`, test di modul yang sama,
+`docs/adr/0021-padded-intermediate.md`, dan catatan MTProto.
+
+### 28.1 Kompilasi dan dependensi
+
+- [x] Crate tetap `no_std + alloc`, tanpa dependensi baru, `unsafe`, async, atau
+  API Android. Semua simbol yang dipakai berada pada modul yang sama.
+- [ ] rustfmt, clippy, test workspace, no_std, dan Android cross-build harus
+  diverifikasi remote pada head transport; tidak ada hasil lokal yang diklaim.
+
+### 28.2 Kebenaran dan batas masukan
+
+- [x] Length field Intermediate dan Padded Intermediate adalah panjang body;
+  payload Intermediate/Padded asli harus tidak kosong dan kelipatan 4 byte.
+- [x] Padded Intermediate memotong `body_len % 4`, menolak body kurang dari 4
+  byte, dan tidak mengonsumsi frame saat quick ACK atau error lain terjadi.
+- [x] Encoder menerima padding maksimal 3 byte dari caller; tidak ada RNG,
+  padding diam-diam, atau konversi panjang yang dapat overflow tanpa checked
+  arithmetic.
+- [x] Test mencakup seluruh panjang padding, fragmentasi byte-per-byte,
+  multiple frame, vektor wire tetap, quick ACK, alignment, dan oversized input.
+
+### 28.3–28.5 Keamanan, kebersihan, dan proses
+
+- [x] Tidak ada rahasia, dependensi, debug print, `todo!`, atau `unimplemented!`
+  baru. Batas packet/buffer tetap 16 MiB dan input eksternal divalidasi sebelum
+  alokasi payload hasil decode.
+- [x] ADR-0021 mencatat sumber gotd pin, perbedaan varian padding, dan batas
+  bahwa Obfuscated2/encrypted records/live verification belum diimplementasikan.
+- [x] Checkpoint akan memakai `[skip ci]`; run ID final dicatat di Status Board
+  #2 setelah batch remote. Tidak ada tag, merge, live Test DC, atau klaim device.
