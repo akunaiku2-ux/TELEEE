@@ -120,7 +120,7 @@ impl<'a> TlString<'a> {
         Self { bytes }
     }
 
-    pub fn from_str(value: &'a str) -> Self {
+    pub fn from_text(value: &'a str) -> Self {
         Self {
             bytes: value.as_bytes(),
         }
@@ -700,7 +700,7 @@ mod tests {
         writer.write_value(&TlType::Bool, &TlValue::Bool(false))?;
         writer.write_value(
             &TlType::String,
-            &TlValue::String(TlString::from_str("Telegram")),
+            &TlValue::String(TlString::from_text("Telegram")),
         )?;
         writer.write_value(&TlType::Bytes, &TlValue::Bytes(b"raw"))?;
         let bytes = writer.into_inner();
@@ -723,7 +723,7 @@ mod tests {
         assert_eq!(reader.read_value(&TlType::Bool)?, TlValue::Bool(false));
         assert_eq!(
             reader.read_value(&TlType::String)?,
-            TlValue::String(TlString::from_str("Telegram"))
+            TlValue::String(TlString::from_text("Telegram"))
         );
         assert_eq!(reader.read_value(&TlType::Bytes)?, TlValue::Bytes(b"raw"));
         reader.finish()

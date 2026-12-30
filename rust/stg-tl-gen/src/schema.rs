@@ -1230,21 +1230,15 @@ pub fn generate_constructor_metadata<'a>(
     output.push_str("];\n\n");
     output.push_str(
         r#"pub fn generated_constructor_by_id(id: u32) -> Option<&'static GeneratedConstructor> {
-    for constructor in GENERATED_CONSTRUCTORS {
-        if constructor.id == id {
-            return Some(constructor);
-        }
-    }
-    None
+    GENERATED_CONSTRUCTORS
+        .iter()
+        .find(|constructor| constructor.id == id)
 }
 
 pub fn generated_constructor_by_name(name: &str) -> Option<&'static GeneratedConstructor> {
-    for constructor in GENERATED_CONSTRUCTORS {
-        if constructor.name == name {
-            return Some(constructor);
-        }
-    }
-    None
+    GENERATED_CONSTRUCTORS
+        .iter()
+        .find(|constructor| constructor.name == name)
 }
 "#,
     );
