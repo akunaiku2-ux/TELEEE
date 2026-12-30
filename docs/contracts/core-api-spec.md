@@ -1,9 +1,10 @@
 # Kontrak `stg-core` — G0 0.3.0
 
-Status: **G0 contract 0.3.0 candidate — source/static review; exact-head CI evidence
-is tracked in Status Board #2; user reports AGENT-UI started, but explicit mapping
-confirmation and tag remain open; bukan
-GitHub Release**.
+Status: **G0 contract `0.3.0` candidate — source/static review; exact-head CI and
+tag evidence are recorded separately in Status Board #2. This is not a GitHub
+Release or a claim of live/device verification.** AGENT-UI has started; the explicit
+core-to-UI handoff map is in `ui-handoff-map.md`, while UI acknowledgment remains
+an Issue #4/G4 item rather than being invented here.
 Tanggal: 2026-12-29 UTC. Versi kontrak: `0.3.0`; brand: `TELEEE`;
 applicationId: `io.github.akunaiku2ux.teleee`; Rust: `1.89.0`; TL pin: `237`;
 target: `aarch64-linux-android`, API minimum 26.
@@ -113,7 +114,7 @@ masih mengikuti status event bus pada `events-and-errors.md`.
 | `delete_account_data(AccountRef) -> ()` | `ReadOnly`, `Database` | `AccountChanged`; memerlukan konfirmasi; tidak idempoten; `NI-G2` |
 | `set_safe_read_only(AccountRef, bool) -> ()` | `ReadOnly`, `InvalidArgument` | `AccountChanged`; lokal; idempotent; `NI-G2` |
 | `start_phone_login(phone: PhoneInput) -> LoginChallenge` | `Authentication`, `Network`, `RateLimit` | `AuthStateChanged`; job cancelable; tidak idempoten; `NI-G1` |
-| `send_login_code(challenge: LoginChallenge) -> ()` | `Authentication`, `RateLimit` | `AuthStateChanged`; cancelable; tidak idempoten; `NI-G1` |
+| `verify_login_code(challenge: LoginChallenge, code: CodeInput) -> LoginResult` | `Authentication`, `InvalidArgument`, `RateLimit` | `AuthStateChanged`; code secret tidak disimpan/log; challenge tetap owned caller; `NI-G1` |
 | `resend_login_code(challenge: LoginChallenge) -> ()` | `Authentication`, `RateLimit` | `AuthStateChanged`; cancelable; tidak idempoten; `NI-G1` |
 | `submit_login_password(challenge: LoginChallenge, password: SecretInput) -> AccountRef` | `Authentication` | `AuthStateChanged`; secret tidak disimpan/log; `NI-G1` |
 | `start_qr_login() -> QrChallenge` | `Network`, `Authentication` | `AuthStateChanged`; cancelable; `NI-G1` |
@@ -121,9 +122,31 @@ masih mengikuti status event bus pada `events-and-errors.md`.
 | `cancel_qr_login(challenge: QrChallenge) -> ()` | `InvalidState` | `AuthStateChanged`; idempotent; `NI-G1` |
 | `login_bot(token: BotTokenInput) -> AccountRef` | `Authentication`, `RateLimit` | `AuthStateChanged`; token tidak dicatat; `NI-G1` |
 | `network_changed(NetworkProfile) -> ()` | `Network` | `ConnectionStateChanged`; lokal; idempotent untuk profil sama; `NI-G1/G2` |
+| `inject_master_key(account: AccountRef, key: SecretInput) -> ()` | `Crypto`, `InvalidArgument`, `InvalidState` | Tidak ada event berisi key; key di-zeroize setelah digunakan; tidak idempoten; `NI-G2` |
 | `foreground_changed(is_foreground: bool) -> ()` | `InvalidState` | `ConnectionStateChanged`; lokal; idempotent; `NI-G3` |
 | `memory_pressure(level: MemoryPressure) -> ()` | `InvalidArgument` | `StorageLow`; lokal; idempotent; cache ownership core; `NI-G2` |
 | `power_status_changed(status: PowerStatus) -> ()` | `InvalidArgument` | Tidak ada event wajib; lokal; idempotent; `NI-G3` |
+
+Tipe auth target harus dipakai apa adanya, bukan diganti string telepon/token:
+`LoginChallenge` adalah handle opaque yang owned caller dan wajib dipertahankan antara
+`start_phone_login`/`resend_login_code`/`verify_login_code`/`submit_login_password`.
+`CodeInput` dan `SecretInput` adalah secret input yang hanya boleh hidup di memori
+yang diperlukan; keduanya tidak boleh masuk log, event, atau error. `LoginResult`
+mempunyai varian `PasswordRequired` (lanjut ke 2FA dengan challenge yang sama) dan
+`Authenticated(AccountRef)` (sesi akun berhasil). QR memakai `QrChallenge`; UI dapat
+merender `login_url` dari challenge, tetapi core tidak menganggap token QR sebagai
+nama operasi atau target wave.
+
+Tipe target-only berikut melengkapi kontrak agar UI tidak perlu membaca Rust; belum
+ada record/method UniFFI aktual untuk tipe ini:
+
+| Tipe | Bentuk target dan aturan |
+| :--- | :--- |
+| `PhoneInput` | `phone: String`, `environment: Environment`; `Environment::{Production, Test}` harus eksplisit |
+| `CodeInput` | `code: String`; secret input, dibatasi panjang dan di-zeroize setelah verifikasi |
+| `SecretInput` | `value: String`; secret input, tidak boleh masuk log/event/error dan di-zeroize setelah digunakan |
+| `QrChallenge` | `login_url: String`, `expires_at_unix: u64`; handle challenge tetap owned caller |
+| `LoginResult` | `PasswordRequired` atau `Authenticated(AccountRef)`; tidak pernah mengembalikan sesi palsu |
 
 ### 4.2 Drive — target G2–G3
 
@@ -295,10 +318,12 @@ pembaruan tabel operasi di atas.
 
 Kontrak `0.3.0` menambahkan `target_wave` pada `NotImplemented` dan melengkapi
 katalog operasi BAB 32. Ini adalah perubahan breaking terhadap kandidat `0.2.0`;
-Issue #4 memuat diff, alasan, dan migrasi untuk handoff sebelum tag dan migrasi UI. Tag
-`core-contract-v0.1.0` pada `7fcc9eb` tetap **non-compliant dan tidak boleh dipakai**.
-Tag `core-contract-v0.2.0` adalah kandidat sebelumnya dan tidak menjadi baseline
-untuk migrasi `0.3.0`. Perubahan signature/record/enum/error/event berikutnya wajib
+Issue #4 memuat diff, alasan, dan migrasi untuk handoff; `ui-handoff-map.md` adalah
+peta core yang wajib disetujui pemilik UI sebelum Issue #4 ditutup. Tag
+`core-contract-v0.1.0` pada `7fcc9eb` tetap **non-compliant dan tidak boleh dipakai**,
+dan tag `core-contract-v0.2.0` adalah kandidat sebelumnya. Keputusan nama tag baru
+dicatat pada ADR-0023; tag target/hasil publikasi hanya sah bila tercatat di Status
+Board #2. Perubahan signature/record/enum/error/event berikutnya wajib
 didahului issue `handoff:core-to-ui` + `contract-change`, diff, alasan, migrasi, dan
 kenaikan versi kontrak. Status tag dan run exact-head dicatat di Status Board #2;
 tidak ada tag atau klaim GitHub Release yang dibuat oleh dokumen ini.

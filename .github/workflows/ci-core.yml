@@ -123,6 +123,9 @@ jobs:
             cargo test -p stg-pqc --lib --locked
             cargo test -p stg-net --lib --locked
           '
+      - id: contract_audit
+        continue-on-error: true
+        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" python3 .github/scripts/verify_g0_contract.py
       - name: Upload complete host command logs
         id: host_logs
         if: always()
@@ -147,6 +150,7 @@ jobs:
             "${{ steps.torrent_fetch.outcome }}" \
             "${{ steps.torrent_test.outcome }}" \
             "${{ steps.g0_spike_tests.outcome }}" \
+            "${{ steps.contract_audit.outcome }}" \
             "${{ steps.host_logs.outcome }}"; do
             if [ "$outcome" != "success" ]; then
               echo "FAILED host check outcome: $outcome"

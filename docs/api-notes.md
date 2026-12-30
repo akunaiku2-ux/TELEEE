@@ -64,13 +64,14 @@ sementara yang pernah dipakai telah dihapus.
   Checks yang di-skip dapat tetap `Pending`; karena itu checkpoint tidak boleh
   dianggap bukti hijau dan tag tidak boleh dibuat pada commit `[skip ci]`.
 - `cargo-ndk 4.1.2`, tag `v4.1.2`: menetapkan `CC`, `CXX`, `AR`, `RANLIB`, linker,
-  sysroot, dan flags target berdasarkan NDK. NDK r27+ didukung; CI tetap memasang
-  `-Wl,-z,max-page-size=16384` secara eksplisit.
+sysroot, dan flags target berdasarkan NDK. NDK r27+ didukung; CI tetap memasang
+`-Wl,-z,max-page-size=16384` dan `-Wl,-z,common-page-size=16384` secara eksplisit.
 
 ## Belum diverifikasi
 
 Code head `877c3d1` telah lulus host/Android, graph fitur transitif, advisory,
 lisensi, binding Kotlin, dan alignment pada run `52722135756`/`52722135748`; hasil
 ini historis dan tidak memverifikasi kontrak 0.3.0. Exact-head 0.3.0 dan binding Kotlin
-baru dicatat di Status Board #2/PR #5; pengguna melaporkan AGENT-UI telah dijalankan,
-tetapi konfirmasi pemetaan, live Test DC, dan perangkat fisik tetap terbuka atau belum dilakukan.
+baru dicatat di Status Board #2/PR #5. AGENT-UI telah menjalankan scaffold; peta
+pemetaan ada di `docs/contracts/ui-handoff-map.md`, tetapi konfirmasi UI tetap Issue
+#4/G4. Live Test DC dan perangkat fisik belum dilakukan dan tidak diklaim dari CI.

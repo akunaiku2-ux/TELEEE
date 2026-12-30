@@ -14,9 +14,10 @@ sebagai live exchange.
 Verifikasi final memakai commit `--no-verify` tanpa `[skip ci]`, lalu
 `workflow_dispatch` pada SHA exact-head. Checkpoint lama yang memakai `[skip ci]`
 dan job bootstrap sementara adalah riwayat; workflow bootstrap telah dihapus.
-Merge dan tag tidak dilakukan sebelum gerbang yang disyaratkan hijau, binding
-Kotlin terverifikasi, dan konfirmasi AGENT-UI tersedia. Test DC dan perangkat fisik
-tetap gerbang terpisah.
+Merge dan tag tidak dilakukan sebelum gerbang yang disyaratkan hijau dan binding
+Kotlin terverifikasi pada exact head. Konfirmasi AGENT-UI untuk Issue #4 adalah gerbang
+G4 sesuai ADR-0023, bukan bukti yang boleh diarang oleh core. Test DC dan perangkat
+fisik tetap gerbang terpisah.
 
 ## Gerbang terpisah
 

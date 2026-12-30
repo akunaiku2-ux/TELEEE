@@ -1,7 +1,10 @@
 # Arsitektur core TELEEE — G0
 
-Status: **G0 contract 0.3.0 candidate — static-review checkpoint; exact-head CI evidence is tracked in Status Board #2; user reports AGENT-UI started; explicit mapping confirmation and tag remain open**.
-Dokumen ini menjelaskan batas tanggung jawab, bukan menyatakan seluruh fitur master prompt selesai.
+Status: **G0 contract `0.3.0` candidate — static-review checkpoint; exact-head CI and
+tag evidence are recorded separately in Status Board #2.** AGENT-UI telah menjalankan
+scaffold; pemetaan core terdapat di `contracts/ui-handoff-map.md`, sedangkan konfirmasi
+UI tetap Issue #4/G4. Keputusan gerbang dan versi tag dicatat di ADR-0023. Dokumen ini
+menjelaskan batas tanggung jawab, bukan menyatakan seluruh fitur Master Prompt selesai.
 
 ## DAG 19 crate
 
@@ -54,8 +57,9 @@ Invarian Telegram/PQC/sync yang lebih kompleks menunggu implementasi dan test-ny
 
 Rust 1.89.0, edition 2024, target release hanya `aarch64-linux-android`, minimum
 API 26. CI host Linux hanya lingkungan verifikasi. Flag linker
-`-Wl,-z,max-page-size=16384` dipasang eksplisit; `llvm-readelf` memeriksa setiap
-LOAD segment minimal `0x4000`, arsitektur `AArch64`, simbol ekspor UniFFI/core, dan
+`-Wl,-z,max-page-size=16384` dan `-Wl,-z,common-page-size=16384` dipasang eksplisit;
+`llvm-readelf` memeriksa setiap LOAD segment minimal `0x4000`, akhir GNU_RELRO yang
+16 KiB-aligned, arsitektur `AArch64`, simbol ekspor UniFFI/core, checksum artifact, dan
 ukuran `libstg_ffi.so` terhadap batas scaffold 64 MiB pada ADR-0022. Profil release
 memakai LTO thin, satu codegen unit, opt-level z, strip debuginfo, dan panic unwind.
 

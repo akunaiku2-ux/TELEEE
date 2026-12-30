@@ -12,7 +12,8 @@ scaffold, dan operasi future dengan target gelombang.
   resource awal.
 - Input TL layer 237 sebagai pin lokal, daftar simbol, dan provenance RSA produksi/Test DC.
 - Primitive TL/wire, diagnostic PQC/TLS/storage, lifecycle core, dan UniFFI scaffold.
-- ADR 0001–0022, kontrak, dokumen arsitektur/keamanan, dan tepat tiga workflow.
+- ADR 0001–0023, kontrak, dokumen arsitektur/keamanan, matriks riset BAB 29, handoff
+  UI eksplisit, dan tepat tiga workflow.
 - Spike isolated resmi `librqbit` dengan reqwest 0.12, rustls/webpki/ring, serta
   pemeriksaan Android untuk storage, PQC, TLS, downloader, binding, ELF, dan checksum.
 
@@ -22,7 +23,10 @@ scaffold, dan operasi future dengan target gelombang.
   menjadi property Kotlin `targetWave`. Metadata `code`, `retry`, `action`, dan
   `RateLimit.seconds` tetap dipertahankan.
 - Katalog operasi BAB 32 dan inventori API internal diperbarui agar status tersedia,
-  scaffold, dan future tidak saling disamarkan.
+  scaffold, dan future tidak saling disamarkan; 124 baris target mempunyai `NI-`.
+- Auth target memakai `LoginChallenge`/`LoginResult` untuk phone/code/2FA/QR, dan
+  `inject_master_key` dinyatakan sebagai `NI-G2`; `ui-handoff-map.md` mencatat migrasi
+  scaffold UI tanpa mengarang konfirmasi AGENT-UI.
 - Tag `core-contract-v0.1.0` pada `7fcc9eb` tetap **PUBLISHED BUT NON-COMPLIANT —
   DO NOT USE** dan tidak boleh dipindahkan. Tag `core-contract-v0.2.0` pada `193bf8b`
   adalah kandidat sebelumnya, bukan baseline untuk migrasi 0.3.0.

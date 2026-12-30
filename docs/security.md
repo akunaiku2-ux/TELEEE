@@ -1,6 +1,8 @@
 # Model ancaman dan keamanan — G0
 
-Status: **G0 contract 0.3.0 candidate — static-review checkpoint; exact-head CI/tag state is tracked in Status Board #2; user reports AGENT-UI started; explicit mapping confirmation remains open**. Tabel ini
+Status: **G0 contract `0.3.0` candidate — static-review checkpoint; exact-head CI/tag
+state is tracked in Status Board #2.** AGENT-UI telah menjalankan scaffold; konfirmasi
+pemetaan tetap Issue #4/G4. Tabel ini
 mencakup risiko scaffold dan gerbang sebelum fitur berikutnya diaktifkan; bukan sertifikasi keamanan produk.
 
 ## STRIDE

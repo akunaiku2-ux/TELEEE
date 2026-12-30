@@ -1,6 +1,6 @@
 # Self-review G0 — BAB 28
 
-Tanggal: 2026-12-29 UTC; review kontrak 0.3.0: 2026-12-29 UTC. Status: **G0 0.3.0 static-review checkpoint; exact-head CI evidence is tracked in Status Board #2; user reports AGENT-UI started; explicit mapping confirmation and tag remain open.** Historical `core-contract-v0.1.0` was published prematurely at `7fcc9eb` and its target contains a forbidden AI co-author trailer; it remains non-compliant and must not be used or moved.
+Tanggal: 2026-12-29 UTC; review kontrak 0.3.0: 2026-12-29 UTC. Status: **G0 0.3.0 static-review checkpoint; exact-head CI and tag evidence are tracked in Status Board #2.** AGENT-UI telah menjalankan scaffold; handoff map telah ditulis, tetapi konfirmasi UI tetap Issue #4/G4. Historical `core-contract-v0.1.0` was published prematurely at `7fcc9eb` and its target contains a forbidden AI co-author trailer; it remains non-compliant and must not be used or moved.
 
 > Bagian riwayat di bawah mempertahankan bukti checkpoint sebelumnya. Checkbox pada
 > bagian tersebut tidak mengklaim bahwa head kontrak 0.3.0 telah lulus CI; hasil
@@ -208,48 +208,55 @@ Review statis mencakup `rust/stg-wire/src/lib.rs`, test di modul yang sama,
   diagnostik formatting/clippy dan tetap tercatat sebagai histori. Tidak ada
   tag, merge, live Test DC, atau klaim device.
 
-## G0 contract 0.3.0 self-review — 2026-12-29 UTC
+## G0 contract 0.3.0 self-review — reconciliation 2026-12-29 UTC
 
-Ruang lingkup: tiga dokumen kontrak, ADR G0, `stg-core`, `stg-ffi`, stub chat,
-downloader/stream, live Test DC lab/probe, workflow, dan checklist. Status:
-**G0 0.3.0 — static review untuk perubahan ini; exact-head CI dan artifact Kotlin
-dicatat di Status Board #2; konfirmasi AGENT-UI dan tag kontrak baru tetap terbuka.** Run pada code
-head `877c3d1` dan `193bf8b` adalah bukti historis, bukan bukti head 0.3.0 sekarang.
+Ruang lingkup: kontrak core/FFI, BAB 32, handoff UI, ADR gerbang, matriks riset BAB 29,
+workflow, dan dokumen status. Status: **static review selesai untuk checkpoint ini;
+exact-head CI dan tag evidence hanya sah bila dicatat di Status Board #2.** Run pada
+head lama tetap histori dan tidak digunakan sebagai bukti head ini.
 
-### Source dan kontrak (review statis)
+### BAB 28 — review statis non-kompilasi
 
-- [x] `ErrorCode`, `ErrorInfo`, wrapper cause, `FfiErrorInfo`, dan seluruh varian
-  `StgError` diperiksa untuk kelengkapan `match` dan konversi.
-- [x] `CoreError::NotImplemented` dan `StgError::NotImplemented` mempunyai
-  `operation` serta `target_wave`; konversi FFI mempertahankan keduanya dan metadata
-  `code`, `retry`, `action`.
-- [x] `RateLimit.seconds` tetap ada pada core dan FFI; field payload tidak dibuang
-  saat pemetaan error.
-- [x] Boundary panic FFI mempunyai test `panic_boundary_becomes_internal_error`
-  yang menegaskan pemetaan ke `StgError::Internal`; eksekusi exact-head dicatat
-  di Status Board #2.
-- [x] Stub chat memakai `target_wave = G3`; downloader dan stream memakai `G2`;
-  live Test DC pada lab/probe memakai `G1`. Tidak ada stub yang mengembalikan sukses
-  atau membuka jaringan.
-- [x] Kontrak, inventori API, checklist, dan panduan Test DC menyebut bentuk error
-  yang sama; property Kotlin yang wajib diverifikasi adalah `targetWave`.
-- [x] Tidak ada dependensi baru atau perubahan `Cargo.lock`; tidak ada kompilasi
-  Rust lokal yang diklaim.
+- [x] 19 manifest workspace dan path sumber diperiksa; tidak ada file milik AGENT-UI
+  (`app-android/**`, UI inventory, design system, ADR 0100+) yang diubah.
+- [x] Katalog BAB 32 mempunyai 124 baris operasi target dan 124/124 baris mengandung
+  `NI-`; penambahan `inject_master_key` dan penggantian operasi verifikasi kode telah
+  dicatat tanpa mengklaim implementasi G1/G2.
+- [x] `LoginChallenge`, `CodeInput`, `LoginResult`, QR challenge, dan ownership auth
+  dinyatakan eksplisit; `operation` tidak disamakan dengan `target_wave`.
+- [x] `ui-handoff-map.md` memetakan scaffold UI ke kontrak core dan menandai alias
+  tanpa padanan satu-ke-satu sebagai kebutuhan UI/handoff, bukan endpoint palsu.
+- [x] `CoreError`/`StgError` mempertahankan metadata `code`, `retry`, `action`,
+  `seconds`, `operation`, dan `target_wave`; Kotlin wajib membaca `targetWave`.
+- [x] Scan non-vendor menemukan nol `todo!`, `unimplemented!`, dan `dbg!`. `panic!`
+  hanya ditemukan pada test store; `unwrap`/`expect` test-only pada crate G1/G2 tetap
+  dicatat untuk wave tersebut. Klaim lama bahwa seluruh tree bebas macro terlalu luas
+  dan tidak dipakai.
+- [x] Manifest TOML, workflow YAML, dan skrip Python diperiksa secara statis;
+  `.github/scripts/verify_g0_contract.py` juga lulus lokal (19 crate, 3 workflow,
+  124 baris operasi). Ini bukan kompilasi Rust dan tidak menggantikan CI.
+- [x] Flag Android `max-page-size` dan `common-page-size` serta pemeriksaan LOAD,
+  GNU_RELRO, simbol, checksum, dan ukuran ditulis pada workflow core.
+- [x] Setiap pertanyaan BAB 29 mempunyai status, rencana verifikasi, dan fallback pada
+  `docs/g0-research-matrix.md`; unknown tidak diubah menjadi fakta.
 
-### Gerbang verifikasi dan gerbang yang masih terbuka
+### Gerbang yang belum diklaim
 
-- Exact-head `cargo fmt`, clippy, workspace tests, no_std, supply-chain, dan Android
-  pada SHA commit 0.3.0: `CI-EVIDENCE` — SHA, Run ID, dan conclusion dicatat di
-  Status Board #2; jangan menganggap run historis sebagai bukti head ini.
-- Binding Kotlin yang dihasilkan dari library exact-head memuat `targetWave`
-  serta metadata `operation`, `seconds`, `code`, `retry`, dan `action`:
-  `CI-EVIDENCE` dicatat di Status Board #2/PR #5.
-- [ ] AGENT-UI mengonfirmasi pemetaan rich error dan migrasi `targetWave`; Issue #4
-  tetap terbuka sampai tautan PR, bukti CI, dan konfirmasi tersebut tersedia.
-- [ ] Tag `core-contract-v0.3.0` baru hanya setelah seluruh gerbang di atas lulus;
-  tag `core-contract-v0.1.0` tetap non-compliant dan tidak dipindahkan.
+- [ ] Exact-head `cargo fmt`, clippy, workspace tests, no_std, supply-chain, dan Android:
+  `CI-EVIDENCE` harus dibaca dari Status Board #2 setelah batch pada SHA final.
+- [ ] Binding Kotlin dari library exact-head memuat `targetWave` dan seluruh metadata:
+  `CI-EVIDENCE` Status Board #2/PR #5; bukan bukti perangkat fisik atau R8.
+- [ ] AGENT-UI mengonfirmasi pemetaan rich error, auth challenge, dan migrasi
+  `targetWave`: Issue #4 tetap **OPEN-G4** sampai PR/UI SHA, test, dan konfirmasi
+  eksplisit tersedia.
+- [ ] Tag kontrak baru: **TAG-EVIDENCE Status Board #2**. Tag `core-contract-v0.1.0`
+  tetap non-compliant dan tidak dipindahkan; ADR-0023 menjelaskan versi baru.
 
-Catatan riwayat: checkbox dan kalimat `[skip ci]`/`tag koreksi` pada bagian sebelumnya
-adalah catatan checkpoint lama. Commit final harus memakai `--no-verify`, tanpa
-`[skip ci]` dan tanpa trailer AI co-author; tidak ada live Test DC, GitHub Release,
-perangkat fisik, atau klaim `READY`/`RELEASED` dari review ini.
+### Batas gerbang menurut Master Prompt
+
+BAB 22 menempatkan live Test DC pada G1, tuntasan `stg-core`/`stg-ffi` nol stub pada G3,
+dan integrasi UI pada G4. ADR-0023 mencatat interpretasi tersebut agar DoD final crate
+tidak dipalsukan sebagai gerbang G0. Live Test DC, login/transfer nyata, perangkat
+fisik, R8 release, dan GitHub Release tetap belum diverifikasi dan tidak diklaim dari
+CI hosted. Checkpoint memakai `[skip ci]`; satu batch CI konsolidasi dijalankan setelah
+seluruh perubahan core ditulis dan di-review.

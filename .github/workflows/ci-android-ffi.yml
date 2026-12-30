@@ -80,14 +80,14 @@ jobs:
         continue-on-error: true
         working-directory: rust
         env:
-          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
+          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384"
         run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 -o "$GITHUB_WORKSPACE/bindings/native" build -p stg-ffi --release --locked
       - id: storage_build
         if: always()
         continue-on-error: true
         working-directory: rust
         env:
-          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
+          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384"
         # Real SQLite/FTS5 and SurrealKV code is compiled for the Android target.
         run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 build -p stg-store --lib --release --locked
       - id: pqc_build
@@ -95,21 +95,21 @@ jobs:
         continue-on-error: true
         working-directory: rust
         env:
-          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
+          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384"
         run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 build -p stg-pqc --lib --release --locked
       - id: net_build
         if: always()
         continue-on-error: true
         working-directory: rust
         env:
-          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
+          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384"
         run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 build -p stg-net --lib --release --locked
       - id: downloader_build
         if: always()
         continue-on-error: true
         working-directory: rust
         env:
-          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384"
+          RUSTFLAGS: "-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384"
         # Isolated compile/link spike only; no torrent session is started.
         run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" cargo ndk -t arm64-v8a -P 26 build -p stg-downloader --lib --release --features torrent-rqbit --locked
       - id: locate_so
@@ -132,7 +132,6 @@ jobs:
         continue-on-error: true
         run: |
           python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" python3 - "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" bindings/native <<'PY'
-          import re
           import subprocess
           import sys
           from pathlib import Path
@@ -150,17 +149,33 @@ jobs:
               if 'AArch64' not in header:
                   raise SystemExit(f'{library}: expected an AArch64 ELF')
               output = subprocess.check_output([readelf, '-lW', str(library)], text=True)
-              loads = [line for line in output.splitlines() if re.search(r'\bLOAD\b', line)]
+              segments = []
+              for line in output.splitlines():
+                  fields = line.split()
+                  if not fields or fields[0] not in {'LOAD', 'GNU_RELRO'}:
+                      continue
+                  try:
+                      segments.append(
+                          (
+                              fields[0],
+                              int(fields[2], 0),
+                              int(fields[5], 0),
+                              int(fields[-1], 0),
+                          )
+                      )
+                  except (ValueError, IndexError) as error:
+                      raise SystemExit(f'cannot parse ELF segment for {library}: {line}') from error
+              loads = [segment for segment in segments if segment[0] == 'LOAD']
               if not loads:
                   raise SystemExit(f'no LOAD segments in {library}')
-              for line in loads:
-                  fields = line.split()
-                  try:
-                      alignment = int(fields[-1], 0)
-                  except (ValueError, IndexError) as error:
-                      raise SystemExit(f'cannot parse LOAD alignment for {library}: {line}') from error
+              for _, _, _, alignment in loads:
                   if alignment < 0x4000:
                       raise SystemExit(f'{library}: LOAD alignment {alignment:#x} < 0x4000')
+              # Android 15+ also requires the GNU_RELRO end address to be
+              # 16 KiB aligned when it shares a page with writable data.
+              for kind, vaddr, memsz, _alignment in segments:
+                  if kind == 'GNU_RELRO' and (vaddr + memsz) % 0x4000:
+                      raise SystemExit(f'{library}: GNU_RELRO end is not 0x4000 aligned')
               if library.name == 'libstg_ffi.so':
                   dynamic = subprocess.check_output(
                       [readelf, '--dyn-syms', '-W', str(library)], text=True
@@ -175,7 +190,7 @@ jobs:
                       raise SystemExit(
                           f'{library}: size {size} exceeds G0 budget {max_ffi_bytes}'
                       )
-                  print(f'OK {library}: exported symbols, size={size}, LOAD alignment >= 0x4000')
+                  print(f'OK {library}: exported symbols, size={size}, 16 KiB ELF/RELRO alignment')
               else:
                   print(f'OK {library}: AArch64, every LOAD alignment >= 0x4000')
           PY
@@ -212,6 +227,7 @@ jobs:
             cd ../bindings
             find . -type f \( -name '*.so' -o -name '*.kt' \) -exec sha256sum {} + | sort > SHA256SUMS
             test -s SHA256SUMS
+            sha256sum -c SHA256SUMS
           )
       - id: upload_artifact
         if: steps.generate_bindings.outcome == 'success'

@@ -1,132 +1,130 @@
 # Core progress
 
-Source of truth for AGENT-CORE. Update at every wave boundary and record the related pull request or issue in the pinned Status Board (#2).
+Source of truth for AGENT-CORE. Update at every wave boundary and record the related
+pull request or issue in the pinned Status Board (#2).
 
-Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-reviewed source checkpoint, not a release claim; `CI PASSED` = required checks green on the exact head; `RELEASED` = contract tag published after review. A local edit is never evidence of a passing build. The current 0.3.0 candidate is not `READY` or `RELEASED`; exact-head CI results are recorded separately in Status Board #2 and do not close the AGENT-UI/tag gates.
+Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-reviewed
+source checkpoint, not a release claim; `CI PASSED` = required checks green on the exact
+head; `RELEASED` = contract tag published after review. A local edit is never evidence
+of a passing build. **This document does not cache mutable CI/tag results: Status Board
+#2 is authoritative for the current SHA, Run IDs, and tag.** No live Test DC, physical
+device, GitHub Release, or `core-ready-v1.0.0` claim is made here.
 
-## Master Prompt
+## Master Prompt and identity
 
-- `docs/prompts/PROMPT-AGENT-CORE.md`: 159,000 bytes, SHA-256 `aa782da61338c1bbc6022098fcad93f9e5d6ee9affa2e07f48ebdeb0b3234d57`.
-- Historical checkpoint: `2d6cd46` `[skip ci]`; source copy matched byte-for-byte.
-  `wc -l` reports 1998 and the file has a final newline. This historical checkpoint
-  does not authorize the final 0.3.0 commit.
+- `docs/prompts/PROMPT-AGENT-CORE.md`: 159,000 bytes, SHA-256
+  `aa782da61338c1bbc6022098fcad93f9e5d6ee9affa2e07f48ebdeb0b3234d57`;
+  1,998 lines plus final newline. The prompt itself is not edited by this work.
+- Brand `TELEEE`; Android applicationId `io.github.akunaiku2ux.teleee`; Rust `1.89.0`;
+  local TL pin `237`; Android `arm64-v8a` / `aarch64-linux-android`, minimum API 26.
+- ADR `0001`–`0023` are the current core decision set. ADR-0023 records the G0/G3
+  DoD boundary, the non-compliant historical tag, and the new contract-version rule.
 
-## G0 — Contract and toolchain foundation
+## G0 — Research, ADR, contract, and scaffold
 
-**State: G0 contract `0.3.0` — source and static-review checkpoint; exact-head CI evidence is recorded in Status Board #2; the user reports AGENT-UI has started; explicit mapping confirmation and tag compliance remain open. Historical `core-contract-v0.1.0` at `7fcc9eb` was published prematurely and its target contains a forbidden AI co-author trailer. Do not use or move that tag.**
-
-### G0 contract 0.3.0 — 2026-12-29 UTC
+**Scope: G0 contract `0.3.0` source checkpoint. CI/tag completion is not asserted by
+this file; read Status Board #2 for the exact-head batch and actual tag.** The user has
+run AGENT-UI. The core handoff is written in `docs/contracts/ui-handoff-map.md`; UI
+acknowledgment remains Issue #4/G4 and is not invented by core.
 
 - `docs/contracts/core-api-spec.md`, `uniffi-contract.md`, and `events-and-errors.md`
-  now define the actual Android surface, future BAB 32 operations with typed
-  `NotImplemented` targets, lifecycle/thread/cancellation/idempotency/resource
-  ownership, all minimum events, stable error metadata, and redactor gates.
-- `stg-core` retains network/PQC/storage causes and derives stable error categories
-  from them; `stg-ffi` carries `FfiErrorInfo` on every error variant. `NotImplemented`
-  now carries both `operation` and `target_wave`; the contract requires the generated
-  Kotlin property `targetWave`; exact-head artifact evidence is tracked in Status
-  Board #2/PR #5. Unit tests cover lifecycle, cause preservation, metadata, and
-  rate-limit mapping; their execution is recorded in Status Board #2.
-- The three workflows now have job timeouts; the temporary bootstrap workflow is
-  removed. Android CI separately builds release storage, PQC, TLS, and the isolated
-  downloader spike, executes host diagnostics, and checks binding, ELF, size, and
-  checksums on the exact head.
-- Review found and corrected the documentation pin mismatch: rustls is `0.23.47`
-  in the actual manifest/lockfile, not `0.23.49`.
+  define the actual Android surface, future BAB 32 operations, lifecycle/thread/
+  cancellation/idempotency/resource ownership, events, stable error metadata, and
+  redactor gates. The future catalog now has **124/124 operation rows marked `NI-`**.
+- Auth target contract now distinguishes `start_phone_login`, `verify_login_code`,
+  `resend_login_code`, and `submit_login_password`; `LoginChallenge` remains opaque and
+  owned by the caller. `LoginResult` distinguishes `PasswordRequired` from
+  `Authenticated(AccountRef)`. `inject_master_key(account, key)` is an explicit `NI-G2`
+  target, not a hidden onboarding implementation.
+- `stg-core` retains network/PQC/storage causes and derives stable error categories;
+  `stg-ffi` carries `FfiErrorInfo` on every error variant. `NotImplemented` carries
+  `operation` and `target_wave`; generated Kotlin must expose `targetWave`. `operation`
+  is not the target wave.
+- The three workflows have job timeouts; the temporary bootstrap workflow is removed.
+  Android CI builds release storage, PQC, TLS, and the isolated downloader spike,
+  executes host diagnostics, and checks bindings, ELF, size, and checksums. Both
+  16 KiB linker flags are explicit; LOAD alignment, GNU_RELRO end alignment, and
+  `sha256sum -c` are gates. `.github/scripts/verify_g0_contract.py` makes the
+  non-compiling contract/configuration audit a `ci-core` gate.
+- `docs/g0-research-matrix.md` answers every BAB 29 question with a confidence label,
+  verification plan, and fail-closed fallback. Unknown server values remain unknown;
+  no live Test DC or physical-device result is inferred from source or CI.
 - Event bus, persistent outbox, listener API, and allowlist redactor remain
-  `NotImplemented` for their later waves. No live Test DC, physical-device,
-  GitHub Release, or `READY`/`RELEASED` claim is made.
-- Earlier code head `877c3d1b42ed1afeff54e74a3311bbcaa2d3fb58` and its runs are
-  historical only. They do not verify this 0.3.0 head; exact-head run IDs and tag
-  evidence is tracked in Status Board #2; no tag is claimed by this document.
+  `NotImplemented` for their later waves. No local Rust compilation is permitted or
+  performed; compilation belongs to GHA with toolchain `1.89.0`.
+- Workspace lists 19 crates under `rust/`; all 19 manifests/sources are inventoried.
+  Pinned public protocol inputs and their limits are in `schemas/PROVENANCE.md`.
+- Dependency decisions are drafted: SurrealKV 1.4.0 without default encryption,
+  UniFFI 0.32.2, Rusqlite 0.43.0 bundled, and rustls ring + explicit webpki-roots.
+  Registry metadata alone is not Android compatibility evidence.
+- `Cargo.lock` historical bootstrap run `52623420302` produced 480 packages; the
+  reviewed pins and vendored SurrealKV remain subject to exact-head supply-chain CI.
+- `docs/self-review-g0.md` contains the non-compiling static review and explicitly
+  separates historical checkboxes from current evidence.
 
-- Workspace lists 19 crates under `rust/`.
-- Target is Android `arm64-v8a` only (`aarch64-linux-android`), Rust 1.89, minimum Android API 26, with 16 KiB ELF page alignment checks.
-- The G0 scaffold contains all 19 crate manifests/sources/tests, ADRs 0001–0022, contracts, required documents, and exactly three verification workflows. The temporary lockfile-bootstrap workflow is removed; no local Rust compilation is permitted or performed.
-- Pinned public protocol inputs are in `schemas/`; see `schemas/PROVENANCE.md` for source hashes and verification limits.
-- Dependency decisions are drafted: SurrealKV 1.4.0 without default encryption, matching UniFFI 0.32.2, Rusqlite 0.43.0 bundled, and rustls ring + explicit webpki-roots. Android compatibility is not proven by registry metadata alone.
-- GitHub Actions are pinned to full commit SHA values. CI contains host formatting/lint/tests and explicit G0 spike diagnostics, dependency/license checks, resolved-feature checks, Android cross-builds, 16 KiB/ELF/size checks, binding consistency, and checksums. Live Test DC and physical-device checks remain explicit/manual gates.
-- `Cargo.lock` was regenerated by CI bootstrap run `52623420302` and last changed at `4d5c5b658e6194f6bfd06c731bf9789c6b40d763` (480 packages). It contains the reviewed Tokio/leaky-bucket/rqbit pins, vendored SurrealKV with `twox-hash 2.1.5`, and no `xxhash-rust`; the compatibility commits through `66a7f76` did not change it.
-- The previous static lockfile review is historical only. The new graph must be checked for the full rqbit revision, Tokio 1.53.5, leaky-bucket 1.1.2, quick-xml 0.41.0, and the absence of `crypto-hash`, OpenSSL, native-TLS, and platform-verifier packages. AWS-LC remains an explicit Android/audit gate through rqbit SHA-1.
-- Static BAB 28 review is recorded in `docs/self-review-g0.md`; it is not a substitute for CI.
+### Historical evidence — not current-head proof
 
-## G1 — Protocol specification
+On previous code head `f0ef1cf4a0e6074cf4ac559d5c78962871818a58`, core PR run
+`52734511654` and Android PR run `52734511582` were reported successful. They are
+kept only as historical evidence and do **not** verify a later checkpoint. Earlier
+run IDs in the self-review are likewise historical. PR #6 is UI-owned and was not
+modified by this core work; its checks are not a substitute for the core batch.
 
-In progress, not complete. The parser/registry increment adds a host-side TL schema parser, strict/pinned CRC32 validation, deterministic constructor-registry generation, explicit BAB 7.3 profile roots, abstract-type roots that include every constructor variant, transitive constructor closure, golden output tests, layer diffs with required-symbol reporting, and profile-aware companion checks in `rust/stg-tl-gen`. It parses all 2,718 active definitions in `schemas/api.tl` and 69 in `schemas/mtproto.tl`; five unique pinned legacy CRC mismatches (eight file occurrences) remain visible and are not silently accepted by strict validation. `chat-full` conservatively roots every pinned function; `bot-worker` and `drive-only` use narrower explicit roots.
+## G1 — Pure protocol and live Test DC
 
-`stg-tl/build.rs` and additive Cargo features generate build-time constructor metadata into `OUT_DIR`. The descriptor-driven `stg-tl` codec now covers constructor identity, bare/boxed values and vectors, flags and shared flag bits, generics, dynamic `Object` values, bounded reads/writes, and fail-closed unknown or ambiguous constructors. Generated field structs and a completed MTProto implementation remain separate G1 work.
+In progress, not complete. The parser/registry increment includes strict/pinned CRC32,
+deterministic registry generation, profile roots, transitive closure, golden output,
+and layer diffs. `stg-tl` has bounded primitive/vector/object codec work; `stg-wire`
+has Sans-I/O Abridged/Intermediate/Padded Intermediate framing. Generated typed field
+constructors, manual MTProto objects/service messages, authorization keys, PFS/SRP,
+encrypted transport, and complete `stg-net`/`stg-lab`/`stg-probe` integration remain.
+Live Test DC requires `STG_TEST_DC_ONLY=1` and explicit authorization; it remains
+unverified. No `core-wave1-ready` claim is made.
 
-The `stg-wire` transport draft now includes bounded Abridged, Intermediate, and MTProxy/gotd Padded Intermediate framing, canonical body-length/alignment checks, fragmentation and multiple-frame tests, quick-ACK rejection, caller-supplied padding bytes, and configurable per-packet/aggregate-buffer limits. The Intermediate length field was corrected to contain only the body length. Padded Intermediate support is deliberately limited to the verified 0–3-byte MTProxy/gotd form; other padding variants, Obfuscated2, encrypted records, and live transport verification remain separate G1 work. Code head `1e2730f` passed core run `52717683089` (host `163155327490`, no_std `163155327890`, supply-chain `163155327952`) and Android run `52717683128` (job `163155325451`). Earlier transport runs `52716577918` and `52717251426` failed on rustfmt/clippy diagnostics and remain historical; no local Rust compilation is claimed.
+## G2 — Storage, PQC, cloud drive, and synchronization
 
-PR #3 was merged at `172455715f777320db27325cae5f4d8b6d79cafd`. Its verified source head `9f4bc55` passed core run `52712756269` (host `163138806108`, no_std `163138805942`, supply-chain `163138805607`) and Android run `52712766571` (job `163138830466`). The five targeted SurrealKV compatibility tests passed in the host run. The subsequent bare-constructor hardening Rust code head `2ed66af` passed core run `52714917896` (host `163146023204`, no_std `163146023552`, supply-chain `163146023494`) and Android run `52714917917` (job `163146024267`), including all aggregates and the 16 KiB gate. The earlier `8ee2f9c` rustfmt failure was repaired; these results do not cover a later documentation-only checkpoint. No local Rust compilation is claimed.
+In progress as scaffold/primitives only; not complete. Account/session isolation,
+encrypted adapters, CDC/Time-Machine, backup/scanner/thumbnails/notes/cache/config,
+signed sync, stream handles, and real HTTP/torrent transfer remain deliverables.
+Existing storage/PQC/TLS diagnostics and bounded primitives are not production
+implementations. No `core-wave2-ready` claim is made.
 
-Remaining G1 deliverables: broader canonical field-encoding coverage and generated typed field constructors, separate manual MTProto object schemas and service-message handling, MTProto 2.0 authorization-key derivation, SHA-1 RSA fingerprints, AES/CTR/IGE and encrypted transport, remaining Padded Intermediate variants and quick-ACK handling, session/container handling, `stg-net`/`stg-lab`/`stg-probe` integration, per-profile Android size measurement, and a documented clean-room provenance review. No live Test DC or physical-device result is claimed.
+## G3 — Chat, Ghost Chat, bridge, and core/FFI completion
 
-## G2 — Client, storage, and synchronization
+Not complete. Chat and Ghost Chat remain typed `NI-G3` targets; `stg-core` and
+`stg-ffi` must reach the BAB 26 final DoD with zero `NotImplemented` at this wave.
+The current lifecycle/diagnostic FFI surface is a G0 scaffold, not completion of G3.
+No `core-wave3-ready` claim is made.
 
-Not started. Deliverables: account/session isolation, reconnect and recovery state machine, SQLite metadata plus SurrealKV content trees, crash recovery, and deterministic synchronization tests.
+## G4 — Integration with AGENT-UI
 
-## G3 — Android FFI
+Not complete. `docs/contracts/ui-handoff-map.md` is the core side of the handoff:
+actual FFI methods, error metadata, auth challenge mapping, domain aliases, and the
+operations that need UI derivation or a new handoff issue. Issue #4 remains open until
+the UI owner supplies a PR/full SHA, exact-head tests, and explicit mapping confirmation.
+PR #6 is evidence of UI scaffold work, not that confirmation. No G4 blocker is closed
+by this document.
 
-Not started. Deliverables: one UniFFI ABI generation path, Kotlin wrapper contract, cancellable calls, no leaked secrets in errors/logs, and Android `arm64-v8a` artifact checks.
+## G5 — Audit, hardening, and release
 
-## G4 — Product capabilities
+Not complete. Fuzzing, threat-model closure, independent PQC/dependency review,
+physical-device and R8/JNA verification, security documentation, and release checklist
+remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and reviewed.
 
-Not started. Deliverables: chat/PQC Ghost Chat, multi-bot isolation, cloud-drive CDC/Time-Machine, bounded downloader, and Protocol Lab. Capability completion requires functional and security tests; live-service claims require live evidence.
+## G0 verification and tag queue
 
-## G5 — Hardening and handoff
-
-Not started. Deliverables: fuzz targets, threat-model closure, license/dependency audit, reproducibility record, AGENT-UI handoff, and release checklist. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and reviewed.
-
-## G0 verification evidence and remaining queue
-
-The earlier `fedcb74f75840e46068c346c3efcb3b83c202e70` evidence is historical.
-On code checkpoint `66a7f769dc84fd6f1c8e7f139d8541d26fcca0bc`, actual PR and
-workflow-dispatch runs report `success` for every required G0 gate:
-
-- `ci-core` PR run `52634385204`: host `162880415497` (fmt, clippy, workspace
-  tests, targeted compatibility suite, and aggregate), no_std `162880416057`,
-  and supply-chain `162880416010` (cargo-deny, cargo-audit, lockfile verifier,
-  and aggregate).
-- `ci-core` dispatch run `52634377935` independently reported the same required
-  gates green on that code checkpoint.
-- `ci-android-ffi` PR run `52634385159`: job `162880415582` (arm64-v8a API 26,
-  bindings/native build, `align_elf`, artifact upload, and aggregate all
-  succeeded).
-- The targeted `surrealkv_hash_compat` suite emitted success notices for all five
-  tests: reference/streaming xxHash outputs, Ribbon hashing, RocksDB oracle
-  reading, RocksDB migration/reopen, and nine legacy migration/reopen cases.
-  The RocksDB tests cover six scenarios, including WAL-only and truncated/GC
-  cases.
-- A local non-compilation audit compared 97 payload files with upstream fixtures
-  with zero mismatches; all 113 fixture files are tracked, including six RocksDB
-  WAL files. This is fixture-integrity evidence, not a substitute for CI test
-  execution.
-- The lockfile remains at 480 packages with `twox-hash 2.1.5` and no
-  `xxhash-rust`. The patch review and its verification limits are recorded in
-  `rust/vendor/surrealkv/PATCH.md`.
-
-Compatibility is claimed only for the reviewed upstream vectors and fixtures,
-not for untested database versions or formats. Live Test DC and physical-device
-checks remain unrun. That historical checkpoint was not approved as a frozen G0
-contract and no release tag was implied. The later publication of `core-contract-v0.1.0` at `7fcc9eb` was premature
-and is not a compliant G0 release; it does not imply live Test DC or physical-device
-verification. PR #1 was merged at `8806559571bff8807151c2a2d8f86b0cf8d343d6`
-after the user's full-continuation instruction. Its tree is identical to the
-proven-green head `7fcc9eb`; the merge commit itself has not been claimed as a
-separate CI execution. The evidence above applies to code checkpoint `66a7f76`;
-documentation-only checkpoints are identified separately and do not alter the
-verified Rust graph or fixtures.
-
-Current G0 verification queue:
-
-1. `core-contract-v0.1.0` remains a historical non-compliant tag: do not use or move
-   it. The 0.3.0 contract requires a clean commit, exact-head core/Android CI, and a
-   new tag only after every available G0 gate passes.
-2. Status Board #2 is the authoritative record for exact-head Run IDs, job results,
-   tag target, and the number of CI runs. A tag or an older green run is not evidence
-   for a different commit.
-3. Independently verify RSA fingerprints against primary documentation and a
-   controlled Test DC exchange before live use (G1/live gate).
-4. Verify Android API 26+ on a physical device separately before making a
-   physical-device claim. These external gates are not hidden by CI success.
+1. Write all core changes and tests first, self-review, then run **one consolidated
+   CI batch** on the resulting exact head. Checkpoint commits use `[skip ci]`; no local
+   Rust build/check/test/rustc/cargo-ndk/uniffi-bindgen is allowed.
+2. Status Board #2 must record the final full SHA, core host/supply-chain/no_std jobs,
+   Android job, binding/metadata/checksum results, and actual conclusions. A green run
+   for another SHA is not evidence for this head.
+3. Historical `core-contract-v0.1.0` at `7fcc9eb` was published prematurely and its
+   target contains a forbidden AI co-author trailer. Do not use or move it. Tag
+   `core-contract-v0.2.0` is a historical candidate, not the 0.3.0 migration baseline.
+   ADR-0023 defines the new `core-contract-v0.3.0` target; actual publication is
+   recorded only in Status Board #2 after its gates pass.
+4. Issue #4 remains open until explicit UI mapping evidence exists. Live Test DC and
+   physical-device verification remain separate G1/release gates and are not hidden by
+   CI success. Stop before merging the active session PR and ask the user to choose
+   **Continue**.

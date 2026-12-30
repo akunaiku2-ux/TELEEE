@@ -1,8 +1,9 @@
 # Kontrak UniFFI `stg-ffi` — G0 0.3.0
 
-Status: **G0 contract 0.3.0 candidate — source/static review; binding/Android
-exact-head CI evidence is tracked in Status Board #2; user reports AGENT-UI started,
-but explicit mapping confirmation and tag remain open; bukan GitHub Release**.
+Status: **G0 contract `0.3.0` candidate — source/static review; binding/Android
+exact-head CI and tag evidence are recorded separately in Status Board #2.** AGENT-UI
+telah menjalankan scaffold; handoff map ada di `ui-handoff-map.md`, sedangkan konfirmasi
+UI tetap Issue #4/G4. Ini bukan GitHub Release atau klaim live/device verification.
 Tanggal: 2026-12-29 UTC. UniFFI dikunci pada `0.32.2` untuk runtime `stg-ffi` dan
 generator `stg-uniffi-bindgen`. Target hanya `arm64-v8a` /
 `aarch64-linux-android`, API 26.
@@ -93,9 +94,11 @@ dan memuat simbol `StgEngine`, `FfiVersionInfo`, `FfiSelfCheckReport`,
 Workflow dirancang untuk menerbitkan `SHA256SUMS` untuk library dan file Kotlin;
 artifact tersebut diverifikasi pada exact head melalui Status Board #2/PR #5; bukan
 bukti perangkat fisik. Target build release adalah
-arm64-v8a API 26 dengan flag linker `-Wl,-z,max-page-size=16384`; setiap LOAD segment
-diperiksa minimal `0x4000` menggunakan `llvm-readelf`, bersama arsitektur `AArch64`,
-simbol ekspor, dan batas ukuran scaffold 64 MiB pada ADR-0022.
+arm64-v8a API 26 dengan flag linker `-Wl,-z,max-page-size=16384` dan
+`-Wl,-z,common-page-size=16384`; setiap LOAD segment diperiksa minimal `0x4000`,
+akhir GNU_RELRO diperiksa 16 KiB-aligned menggunakan `llvm-readelf`, bersama arsitektur
+`AArch64`, simbol ekspor, checksum artifact, dan batas ukuran scaffold 64 MiB pada
+ADR-0022. Pemetaan scaffold UI ke kontrak ini ada di `ui-handoff-map.md`.
 
 CI host/Android harus membuktikan compile, test, binding generation, dan alignment
 pada exact head. Binding Kotlin/JNA untuk rilis yang diperkecil serta perilaku pada
@@ -107,9 +110,11 @@ dokumen ini.
 
 Kontrak `0.3.0` menambahkan `target_wave` pada varian `NotImplemented` dan merupakan
 perubahan breaking terhadap kandidat `0.2.0`. Kotlin harus mematch field tersebut
-(sebagai `targetWave`); Issue #4 memuat diff, alasan, dan migrasi. Tag
-`core-contract-v0.1.0` tetap **non-compliant, tidak boleh dipakai, dan tidak boleh
-dipindahkan**. Tag `core-contract-v0.2.0` adalah kandidat sebelumnya, bukan baseline
-untuk migrasi baru. Perubahan breaking berikutnya wajib melalui issue
+(sebagai `targetWave`); Issue #4 memuat diff, alasan, dan migrasi, dengan peta eksplisit
+pada `ui-handoff-map.md`. Tag `core-contract-v0.1.0` tetap **non-compliant, tidak boleh
+dipakai, dan tidak boleh dipindahkan**. Tag `core-contract-v0.2.0` adalah kandidat
+sebelumnya, bukan baseline untuk migrasi baru. Nama tag baru dan batas G0 dicatat di
+ADR-0023; status publikasi hanya sah bila tercatat di Status Board #2. Perubahan
+breaking berikutnya wajib melalui issue
 `handoff:core-to-ui` + `contract-change` dengan diff, alasan, migrasi, dan kenaikan
 versi.
