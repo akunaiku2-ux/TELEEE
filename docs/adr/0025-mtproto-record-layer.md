@@ -1,6 +1,6 @@
 # ADR-0025: MTProto 2.0 encrypted record layer
 
-- Status: **G1 SOURCE CHECKPOINT — static BAB 28 review written; not compiled or CI PASSED by this document.**
+- Status: **G1 CODE CHECKPOINT — CI PASSED on code head `945d547cac545b87039b49a92efe4cbbad75525d`; not G1 complete, live-verified, or released.**
 - Tanggal: 2026-12-29 UTC.
 - Scope: `rust/stg-wire/src/record.rs` and its deterministic tests/fixtures only.
   Obfuscated2, authorization-key handshakes, PFS/SRP, sockets, session/network
@@ -100,7 +100,7 @@ verifikasi.
 - Outbound `msg_id`/`seq_no` tetap menjadi tanggung jawab `MessageIdAllocator` dan
   `OutgoingSeqNo` di `service.rs`; record layer tidak menduplikasi state tersebut.
 
-## Verifikasi yang ditulis (bukan bukti eksekusi Rust)
+## Verifikasi source dan eksekusi CI
 
 1. Vektor KDF client/server diadaptasi dari gotd `crypto/key_test.go` untuk auth key
    `00..ff` dan msg key `00..0f`.
@@ -109,24 +109,38 @@ verifikasi.
 3. `record-mtproto2-client-envelope.bin` (72 byte) dan
    `record-mtproto2-server-envelope.bin` (88 byte) dihitung independen dengan
    Python `hashlib` dan OpenSSL, termasuk header, padding, `msg_key`, KDF, dan IGE.
-   `msg_key` fixture adalah `a35ab5c5e889f2014d79dadbff968937` (client) dan
-   `ad13756560b4bba86708c290f137137c` (server). Key fixture bersifat sintetis.
+   `msg_key` fixture adalah `5082b7047769c85f8011b5bc005cd2e7` (client) dan
+   `fde101b38337bfb70d0e485deca3c491` (server). Key fixture bersifat sintetis.
+   Fixture awal memakai `msg_id` yang salah; kedua fixture sudah diregenerasi
+   dengan `0x6553_f100_0000_0004` (client) dan `0x6553_f100_0000_0001` (server).
 4. Test beside implementation mencakup vektor tersebut, tamper ciphertext/msg_key/ID,
    arah salah, sesi salah, panjang negatif/berlebih, padding pendek, blok IGE parsial,
    batas body/padding, RNG injeksi/kegagalan, waktu batas, duplikat, dan replay di
-   luar window. Test ini belum dijalankan secara lokal; eksekusi wajib pada CI.
+   luar window. `cargo test --workspace --locked` pada CI host untuk code head
+   `945d547cac545b87039b49a92efe4cbbad75525d` **SUCCESS**; tidak ada Cargo/Rustc
+   lokal yang diklaim.
 5. Pemeriksaan statis yang dilakukan: `git diff --check`, parsing TOML/lockfile, dan
-   dekripsi fixture independen dengan Python/OpenSSL. SHA-256 fixture:
+   dekripsi fixture independen dengan Python/OpenSSL. Formatter WASM digunakan hanya
+   sebagai alat sunting; `cargo fmt --check` dan Clippy yang dipin CI juga **SUCCESS**
+   pada code head yang sama. SHA-256 fixture:
    - IGE: `83dba7d06cf55a9f8925934a87df23f99eb7abecb03d645d87d38b40ecbd39f8`
-   - client envelope: `715937e66d34d9f44365d8a0604f405613ced3b42b239c1797d6dc614c6409b0`
-   - server envelope: `88dbae7443d30932cf8cf20fb194e8071595722002bd010427502abdab4a6560`
+   - client envelope: `05996074c972ee5b320aeb57e22e78c841cb81b663cf4f00ad1d6577e28eae80`
+   - server envelope: `f04e81219ead2ec23feb3f8c53d0dd26e8597e2c84efcd1536bca3b70aba92c3`
 
 ## Gerbang dan kondisi tinjau ulang
 
-Belum ada run CI untuk perubahan record layer ini. Exact-head `ci-core` dan
-`ci-android-ffi` (serta APK bila dipicu workflow yang relevan) harus diverifikasi
-pada satu SHA sebelum status berubah menjadi CI PASSED. Tidak ada klaim live Test
-DC, physical device, GitHub Release, G1–G5 completion, atau `core-wave1-ready`.
-Obfuscated2, handshake permanen/temporary, PFS/SRP, session/network, constructor
-policy integration, dan live gates tetap terbuka. ADR ditinjau ulang jika rumus
-MTProto, versi dependensi, aturan bootstrap waktu, atau kebijakan replay berubah.
+Code head `945d547cac545b87039b49a92efe4cbbad75525d` telah diverifikasi pada satu
+batch exact-head:
+
+- `ci-core` run `52852508246`: host fmt/clippy/tests, deny/audit/dependency gates,
+  dan pure no_std **SUCCESS**.
+- `ci-android-ffi` run `52852508183`: **SUCCESS**.
+- `ci-android-apk` run `52852508222`: **SUCCESS**.
+
+Run awal `52851202776` dan `52852002248` tetap sebagai history repair untuk
+fixture/format/import; keduanya bukan bukti final. Checkpoint dokumentasi berikutnya
+menggunakan `[skip ci]`; tidak ada hasil CI yang diinferensikan untuk SHA dokumentasi.
+Tidak ada klaim live Test DC, physical device, GitHub Release, G1–G5 completion, atau
+`core-wave1-ready`. Obfuscated2, handshake permanen/temporary, PFS/SRP, session/network,
+constructor policy integration, dan live gates tetap terbuka. ADR ditinjau ulang jika
+rumus MTProto, versi dependensi, aturan bootstrap waktu, atau kebijakan replay berubah.

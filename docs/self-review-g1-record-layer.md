@@ -1,6 +1,6 @@
 # Self-review G1 — MTProto 2.0 record layer (non-live)
 
-**Status: READY as an uncompiled source checkpoint; not CI PASSED, not G1 complete.**
+**Status: CI PASSED for code head `945d547cac545b87039b49a92efe4cbbad75525d`; documentation-only checkpoint follows; not G1 complete or live-verified.**
 
 Date: 2026-12-29 UTC. Repository branch: `arena/1214e927-teleee`.
 This review covers the record-layer source, tests, fixtures, manifest/lockfile,
@@ -28,11 +28,12 @@ No `app-android/**`, workflow, pinned schema, `SessionStore`, authorization-key
 handshake, Obfuscated2, socket, or live-probe file is changed. Existing container,
 gzip, ACK, resend, and bad-message code is retained rather than redefined.
 
-No local `cargo`, `rustc`, `rustfmt`, Android cross-compilation, or live Test DC
-probe was run. The API names and third-party calls were checked against the
-downloaded RustCrypto source for the locked versions, but that is not compiler
-evidence. `git diff --check`, TOML parsing, independent Python/OpenSSL fixture
-verification, and this static review are not Rust test evidence.
+No local `cargo` or `rustc`, Android cross-compilation, or live Test DC probe was
+run. A WASM rustfmt was used only as an editing aid; pinned CI rustfmt 1.89.0
+passed on the final code head. The API names and third-party calls were checked
+against the downloaded RustCrypto source for the locked versions. `git diff --check`,
+TOML parsing, independent Python/OpenSSL fixture verification, and this
+static review remain distinct from the CI execution evidence recorded below.
 
 ## BAB 28.1 — module/dependency/trait review
 
@@ -50,9 +51,11 @@ verification, and this static review are not Rust test evidence.
 - Public record APIs are Sans-I/O and bounded. No future, socket, Android `cfg`,
   or `Send` bound is introduced in this increment.
 
-**Not checked by compilation:** names, trait bounds, macro expansion, formatting,
-lint cleanliness, and target-specific feature behavior must be established by the
-remote exact-head CI batch.
+**Compilation and formatting evidence:** the final exact-head CI batch passed host
+`fmt`, Clippy with `-D warnings`, workspace tests, supply-chain checks, bare-metal
+`no_std` builds, Android FFI, and Android APK on code head
+`945d547cac545b87039b49a92efe4cbbad75525d`. This is remote CI evidence, not a
+local toolchain run.
 
 ## BAB 28.2 — correctness review
 
@@ -66,6 +69,10 @@ remote exact-head CI batch.
 - Full client and server envelope fixtures independently cover the external
   header, inner little-endian fields, padding, `msg_key`, KDF, and IGE composition.
   They were decrypted again with Python/OpenSSL, including `msg_key` verification.
+  The first draft used a different `msg_id`; both fixtures were regenerated with
+  the test's `0x6553_f100_0000_0004` client and `0x6553_f100_0000_0001` server
+  values. Final `msg_key` values are `5082b7047769c85f8011b5bc005cd2e7` and
+  `fde101b38337bfb70d0e485deca3c491`, respectively.
 - Body length is at least four bytes and a multiple of four (not a multiple of
   AES blocks); total plaintext including padding is block-aligned. Negative,
   excessive, and out-of-buffer lengths fail closed. Padding is restricted to
@@ -80,7 +87,9 @@ remote exact-head CI batch.
   are not redispatched but retain parity-based ACK behavior. The test drives
   1,001 IDs and then an ID below the retained oldest entry. No global receipt
   monotonicity is imposed.
-- The tests are source additions, not passed-test evidence until CI executes them.
+- CI host `cargo test --workspace --locked` executed the tests successfully on the
+  final code head. The earlier fixture mismatch and formatting/import failures are
+  repair history, not final evidence.
 
 ## BAB 28.3 — security review
 
@@ -112,12 +121,18 @@ remote exact-head CI batch.
 ## BAB 28.5 — process and next batch
 
 The code, tests, fixtures, ADR, progress note, and this review were written before
-this static review. The next process step is one consolidated exact-head CI batch
-for the resulting code commit, followed by a documentation-only `[skip ci]`
-checkpoint for any verified run metadata. No CI result is claimed for a
-`[skip ci]` SHA, and `MERGEABLE` is not CI approval.
+CI. Two repair commits corrected the fixture `msg_id` mismatch and the pinned
+rustfmt import order. The final code head is
+`945d547cac545b87039b49a92efe4cbbad75525d`, with this exact-head batch:
 
-Current increment CI count: **0 run triggered by this review**. Historical run IDs
-for earlier SHAs remain historical and do not verify this tree. After CI, update
-the exact full SHA and actual job results; do not infer success from source review.
-Live Test DC still requires `STG_TEST_DC_ONLY=1` and explicit authorization.
+| workflow | run | result |
+|---|---|---:|
+| `ci-core` | `52852508246` | SUCCESS (host, supply-chain, no_std) |
+| `ci-android-ffi` | `52852508183` | SUCCESS |
+| `ci-android-apk` | `52852508222` | SUCCESS |
+
+Earlier runs `52851202776` and `52852002248` are repair history and do not verify
+the final tree. The next step is a documentation-only `[skip ci]` checkpoint for
+this metadata; no CI result is inferred for that documentation SHA, and `MERGEABLE`
+is not merge approval. Live Test DC still requires `STG_TEST_DC_ONLY=1` and explicit
+authorization. No live-device, release, G1–G5, or `core-wave1-ready` claim is made.
