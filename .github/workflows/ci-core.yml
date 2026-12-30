@@ -52,12 +52,13 @@ jobs:
       - id: tl_profiles
         continue-on-error: true
         working-directory: rust
-        run: python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" bash -c '
-          set -e
-          for features in bot-worker drive-only chat-full bot-worker,drive-only; do
-            cargo test -p stg-tl --no-default-features --features "$features" --locked
-          done
-        '
+        run: |
+          python3 "$GITHUB_WORKSPACE/.github/scripts/ci_capture.py" bash -c '
+            set -e
+            for features in bot-worker drive-only chat-full bot-worker,drive-only; do
+              cargo test -p stg-tl --no-default-features --features "$features" --locked
+            done
+          '
       - id: surrealkv_hash_compat
         working-directory: rust
         env:
