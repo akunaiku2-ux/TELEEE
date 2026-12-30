@@ -107,6 +107,13 @@ Tanggal: 2026-12-29 UTC. Status: **DRAFT — PR #1 telah di-merge pada `88065595
 Review statis berikut mencakup diff final `rust/stg-tl/src/typed.rs`, dokumentasi
 G1, dan pengujian yang ditambahkan. Ini bukan pengganti kompilasi atau CI remote.
 
+Run `52714383029` pada checkpoint `8ee2f9c` gagal pada host aggregate karena
+rustfmt meminta signature `exact_constructor_by_name` ditulis satu baris; no_std,
+supply-chain, Android run `52714383401`, dan lima targeted SurrealKV test lain
+sudah sukses. Signature telah dirapikan sesuai diagnostik tersebut. Run perbaikan
+final dicatat secara terpisah di Status Board #2; kegagalan run pertama tidak
+hilang dari histori.
+
 ### 28.1 Kompilasi dan dependensi
 
 - [x] `exact_constructor_by_name` menggunakan `GENERATED_CONSTRUCTORS` dan

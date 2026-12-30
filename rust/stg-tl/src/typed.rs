@@ -134,9 +134,7 @@ fn is_bare_named_type(name: &str) -> bool {
 
 /// Returns the unique exact constructor name, rejecting ambiguous registry
 /// entries instead of letting a later fallback hide the ambiguity.
-fn exact_constructor_by_name(
-    name: &str,
-) -> Result<Option<&'static GeneratedConstructor>, TlError> {
+fn exact_constructor_by_name(name: &str) -> Result<Option<&'static GeneratedConstructor>, TlError> {
     let mut found = None;
     for constructor in GENERATED_CONSTRUCTORS {
         if constructor.name == name {
