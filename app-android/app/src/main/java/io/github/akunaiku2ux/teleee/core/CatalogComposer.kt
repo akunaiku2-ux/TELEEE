@@ -1,0 +1,74 @@
+package io.github.akunaiku2ux.teleee.core
+
+/**
+ * Local composition of the Drive/Gallery views from bounded catalog
+ * pages (Issue #8 AGENT-CORE decision, ADR 0107). CORE provides no
+ * one-to-one `drive_summary` / `gallery_items` endpoint on contract
+ * 0.3.0, and the UI must not invent one: it paginates `catalogPage`
+ * with an explicit work bound and aggregates/filters locally. A page
+ * failure aborts the composition (no partial fake aggregate); hitting
+ * the bound marks the result truncated instead of presenting partial
+ * counts as totals.
+ */
+object CatalogBounds {
+    /** Maximum catalog pages one composition may fetch. */
+    const val MAX_PAGES = 8
+
+    /** Items requested per page. */
+    const val PAGE_SIZE = 50
+}
+
+data class CatalogCollection(
+    val items: List<CatalogItemUi>,
+    /** True when the bounded scan stopped before the last page. */
+    val truncated: Boolean,
+)
+
+object CatalogPager {
+    suspend fun collect(
+        fetch: suspend (cursor: String?, limit: Int) -> GatewayResult<CatalogPageUi>,
+        maxPages: Int = CatalogBounds.MAX_PAGES,
+        pageSize: Int = CatalogBounds.PAGE_SIZE,
+    ): GatewayResult<CatalogCollection> {
+        require(maxPages >= 1) { "maxPages must be >= 1" }
+        require(pageSize >= 1) { "pageSize must be >= 1" }
+        val items = mutableListOf<CatalogItemUi>()
+        var cursor: String? = null
+        var pagesFetched = 0
+        while (true) {
+            val page = when (val result = fetch(cursor, pageSize)) {
+                is GatewayResult.Success -> result.value
+                is GatewayResult.Failure -> return result
+            }
+            items += page.items
+            pagesFetched++
+            val next = page.nextCursor
+                ?: return GatewayResult.Success(CatalogCollection(items, truncated = false))
+            if (pagesFetched >= maxPages || next == cursor) {
+                // Work bound reached, or a stuck cursor: stop honestly
+                // instead of looping or claiming completeness.
+                return GatewayResult.Success(CatalogCollection(items, truncated = true))
+            }
+            cursor = next
+        }
+    }
+}
+
+object DriveSummaryComposer {
+    fun compose(collection: CatalogCollection): DriveSummaryUi {
+        val files = collection.items.filter { it.kind != CatalogKind.FOLDER }
+        return DriveSummaryUi(
+            itemsScanned = collection.items.size,
+            fileCount = files.size,
+            totalBytes = files.sumOf { it.sizeBytes ?: 0L },
+            truncated = collection.truncated,
+        )
+    }
+}
+
+object GalleryComposer {
+    /** Media-only view over a catalog collection (photos and videos). */
+    fun mediaItems(items: List<CatalogItemUi>): List<GalleryItemUi> =
+        items.filter { it.kind == CatalogKind.PHOTO || it.kind == CatalogKind.VIDEO }
+            .map { GalleryItemUi(id = it.id, label = it.name, durationLabel = null) }
+}
