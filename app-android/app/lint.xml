@@ -8,6 +8,7 @@
          Runtime note: Cleaner usage on API 26-32 devices must be confirmed on
          a physical device (docs/device-test-checklist.md). -->
     <issue id="NewApi">
-        <ignore path=".*uniffi/stg_ffi/stg_ffi\.kt.*" />
+        <ignore path="**/uniffi/**" />
+        <ignore path="**/stg_ffi.kt" />
     </issue>
 </issues>
