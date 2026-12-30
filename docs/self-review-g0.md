@@ -203,7 +203,8 @@ Review statis mencakup `rust/stg-wire/src/lib.rs`, test di modul yang sama,
 ## G0 contract correction self-review — 2026-12-30 UTC
 
 Ruang lingkup: tiga dokumen kontrak, ADR G0, `stg-core`, `stg-ffi`, dan catatan
-progres. Status: **review statis selesai; kompilasi/test/Android exact-head pending**.
+progres. Status: **review statis selesai; code head `877c3d1` CI passed; exact-head
+final document dan status tag koreksi dicatat di Status Board #2**.
 
 ### 28.1 Kompilasi dan dependensi (review statis)
 
@@ -217,8 +218,10 @@ progres. Status: **review statis selesai; kompilasi/test/Android exact-head pend
 - [x] Tidak ada `cargo build`, `cargo check`, `cargo test`, `rustc`, `cargo ndk`,
   atau `uniffi-bindgen` lokal yang diklaim. Delimiter scan dan `git diff --check`
   lulus secara statis; ini bukan compiler.
-- [ ] rustfmt, clippy, workspace tests, no_std, supply-chain, Android build,
-  binding generation, dan 16 KiB alignment menunggu exact-head CI.
+- [x] rustfmt, clippy, workspace tests, no_std, supply-chain, Android build,
+  binding generation, dan 16 KiB alignment lulus pada code head `877c3d1`:
+  core `52722135756` dan Android `52722135748`. Head dokumentasi final dan
+  status tag koreksi diverifikasi melalui Status Board #2.
 
 ### 28.2 Kebenaran dan kontrak
 
@@ -242,6 +245,7 @@ progres. Status: **review statis selesai; kompilasi/test/Android exact-head pend
 - [x] Error FFI mengekspor metadata stabil, bukan string backend mentah; ownership
   FD/ByteBuffer/listener future dinyatakan eksplisit.
 - [x] Tag `core-contract-v0.1.0` tetap ditandai non-compliant dan tidak boleh dipakai
-  atau dipindahkan. Tidak ada tag baru yang dibuat pada review ini.
-- [ ] Commit pemicu tanpa `[skip ci]`, exact-head CI hijau, pembaruan run ID,
-  dan hanya setelah itu persiapan tag koreksi versi baru.
+  atau dipindahkan. Tag koreksi hanya dapat dibuat setelah gerbang final di
+  Status Board #2 terpenuhi.
+- [x] Commit pemicu tanpa `[skip ci]` dan code-head CI hijau telah dicatat; run ID
+  head dokumentasi final serta status tag koreksi dicatat di Status Board #2.

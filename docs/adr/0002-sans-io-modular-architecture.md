@@ -1,6 +1,6 @@
 # ADR-0002: Arsitektur Sans-I/O no_std dan TL modular
 
-- Status: **G0 REVIEW — scaffold tertulis; exact-head CI pending**.
+- Status: **G0 REVIEW COMPLETE — scaffold ditinjau; CI/tag final di Status Board #2**.
 - Tanggal: 2026-12-30 UTC.
 
 ## Keputusan

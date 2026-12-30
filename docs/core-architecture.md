@@ -1,7 +1,7 @@
 # Arsitektur core TELEEE — G0
 
-Status: **G0 CANDIDATE — kontrak dan scaffold; exact-head CI pending**. Dokumen ini
-menjelaskan batas tanggung jawab, bukan menyatakan seluruh fitur master prompt selesai.
+Status: **G0 CONTRACT — review lengkap; exact-head CI/tag state di Status Board #2**.
+Dokumen ini menjelaskan batas tanggung jawab, bukan menyatakan seluruh fitur master prompt selesai.
 
 ## DAG 19 crate
 
@@ -24,7 +24,7 @@ menjelaskan batas tanggung jawab, bukan menyatakan seluruh fitur master prompt s
 | Lab | `stg-lab` | experiment state/diagnostic | live probe `NotImplemented` |
 | Host | `stg-probe` | CLI diagnostic | live Test DC belum dijalankan |
 | Facade | `stg-core` | lifecycle/version/self-check | bukan seluruh engine |
-| FFI | `stg-ffi` | UniFFI object/error boundary | binding/device belum diverifikasi |
+| FFI | `stg-ffi` | UniFFI object/error boundary | binding CI code head `877c3d1` lulus; perangkat fisik belum diverifikasi |
 | Host | `stg-uniffi-bindgen` | generator entry point | harus memakai UniFFI yang sama |
 
 ## Anggaran performa dan memori

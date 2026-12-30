@@ -1,7 +1,8 @@
 # Event, error, log, dan diagnostik — kandidat G0 0.2.0
 
-Status: **G0 CANDIDATE — kontrak review; event bus dan allowlist redactor
-`NotImplemented` (target G3/G5)**. Tanggal: 2026-12-30 UTC.
+Status: **G0 CONTRACT — review lengkap; event bus dan allowlist redactor
+`NotImplemented` (target G3/G5)**. Exact-head CI/tag state: Status Board #2.
+Tanggal: 2026-12-30 UTC.
 
 Tidak ada event yang dipancarkan, tidak ada persistent outbox/acknowledgement, dan
 tidak ada ring buffer/redaktor yang sudah berjalan pada scaffold aktual. Tabel di

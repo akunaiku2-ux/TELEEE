@@ -1,6 +1,6 @@
 # ADR-0008: Batas unsafe UniFFI
 
-- Status: **G0 REVIEW — batas source dan metadata error ditulis; binding/Android CI pending**.
+- Status: **G0 REVIEW COMPLETE — batas source/metadata error ditinjau; binding/Android final di Status Board #2**.
 - Tanggal: 2026-12-30 UTC.
 
 ## Keputusan

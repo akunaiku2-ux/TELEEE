@@ -1,6 +1,6 @@
 # ADR-0003: Kebijakan PQC Hybrid
 
-- Status: **G0 REVIEW — diagnostic deterministik saja; audit independen/uji target tetap gerbang terpisah**.
+- Status: **G0 REVIEW COMPLETE — diagnostic deterministik; audit independen/uji target tetap gerbang terpisah**.
 - Tanggal: 2026-12-30 UTC.
 
 ## Keputusan

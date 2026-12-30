@@ -1,6 +1,6 @@
 # ADR-0006: Revisi rqbit dan mitigasi pause/resume
 
-- Status: **G0 REVIEW — spike isolated dipilih; kompilasi/audit exact-head pending**.
+- Status: **G0 REVIEW COMPLETE — spike isolated ditinjau; CI/audit final di Status Board #2**.
 - Tanggal: 2026-12-30 UTC.
 
 ## Riset dan penolakan

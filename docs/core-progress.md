@@ -11,7 +11,7 @@ Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-r
 
 ## G0 — Contract and toolchain foundation
 
-**State: G0 CONTRACT CORRECTION IN PROGRESS — candidate contract `0.2.0` and error-boundary tests are written; exact-head CI is pending. Historical `core-contract-v0.1.0` at `7fcc9eb` was published prematurely and its target contains a forbidden AI co-author trailer. Do not use or move that tag; a corrected new tag requires the full G0 review and exact-head CI.**
+**State: G0 CONTRACT REVIEW COMPLETE — contract `0.2.0` and error-boundary tests are written. Exact-head CI and corrected-tag state are tracked in Status Board #2. Historical `core-contract-v0.1.0` at `7fcc9eb` was published prematurely and its target contains a forbidden AI co-author trailer. Do not use or move that tag.**
 
 ### G0 correction — 2026-12-30 UTC
 
@@ -27,8 +27,11 @@ Status vocabulary: `DRAFT` = written but not reviewed/compiled; `READY` = self-r
 - Event bus, persistent outbox, listener API, and allowlist redactor remain
   `NotImplemented` for their later waves. No live Test DC, physical-device,
   GitHub Release, or `READY`/`RELEASED` claim is made.
-- Exact-head `ci-core` and `ci-android-ffi` results must be recorded before any
-  corrected tag is prepared.
+- Code head `877c3d1b42ed1afeff54e74a3311bbcaa2d3fb58` passed `ci-core`
+  `52722135756` (host `163170291272`, no_std `163170291798`, supply-chain
+  `163170291957`) and `ci-android-ffi` `52722135748` (job `163170290690`).
+  The final documentation head and corrected-tag state are recorded in Status
+  Board #2; this file does not claim a GitHub Release.
 
 - Workspace lists 19 crates under `rust/`.
 - Target is Android `arm64-v8a` only (`aarch64-linux-android`), Rust 1.89, minimum Android API 26, with 16 KiB ELF page alignment checks.

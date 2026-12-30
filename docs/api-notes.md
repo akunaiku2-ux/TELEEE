@@ -69,6 +69,7 @@ bootstrap remote.
 
 ## Belum diverifikasi
 
-Hasil kompilasi host/Android, graph fitur transitif final, advisory, lisensi,
-binding Kotlin, dan handshake runtime masih menunggu CI. Jangan menganggap entri
-ini sebagai bukti `CI PASSED`.
+Code head `877c3d1` telah lulus host/Android, graph fitur transitif, advisory,
+lisensi, binding Kotlin, dan alignment pada run `52722135756`/`52722135748`.
+Handshake runtime, live Test DC, dan perangkat fisik tetap belum diverifikasi;
+run head dokumentasi final dicatat di Status Board #2.

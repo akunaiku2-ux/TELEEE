@@ -1,6 +1,6 @@
 # Kontrak `stg-core` — kandidat G0 0.2.0
 
-Status: **G0 CANDIDATE — review kontrak dan exact-head CI belum selesai; bukan klaim release**.
+Status: **G0 CONTRACT — review lengkap; exact-head CI dan status tag koreksi dicatat di Status Board #2; bukan GitHub Release**.
 Tanggal: 2026-12-30 UTC. Versi scaffold: `0.2.0`; brand: `TELEEE`;
 applicationId: `io.github.akunaiku2ux.teleee`; Rust: `1.89.0`; TL pin: `237`;
 target: `aarch64-linux-android`, API minimum 26.

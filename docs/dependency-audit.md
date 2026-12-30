@@ -5,6 +5,11 @@ beberapa transitif kunci. “Belum diketahui” berarti belum ada bukti; CI lock
 `cargo-deny`, `cargo-audit`, dan build Android harus melengkapi/validasi bidang itu.
 Metadata registry bukan bukti kompilasi.
 
+Bukti code head `877c3d1b42ed1afeff54e74a3311bbcaa2d3fb58`: core run
+`52722135756` (host/no_std/supply-chain) dan Android run `52722135748` berhasil.
+Status per baris yang bertuliskan `menunggu CI` adalah snapshot sebelum run
+tersebut; run head dokumentasi final dicatat di Status Board #2.
+
 | Crate | Versi/pin | Feature yang diaktifkan | MSRV | Lisensi | C/C++/assembly | Status Android/advisory |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `thiserror` | 2.0.18 | default | 1.68 | MIT OR Apache-2.0 | tidak | host/Android belum diuji; audit menunggu |

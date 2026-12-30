@@ -1,6 +1,6 @@
 # ADR-0007: Protocol Lab, Test DC, dan batching CI
 
-- Status: **G0 REVIEW — live Test DC/perangkat fisik tetap tidak dijalankan**.
+- Status: **G0 REVIEW COMPLETE — live Test DC/perangkat fisik tetap tidak dijalankan**.
 - Tanggal: 2026-12-30 UTC.
 
 ## Keputusan

@@ -1,6 +1,6 @@
 # Kontrak UniFFI `stg-ffi` — kandidat G0 0.2.0
 
-Status: **G0 CANDIDATE — binding/Android exact-head CI belum selesai; bukan klaim release**.
+Status: **G0 CONTRACT — review lengkap; binding/Android exact-head CI dan tag koreksi dicatat di Status Board #2; bukan GitHub Release**.
 Tanggal: 2026-12-30 UTC. UniFFI dikunci pada `0.32.2` untuk runtime `stg-ffi` dan
 generator `stg-uniffi-bindgen`. Target hanya `arm64-v8a` /
 `aarch64-linux-android`, API 26.
