@@ -12,7 +12,7 @@ import org.junit.Test
 class StringsParityTest {
 
     private fun parse(path: String): Map<String, String> {
-        val file = listOf(File(path), File("app/$path"), File("../$path"))
+        val file = listOf(File(path), File("app/$path"), File("../$path"), File("app-android/app/$path"))
             .firstOrNull { it.exists() }
         assertTrue("missing resource file: $path", file != null)
         val text = file!!.readText()

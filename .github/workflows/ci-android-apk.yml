@@ -150,11 +150,39 @@ jobs:
           echo "TELEEE_RELEASE_KEY_ALIAS=${{ secrets.RELEASE_KEY_ALIAS }}" >> "$GITHUB_ENV"
           echo "TELEEE_RELEASE_KEY_PASSWORD=${{ secrets.RELEASE_KEY_PASSWORD }}" >> "$GITHUB_ENV"
 
-      - name: Gradle test + lint + assemble (debug and release)
-        id: gradle_build
+      - name: Gradle unit tests (debug)
+        id: gradle_test
         continue-on-error: true
         working-directory: app-android
-        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease --continue --stacktrace
+        run: ./gradlew :app:testDebugUnitTest --continue --stacktrace
+
+      - name: Gradle lint (debug)
+        id: gradle_lint
+        continue-on-error: true
+        working-directory: app-android
+        run: ./gradlew :app:lintDebug --continue --stacktrace
+
+      - name: Gradle assemble (debug and release)
+        id: gradle_assemble
+        continue-on-error: true
+        working-directory: app-android
+        run: ./gradlew :app:assembleDebug :app:assembleRelease --continue --stacktrace
+
+      - name: Publish failure evidence to step summary
+        if: always()
+        continue-on-error: true
+        run: |
+          {
+            echo "### Gradle evidence"
+            echo "test=${{ steps.gradle_test.outcome }} lint=${{ steps.gradle_lint.outcome }} assemble=${{ steps.gradle_assemble.outcome }}"
+            find app-android/app/build/reports -type f | head -40 || true
+            for f in $(find app-android/app/build/reports -name 'lint-results-*.txt' 2>/dev/null | head -2); do
+              echo "#### $f"; tail -n 120 "$f" || true
+            done
+            for f in $(find app-android/app/build/test-results -name '*.txt' 2>/dev/null | head -5); do
+              echo "#### $f"; tail -n 80 "$f" || true
+            done
+          } >> "$GITHUB_STEP_SUMMARY" || true
 
       - name: Merged-manifest permission gate
         id: merged_gate
@@ -249,7 +277,8 @@ jobs:
           PY
 
       - name: Upload APK and mapping artifacts
-        if: steps.gradle_build.outcome == 'success'
+        id: upload_apk
+        if: always() && steps.gradle_assemble.outcome == 'success'
         continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -267,7 +296,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: teleee-reports-${{ github.run_number }}
-          path: app-android/app/build/reports/**
+          path: app-android/app/build/reports/
           if-no-files-found: warn
           retention-days: 14
 
@@ -275,6 +304,7 @@ jobs:
         if: always()
         run: |
           failed=0
+          echo "android_setup=${{ steps.android_setup.outcome }} android_toolchain=${{ steps.android_toolchain.outcome }} gradle_wrapper=${{ steps.gradle_wrapper.outcome }} ffi_build=${{ steps.ffi_build.outcome }} static_gates=${{ steps.static_gates.outcome }} signing_setup=${{ steps.signing_setup.outcome }} gradle_test=${{ steps.gradle_test.outcome }} gradle_lint=${{ steps.gradle_lint.outcome }} gradle_assemble=${{ steps.gradle_assemble.outcome }} upload_apk=${{ steps.upload_apk.outcome }}" | tee -a "$GITHUB_STEP_SUMMARY"
           for outcome in \
             "${{ steps.android_setup.outcome }}" \
             "${{ steps.android_toolchain.outcome }}" \
@@ -282,17 +312,23 @@ jobs:
             "${{ steps.ffi_build.outcome }}" \
             "${{ steps.static_gates.outcome }}" \
             "${{ steps.signing_setup.outcome }}" \
-            "${{ steps.gradle_build.outcome }}"; do
+            "${{ steps.gradle_test.outcome }}" \
+            "${{ steps.gradle_lint.outcome }}" \
+            "${{ steps.gradle_assemble.outcome }}"; do
             if [ "$outcome" != "success" ]; then
               echo "FAILED step outcome: $outcome"
               failed=1
             fi
           done
+          if [ "${{ steps.gradle_assemble.outcome }}" = "success" ] && [ "${{ steps.upload_apk.outcome }}" != "success" ]; then
+            echo "FAILED APK upload step"
+            failed=1
+          fi
           if [ "${{ steps.ffi_build.outcome }}" = "success" ] && [ "${{ steps.generate_bindings.outcome }}" != "success" ]; then
             echo "FAILED bindings generation"
             failed=1
           fi
-          if [ "${{ steps.gradle_build.outcome }}" = "success" ]; then
+          if [ "${{ steps.gradle_assemble.outcome }}" = "success" ]; then
             for outcome in "${{ steps.merged_gate.outcome }}" "${{ steps.apk_verify.outcome }}"; do
               if [ "$outcome" != "success" ]; then
                 echo "FAILED verification outcome: $outcome"
