@@ -101,3 +101,46 @@ Tanggal: 2026-12-29 UTC. Status: **DRAFT — PR #1 telah di-merge pada `88065595
 - [x] Root fungsi dan root tipe abstrak BAB 7.3 telah ditulis untuk tiga profil; `chat-full` meng-closure seluruh fungsi pin, sementara varian empty/forbidden/service/update disertakan melalui ekspansi hasil tipe.
 - [x] `stg-tl/build.rs` dan fitur Cargo aditif telah menambahkan metadata constructor build-time yang dikonsumsi lookup ID runtime; generated source tidak di-commit. Ini bukan typed field serializer.
 - [x] Rust code checkpoint `59da125` mempunyai verifikasi remote exact-head: core run `52697353406` dan Android run `52697353415`. Commit dokumentasi berikutnya diverifikasi terpisah pada Status Board #2/PR #3. Tidak ada kompilasi lokal; live Test DC dan perangkat fisik tetap tidak dijalankan.
+
+## G1 bare-constructor hardening self-review (BAB 28)
+
+Review statis berikut mencakup diff final `rust/stg-tl/src/typed.rs`, dokumentasi
+G1, dan pengujian yang ditambahkan. Ini bukan pengganti kompilasi atau CI remote.
+
+### 28.1 Kompilasi dan dependensi
+
+- [x] `exact_constructor_by_name` menggunakan `GENERATED_CONSTRUCTORS` dan
+  `GeneratedConstructor` yang sudah diimpor; tidak ada dependensi, fitur Cargo,
+  modul, atau re-export baru. Pemeriksaan simbol dilakukan secara statis.
+- [x] Tidak ada perubahan async, `unsafe`, Android `cfg`, atau fitur `no_std`;
+  produksi `stg-tl` tetap memakai `alloc`, bukan `std`.
+- [ ] Kompilasi, rustfmt, clippy, dan seluruh profil diverifikasi oleh batch CI
+  final; tidak ada hasil lokal yang diklaim.
+
+### 28.2 Kebenaran dan batas masukan
+
+- [x] Pencarian nama eksak menolak duplikat dengan `UnsupportedType` alih-alih
+  kembali ke fallback yang dapat memilih constructor lain.
+- [x] `resolve_bare_constructor` menolak constructor fungsi pada jalur bare Type;
+  pencocokan hasil abstrak tetap mensyaratkan tepat satu constructor Type.
+- [x] Uji `%FutureSalt` memeriksa penulisan body tanpa ID dan pembacaan ulang.
+  Uji `%IpPort` memeriksa penulisan dan pembacaan gagal dengan
+  `UnsupportedType`, termasuk bahwa pembacaan ambigu tidak mengonsumsi ID.
+- [x] Jalur baru tidak menambah alokasi atau aritmetika; batas kedalaman,
+  ukuran, dan rollback writer yang sudah ada tetap digunakan.
+
+### 28.3–28.4 Keamanan dan kebersihan
+
+- [x] Tidak ada rahasia, `unsafe`, `todo!`, `unimplemented!`, atau debug print
+  baru. Tidak ada dependensi atau berkas AGENT-UI yang berubah.
+- [x] Tidak ada perubahan pada batas vector/depth atau kebijakan fail-closed
+  constructor lain; review hanya menutup ambiguitas resolusi nama bare.
+
+### 28.5 Proses
+
+- [x] `docs/core-progress.md`, `docs/tl-gen.md`, dan Status Board #2 diperbarui
+  pada batas gelombang; PR #3 dicatat sebagai MERGED berdasarkan GitHub.
+- [x] Checkpoint memakai `[skip ci]`; pemicu CI dapat dilakukan melalui
+  `workflow_dispatch`. Tidak ada tag atau klaim live/device.
+- Run ID final dan hasil agregat dicatat di Status Board #2 setelah batch CI;
+  review statis ini tidak mengklaim keberhasilan remote.

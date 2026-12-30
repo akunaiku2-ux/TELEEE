@@ -126,15 +126,13 @@ profile builds are wired into `ci-core`.
 
 ## Verification limits and remaining G1 work
 
-Local checks for the Rust code checkpoint `59da125` are static only: delimiter
-review, TOML parsing, source inspection, and independent Python schema/ID
-calculations. No local `cargo`, `rustc`, or `rustfmt` execution is claimed. The
-code checkpoint passed remote core run `52697353406` (host `163088232578`, no_std
-`163088232254`, supply-chain `163088232591`) and Android run `52697353415` (job
-`163088232438`). A later documentation-only PR head is identified separately in
-PR #3 and Status Board #2; no older run is used as evidence for a new Rust change.
-PR #3 is merged; the later hardening draft is tracked separately until its new
-CI batch completes.
+The merged PR #3 source head `9f4bc55` passed remote core run `52712756269`
+(host `163138806108`, no_std `163138805942`, supply-chain `163138805607`) and
+Android run `52712766571` (job `163138830466`). Those results do not cover the
+subsequent bare-constructor hardening draft. The hardening checkpoint uses
+`[skip ci]`; verification is tracked separately in Status Board #2 with the exact
+consolidated core/Android run IDs. No result is claimed in this document, and no
+local `cargo`, `rustc`, or `rustfmt` execution is claimed.
 
 The parser/registry increment includes transitive closure and golden tests; the
 runtime consumes generated constructor identity and provides the descriptor-driven

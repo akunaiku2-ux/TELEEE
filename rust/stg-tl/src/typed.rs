@@ -2143,6 +2143,11 @@ mod tests {
             Err(TlError::UnsupportedType)
         );
         assert!(writer.as_slice().is_empty());
+
+        let id = constructor("ipPort").id.to_le_bytes();
+        let mut reader = Reader::new(&id);
+        assert_eq!(reader.read_value(&ambiguous), Err(TlError::UnsupportedType));
+        assert_eq!(reader.remaining(), id.len());
         Ok(())
     }
 
