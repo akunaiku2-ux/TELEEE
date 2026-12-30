@@ -9,16 +9,22 @@ package io.github.akunaiku2ux.teleee.core
  * from BAB 2.2 — they are never faked as success (UI-HC-07/UI-HC-08).
  */
 /** Phone number input for login start (normalized by the UI layer first). */
-data class PhoneInput(val e164: String)
+data class PhoneInput(val e164: String) {
+    override fun toString(): String = "PhoneInput(REDACTED)"
+}
 
 /**
  * Opaque login challenge issued by the engine for one login attempt.
  * Never logged and never persisted by the UI (handoff-map §3).
  */
-data class LoginChallenge(val id: String)
+data class LoginChallenge(val id: String) {
+    override fun toString(): String = "LoginChallenge(REDACTED)"
+}
 
 /** One-time login code entered by the user. Never logged. */
-data class CodeInput(val code: String)
+data class CodeInput(val code: String) {
+    override fun toString(): String = "CodeInput(REDACTED)"
+}
 
 /**
  * Login secret input. [toString] is redacted so accidental logging can
@@ -34,7 +40,9 @@ class SecretInput(private val value: String) {
  * QR login challenge: render [loginUrl] (e.g. as QR code), count down
  * [expiresInSeconds], and restart the flow to refresh or cancel.
  */
-data class QrChallenge(val loginUrl: String, val expiresInSeconds: Int)
+data class QrChallenge(val loginUrl: String, val expiresInSeconds: Int) {
+    override fun toString(): String = "QrChallenge(REDACTED)"
+}
 
 sealed interface LoginResultUi {
     /** Engine requires the 2FA password next, on the SAME challenge. */
