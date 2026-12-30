@@ -154,35 +154,59 @@ jobs:
         id: gradle_test
         continue-on-error: true
         working-directory: app-android
-        run: ./gradlew :app:testDebugUnitTest --continue --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-test.log"
 
       - name: Gradle lint (debug)
         id: gradle_lint
         continue-on-error: true
         working-directory: app-android
-        run: ./gradlew :app:lintDebug --continue --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew :app:lintDebug --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-lint.log"
 
-      - name: Gradle assemble (debug and release)
+      - name: Gradle assemble (debug)
+        id: gradle_assemble_debug
+        continue-on-error: true
+        working-directory: app-android
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleDebug --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-assemble-debug.log"
+
+      - name: Gradle assemble (release)
         id: gradle_assemble
         continue-on-error: true
         working-directory: app-android
-        run: ./gradlew :app:assembleDebug :app:assembleRelease --continue --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleRelease --continue --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/gradle-assemble-release.log"
 
-      - name: Publish failure evidence to step summary
+      - name: Publish failure evidence (annotations + summary)
         if: always()
         continue-on-error: true
+        env:
+          TEST_OUTCOME: ${{ steps.gradle_test.outcome }}
+          LINT_OUTCOME: ${{ steps.gradle_lint.outcome }}
+          ASM_DEBUG_OUTCOME: ${{ steps.gradle_assemble_debug.outcome }}
+          ASM_RELEASE_OUTCOME: ${{ steps.gradle_assemble.outcome }}
         run: |
-          {
-            echo "### Gradle evidence"
-            echo "test=${{ steps.gradle_test.outcome }} lint=${{ steps.gradle_lint.outcome }} assemble=${{ steps.gradle_assemble.outcome }}"
-            find app-android/app/build/reports -type f | head -40 || true
-            for f in $(find app-android/app/build/reports -name 'lint-results-*.txt' 2>/dev/null | head -2); do
-              echo "#### $f"; tail -n 120 "$f" || true
-            done
-            for f in $(find app-android/app/build/test-results -name '*.txt' 2>/dev/null | head -5); do
-              echo "#### $f"; tail -n 80 "$f" || true
-            done
-          } >> "$GITHUB_STEP_SUMMARY" || true
+          emit() { printf '%s\n' "$*" >> "$GITHUB_STEP_SUMMARY"; printf '::error title=CI evidence::%s\n' "$(printf '%s' "$*" | tr '\n' ' ' | tr '%' '#')"; }
+          emit "outcomes test=$TEST_OUTCOME lint=$LINT_OUTCOME assembleDebug=$ASM_DEBUG_OUTCOME assembleRelease=$ASM_RELEASE_OUTCOME"
+          GEN="$(find app-android/app/build/generated/source/uniffi -name '*.kt' -print -quit)"
+          emit "generated bindings file: $GEN"
+          if [ -n "$GEN" ]; then
+            grep -E "^package |sealed class|class Stg|fun (initialize|shutdown|state|versionInfo|selfCheck)" "$GEN" | head -25 | while IFS= read -r line; do emit "binding: $line"; done
+          fi
+          for log in "$GITHUB_WORKSPACE"/gradle-*.log; do
+            [ -f "$log" ] || continue
+            grep -E "^e: |error:|FAILED|What went wrong" "$log" | head -12 | while IFS= read -r line; do emit "$(basename "$log"): $line"; done
+          done
+          find app-android/app/build/reports app-android/app/build/test-results -type f 2>/dev/null | head -30 | while IFS= read -r line; do emit "artifact-file: $line"; done
+          for f in $(find app-android/app/build/reports -name 'lint-results-*.txt' 2>/dev/null | head -1) $(find app-android/app/build/test-results -name '*.txt' 2>/dev/null | head -3); do
+            [ -f "$f" ] || continue
+            tail -n 15 "$f" | while IFS= read -r line; do emit "$(basename "$f"): $line"; done
+          done
 
       - name: Merged-manifest permission gate
         id: merged_gate
@@ -304,7 +328,7 @@ jobs:
         if: always()
         run: |
           failed=0
-          echo "android_setup=${{ steps.android_setup.outcome }} android_toolchain=${{ steps.android_toolchain.outcome }} gradle_wrapper=${{ steps.gradle_wrapper.outcome }} ffi_build=${{ steps.ffi_build.outcome }} static_gates=${{ steps.static_gates.outcome }} signing_setup=${{ steps.signing_setup.outcome }} gradle_test=${{ steps.gradle_test.outcome }} gradle_lint=${{ steps.gradle_lint.outcome }} gradle_assemble=${{ steps.gradle_assemble.outcome }} upload_apk=${{ steps.upload_apk.outcome }}" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "android_setup=${{ steps.android_setup.outcome }} android_toolchain=${{ steps.android_toolchain.outcome }} gradle_wrapper=${{ steps.gradle_wrapper.outcome }} ffi_build=${{ steps.ffi_build.outcome }} static_gates=${{ steps.static_gates.outcome }} signing_setup=${{ steps.signing_setup.outcome }} gradle_test=${{ steps.gradle_test.outcome }} gradle_lint=${{ steps.gradle_lint.outcome }} gradle_assemble_debug=${{ steps.gradle_assemble_debug.outcome }} gradle_assemble=${{ steps.gradle_assemble.outcome }} upload_apk=${{ steps.upload_apk.outcome }}" | tee -a "$GITHUB_STEP_SUMMARY"
           for outcome in \
             "${{ steps.android_setup.outcome }}" \
             "${{ steps.android_toolchain.outcome }}" \
@@ -314,6 +338,7 @@ jobs:
             "${{ steps.signing_setup.outcome }}" \
             "${{ steps.gradle_test.outcome }}" \
             "${{ steps.gradle_lint.outcome }}" \
+            "${{ steps.gradle_assemble_debug.outcome }}" \
             "${{ steps.gradle_assemble.outcome }}"; do
             if [ "$outcome" != "success" ]; then
               echo "FAILED step outcome: $outcome"
