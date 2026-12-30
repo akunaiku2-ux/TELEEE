@@ -79,7 +79,8 @@ A local edit is never evidence of a passing build; only GitHub Actions runs coun
 | G0 | #19 (jna-direct) | `52762506244` | test/asmDebug/asmRelease success again; lint 4 errors left: KeystoreManager StrongBox NewApi(28), UniFFI-generated Cleaner NewApi(33) x3, SettingsScreen NonObservableLocale. |
 | G0 | #20 (lint-fixes) | `52765187308` | StrongBox + locale lint errors FIXED. UniFFI Cleaner NewApi remains: lint.xml ignore path regex did not match (lint paths are globs). |
 | G0 | #21 (lint-glob) | `52767372490` | **test/lint/asmDebug/asmRelease all success**; APK uploaded; job still failure => Aggregate failed on a post-evidence step outcome (merged/sign/verify) hidden by continue-on-error conclusions. |
-| G0 | #22 (instrument) | triggered after `94ef83d` | named ::error:: annotations in merged/sign/verify/aggregate to identify the failing post-evidence step |
+| G0 | #23 (merged-gate) | `52769653295` (#22) | VERIFY PASS (signature/ABI/16KiB/zipalign all green), CI-SIGN PASS; sole failure: **merged_gate** rejects real merged manifest (permission outside allowlist — gate output now annotated). |
+| G0 | #24 (merged-gate-read) | triggered after `2299804` | merged-gate stdout emitted as annotations to name the offending permission |
 
 Root-cause note (run #5 evidence): the Gradle steps never executed —
 exit 127 (command not found) in all four, zero report files, no APK.

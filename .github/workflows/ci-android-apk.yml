@@ -248,7 +248,8 @@ jobs:
             exit 1
           fi
           echo "Merged manifest: $MERGED" >> "$GITHUB_STEP_SUMMARY"
-          python3 app-android/tools/check_gates.py app-android --merged-manifest "$MERGED" || { echo "::error::MERGED-GATE FAILED manifest=$MERGED"; exit 1; }
+          python3 app-android/tools/check_gates.py app-android --merged-manifest "$MERGED" > "$GITHUB_WORKSPACE/merged-gate.out" 2>&1 || { echo "::error::MERGED-GATE FAILED manifest=$MERGED"; while IFS= read -r line; do printf '::error::%s\n' "$(printf '%s' "$line" | tr '%' '#')"; done < "$GITHUB_WORKSPACE/merged-gate.out"; exit 1; }
+          cat "$GITHUB_WORKSPACE/merged-gate.out"
           echo "::notice::MERGED-GATE PASS"
 
       - name: Sign CI release APK with a throwaway key when no release secret exists
