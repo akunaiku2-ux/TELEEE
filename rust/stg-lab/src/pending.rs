@@ -9,8 +9,8 @@ use core::fmt;
 use std::sync::{Mutex, MutexGuard};
 
 use stg_store_api::{
-    AccountScope, MAX_PENDING_REQUEST_BYTES, PendingRequestKey, PendingRequestRecord,
-    PendingRequestStore, StoreError,
+    AccountScope, MAX_PENDING_REQUEST_BYTES, MAX_PENDING_REQUEST_PAGE, PendingRequestEntry,
+    PendingRequestKey, PendingRequestPage, PendingRequestRecord, PendingRequestStore, StoreError,
 };
 use zeroize::Zeroizing;
 
@@ -93,7 +93,50 @@ fn next_version(version: u64) -> Result<u64, StoreError> {
     version.checked_add(1).ok_or(StoreError::Backend)
 }
 
+fn copy_record(entry: &LabPendingEntry) -> Result<PendingRequestRecord, StoreError> {
+    let mut bytes = Vec::new();
+    bytes
+        .try_reserve_exact(entry.encrypted.len())
+        .map_err(|_| StoreError::Backend)?;
+    bytes.extend_from_slice(entry.encrypted.as_slice());
+    PendingRequestRecord::new(entry.version, bytes)
+}
+
 impl PendingRequestStore for LabPendingRequestStore {
+    fn list_pending_requests(
+        &self,
+        scope: &AccountScope,
+        after: Option<PendingRequestKey>,
+        limit: usize,
+    ) -> Result<PendingRequestPage, StoreError> {
+        if limit == 0 || limit > MAX_PENDING_REQUEST_PAGE {
+            return Err(StoreError::InvalidArgument);
+        }
+        let entries = self.lock()?;
+        let mut matching = Vec::new();
+        for entry in entries.iter().filter(|entry| {
+            entry.scope == *scope && after.is_none_or(|cursor| entry.key > cursor)
+        }) {
+            matching.try_reserve(1).map_err(|_| StoreError::Backend)?;
+            matching.push(entry);
+        }
+        matching.sort_by_key(|entry| entry.key);
+        let take = limit.min(matching.len());
+        let mut page_entries = Vec::new();
+        page_entries
+            .try_reserve_exact(take)
+            .map_err(|_| StoreError::Backend)?;
+        for entry in matching.iter().take(take) {
+            page_entries.push(PendingRequestEntry::new(entry.key, copy_record(entry)?));
+        }
+        let next_after = if take > 0 && matching.len() > take {
+            matching.get(take - 1).map(|entry| entry.key)
+        } else {
+            None
+        };
+        PendingRequestPage::new(page_entries, next_after)
+    }
+
     fn load_pending_request(
         &self,
         scope: &AccountScope,
@@ -106,12 +149,7 @@ impl PendingRequestStore for LabPendingRequestStore {
         else {
             return Ok(None);
         };
-        let mut bytes = Vec::new();
-        bytes
-            .try_reserve_exact(entry.encrypted.len())
-            .map_err(|_| StoreError::Backend)?;
-        bytes.extend_from_slice(entry.encrypted.as_slice());
-        PendingRequestRecord::new(entry.version, bytes).map(Some)
+        copy_record(entry).map(Some)
     }
 
     fn create_pending_request(
@@ -234,6 +272,41 @@ mod tests {
         assert_eq!(
             store.create_pending_request(&first, key(1, 1), b"other"),
             Err(StoreError::Conflict)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn list_pages_are_ordered_scoped_and_exclusive() -> Result<(), StoreError> {
+        let store = LabPendingRequestStore::new();
+        let scope = scope(5);
+        for (session, request) in [(2, 1), (1, 2), (1, 1), (1, 3)] {
+            store.create_pending_request(&scope, key(session, request), b"value")?;
+        }
+        store.create_pending_request(&scope(6), key(1, 1), b"other-scope")?;
+
+        let first = store.list_pending_requests(&scope, None, 2)?;
+        assert_eq!(first.entries().len(), 2);
+        assert_eq!(first.entries()[0].key(), key(1, 1));
+        assert_eq!(first.entries()[1].key(), key(1, 2));
+        assert_eq!(first.next_after(), Some(key(1, 2)));
+
+        let second = store.list_pending_requests(&scope, first.next_after(), 2)?;
+        assert_eq!(second.entries().len(), 2);
+        assert_eq!(second.entries()[0].key(), key(1, 3));
+        assert_eq!(second.entries()[1].key(), key(2, 1));
+        assert_eq!(second.next_after(), None);
+
+        let exhausted = store.list_pending_requests(&scope, Some(key(2, 1)), 2)?;
+        assert!(exhausted.entries().is_empty());
+        assert_eq!(exhausted.next_after(), None);
+        assert_eq!(
+            store.list_pending_requests(&scope, None, 0),
+            Err(StoreError::InvalidArgument)
+        );
+        assert_eq!(
+            store.list_pending_requests(&scope, None, MAX_PENDING_REQUEST_PAGE + 1),
+            Err(StoreError::InvalidArgument)
         );
         Ok(())
     }

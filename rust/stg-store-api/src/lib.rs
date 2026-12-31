@@ -89,6 +89,8 @@ pub const MAX_PENDING_REQUEST_BYTES: usize = 1024 * 1024;
 /// Protocol-side upper bound for retained pending requests. Adapters may impose
 /// a lower explicit capacity, but must never exceed this bound.
 pub const MAX_PENDING_REQUESTS: usize = 1_024;
+/// Maximum number of entries returned by one pending-request list operation.
+pub const MAX_PENDING_REQUEST_PAGE: usize = 256;
 
 /// Caller-owned request identifier. Zero is reserved and cannot be stored.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -180,6 +182,69 @@ impl fmt::Debug for PendingRequestRecord {
     }
 }
 
+/// One key and its owned encrypted record in a pending-request page.
+#[derive(Debug, Eq, PartialEq)]
+pub struct PendingRequestEntry {
+    key: PendingRequestKey,
+    record: PendingRequestRecord,
+}
+
+impl PendingRequestEntry {
+    pub fn new(key: PendingRequestKey, record: PendingRequestRecord) -> Self {
+        Self { key, record }
+    }
+
+    pub const fn key(&self) -> PendingRequestKey {
+        self.key
+    }
+
+    pub const fn record(&self) -> &PendingRequestRecord {
+        &self.record
+    }
+
+    pub fn into_record(self) -> PendingRequestRecord {
+        self.record
+    }
+}
+
+/// A bounded page of pending requests. `next_after` is the last returned key
+/// when another page exists, and `None` at the end of the result set.
+#[derive(Debug, Eq, PartialEq)]
+pub struct PendingRequestPage {
+    entries: Vec<PendingRequestEntry>,
+    next_after: Option<PendingRequestKey>,
+}
+
+impl PendingRequestPage {
+    pub fn new(
+        entries: Vec<PendingRequestEntry>,
+        next_after: Option<PendingRequestKey>,
+    ) -> Result<Self, StoreError> {
+        if entries.len() > MAX_PENDING_REQUEST_PAGE
+            || (entries.is_empty() && next_after.is_some())
+            || (next_after.is_some() && entries.last().map(|entry| entry.key) != next_after)
+        {
+            return Err(StoreError::InvalidArgument);
+        }
+        Ok(Self {
+            entries,
+            next_after,
+        })
+    }
+
+    pub fn entries(&self) -> &[PendingRequestEntry] {
+        &self.entries
+    }
+
+    pub const fn next_after(&self) -> Option<PendingRequestKey> {
+        self.next_after
+    }
+
+    pub fn into_entries(self) -> Vec<PendingRequestEntry> {
+        self.entries
+    }
+}
+
 /// Storage contract for opaque, caller-encrypted pending-request state.
 ///
 /// This trait defines boundaries only. It does not serialize request bodies,
@@ -191,6 +256,17 @@ impl fmt::Debug for PendingRequestRecord {
 /// version, preventing a stale writer from overwriting or deleting a newer
 /// request.
 pub trait PendingRequestStore {
+    /// Lists one scope in deterministic `(session_id, request_id)` order.
+    /// `after` is an exclusive cursor and `limit` must be in `1..=256`.
+    /// `next_after` is present exactly when more entries remain; pass it as
+    /// `after` to retrieve the next page without duplicates or omissions.
+    fn list_pending_requests(
+        &self,
+        scope: &AccountScope,
+        after: Option<PendingRequestKey>,
+        limit: usize,
+    ) -> Result<PendingRequestPage, StoreError>;
+
     fn load_pending_request(
         &self,
         scope: &AccountScope,
@@ -366,6 +442,28 @@ mod tests {
         assert_eq!(
             PendingRequestRecord::new(1, vec![0; MAX_PENDING_REQUEST_BYTES + 1]),
             Err(StoreError::InvalidArgument)
+        );
+    }
+
+    #[test]
+    fn pending_page_validates_cursor_and_redacts_records() {
+        let request_id = PendingRequestId::new(1).unwrap();
+        let key = PendingRequestKey::new(7, request_id).unwrap();
+        let record = PendingRequestRecord::new(1, b"page-secret".to_vec()).unwrap();
+        let page = PendingRequestPage::new(vec![PendingRequestEntry::new(key, record)], Some(key))
+            .unwrap();
+        assert_eq!(page.entries().len(), 1);
+        assert_eq!(page.next_after(), Some(key));
+        assert!(!format!("{page:?}").contains("page-secret"));
+        assert_eq!(
+            PendingRequestPage::new(Vec::new(), Some(key)),
+            Err(StoreError::InvalidArgument)
+        );
+        assert!(
+            PendingRequestPage::new(Vec::new(), None)
+                .unwrap()
+                .entries()
+                .is_empty()
         );
     }
 
