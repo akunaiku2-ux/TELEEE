@@ -1,6 +1,6 @@
 # ADR-0033: Sans-I/O session owner
 
-- Status: **G1 CODE CHECKPOINT — code, deterministic tests, documentation, and BAB 28 static review written; remote exact-head CI is pending. Not live-verified, not G1 complete, and not released.**
+- Status: **G1 CODE CHECKPOINT — CI PASSED on repair code head `cf47ce549c5eed061dfdd85527a2484735f2fc60` (core `52980686891`, FFI `52980690266`, APK `52980759993`). Documentation-only `[skip ci]` checkpoint follows; not live-verified, not G1 complete, and not released.**
 - Tanggal: 2026-12-29 UTC.
 - Scope: `rust/stg-wire/src/session.rs`, the small metadata/nanosecond receive additions in `record.rs` and `message_id.rs`, the `session` export, and deterministic tests. No `stg-lab`, `stg-net`, `stg-probe`, `stg-core`, `stg-ffi`, workflow, schema, dependency, or lockfile change is included.
 
@@ -37,7 +37,9 @@ Gotd adalah referensi perilaku, bukan wrapper Telegram, bukti live, atau otorisa
 
 Test di `session.rs` mencakup vektor client gotd, server time sebagai input outgoing, atomic counter failure, clock yang belum diinisialisasi, yield server mock, bootstrap verified record, duplikat dan repair ACK, exception service ACK, unknown/unverified constructor tanpa mutasi, metadata invalid tanpa bootstrap, record terlalu tua, reordered unseen ID, batas replay 1.001 ID, serta threshold count/waktu ACK. Test record menambahkan boundary fraksi detik yang membuktikan jalur nanodetik tidak sama dengan wrapper detik.
 
-Formatter WASM telah mem-parsing source dan `git diff --check` adalah static check. Tidak ada local Cargo/Rustc build, test, Clippy, Android cross-build, atau live probe yang dijalankan. Batch awal `52980088186` gagal pada core karena tiga defect compile yang didiagnosis dari anotasi remote; FFI/APK awal sukses. Repair head memperbaiki import test-only, derive `Copy`, dan shadowing `seqno` tanpa mengubah protocol behavior, lalu memerlukan batch exact-head baru. Hasil repair belum diklaim pada checkpoint ini.
+Formatter WASM telah mem-parsing source dan `git diff --check` adalah static check. Tidak ada local Cargo/Rustc build, test, Clippy, Android cross-build, atau live probe yang dijalankan. Batch awal `52980088186` gagal pada core karena tiga defect compile yang didiagnosis dari anotasi remote; FFI/APK awal sukses. Repair head memperbaiki import test-only, derive `Copy`, dan shadowing `seqno` tanpa mengubah protocol behavior.
+
+Repair code head `cf47ce549c5eed061dfdd85527a2484735f2fc60` mempunyai batch exact-head **SUCCESS**: `ci-core` `52980686891` (host `164038835531`, supply-chain `164038835071`, no_std `164038835633`), `ci-android-ffi` `52980690266` (job `164038845961`), dan `ci-android-apk` `52980759993` (job `164039077790`). APK tetap mempunyai annotation failure-level `CI-EVIDENCE` serta Node.js deprecation warnings meskipun agregat SUCCESS; caveat tersebut tidak dianggap clean evidence review. Run APK `52980694219` dan `52980711264` adalah dispatch/cancel history dan bukan evidence. Checkpoint dokumentasi-only berikutnya menggunakan `[skip ci]`; hasil repair head tidak diwariskan sebagai hasil SHA dokumentasi. PR #36/Status Board #2 mencatat evidence head dokumentasi final.
 
 ## Gerbang yang tetap terbuka
 

@@ -1,6 +1,6 @@
 # Self-review BAB 28 — Sans-I/O session owner (non-live)
 
-**Status: static review complete; remote exact-head CI pending. Not G1 complete, live-verified, physical-device verified, released, or `core-wave1-ready`.**
+**Status: static review complete; CI PASSED on repair code head `cf47ce549c5eed061dfdd85527a2484735f2fc60`. Documentation-only checkpoint follows. Not G1 complete, live-verified, physical-device verified, released, or `core-wave1-ready`.**
 
 Date: 2026-12-29 UTC. Branch: `arena/1214e927-teleee`.
 This review covers `rust/stg-wire/src/session.rs`, the metadata/nanosecond additions in
@@ -32,7 +32,7 @@ unchanged, and no `stg-wire` dependency was added to Lab.
 No local Cargo/Rustc compilation, Clippy, Android cross-compilation, physical-device
 test, or live Test DC probe was run. WASM rustfmt was used only as a parser/formatter
 editing aid; `git diff --check` is static evidence. Remote exact-head CI is required
-before any CI PASSED claim.
+before any CI PASSED claim for the relevant SHA.
 
 ## BAB 28.2 — correctness review
 
@@ -101,8 +101,9 @@ identified three source defects: a test-only `NANOS_PER_SECOND` import in produc
 an invalid `Copy` derive on `SessionReceive` (its ACK batch contains a `Vec`), and a
 `seqno` shadowing error in outgoing state assignment. The repair moves the test import,
 removes only the invalid derive, and keeps separate `seqno_state`/`seqno` bindings.
-No protocol behavior was changed by these compile repairs. This repair head again requires
-one consolidated remote CI batch; the failed run is history, not success evidence.
+No protocol behavior was changed by these compile repairs. The repair head then received
+one consolidated remote CI batch; its results are recorded in BAB 28.5. The failed initial
+run is history, not success evidence.
 
 ## BAB 28.5 — process and next batch
 
@@ -111,10 +112,19 @@ written before the consolidated remote CI batch. The final source was parsed/for
 with WASM rustfmt and checked with `git diff --check`; these are not Rust compilation or
 test evidence.
 
-Remote CI result: **pending at this checkpoint**. After the exact code head is pushed,
-one consolidated `ci-core`, `ci-android-ffi`, and `ci-android-apk` batch must be recorded
-with full run/job IDs and any annotation caveats. A later documentation-only `[skip ci]`
-checkpoint does not inherit a result for its own SHA.
+Repair code head `cf47ce549c5eed061dfdd85527a2484735f2fc60` has this remote evidence:
+
+| workflow | run | result |
+|---|---:|---|
+| `ci-core` | `52980686891` | SUCCESS (host `164038835531`, supply-chain `164038835071`, no_std `164038835633`) |
+| `ci-android-ffi` | `52980690266` | SUCCESS (job `164038845961`) |
+| `ci-android-apk` | `52980759993` | SUCCESS (job `164039077790`; `CI-EVIDENCE` annotation caveat retained) |
+
+The initial head `26b0048…` failed core compilation; its failed run is repair history.
+APK runs `52980694219` and `52980711264` were cancelled dispatch attempts and are not
+evidence. The following documentation-only `[skip ci]` checkpoint does not inherit a
+result for its own SHA; final documentation-head evidence is tracked in PR #36 and
+Status Board #2.
 
 Live Test DC still requires `STG_TEST_DC_ONLY=1` plus separate explicit approval.
 Physical-device, release, G1 completion, and `core-wave1-ready` remain unestablished.
