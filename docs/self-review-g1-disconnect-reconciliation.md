@@ -1,6 +1,6 @@
 # Self-review BAB 28.8 — bounded disconnect reconciliation planner (non-live)
 
-**Status: planner, deterministic tests, ADR-0035, and this static review written. Remote exact-head CI is pending at this source checkpoint. Not G1 complete, live-verified, physical-device verified, released, merged, or `core-wave1-ready`.**
+**Status: planner, deterministic tests, ADR-0035, and this static review written. Source head `73e1fc9942255eed797685accaf424d743e9f3ef` has exact-head remote CI SUCCESS; final documentation-head evidence is tracked separately in PR #44. Not G1 complete, live-verified, physical-device verified, released, merged, or `core-wave1-ready`.**
 
 Date: 2026-12-29 UTC (session context; the ADR-0034 date audit remains open). Branch: `arena/1214e927-teleee`.
 This review covers `rust/stg-wire/src/reconcile.rs`, its export in `rust/stg-wire/src/lib.rs`, deterministic unit tests, ADR-0035, and related CORE progress/specification notes. The existing `request.rs` implementation is reused and is not rewritten here.
@@ -48,6 +48,8 @@ Static source checks performed before commit: WASM rustfmt parsed/formatted `rec
 
 Code, deterministic tests, ADR-0035, this BAB 28.8 static review, and progress/spec notes were written before the first remote CI batch for this increment. Checkpoint commits use `[skip ci]`; CI is triggered explicitly afterward. The number and IDs of runs must be recorded from the actual remote API after each batch; no result is inherited across SHA values.
 
-At this source checkpoint no remote run for the new planner has been triggered yet. After CI, the exact source/documentation heads and run IDs must be updated here and in ADR-0035/PR/Status Board. Live Test DC still requires `STG_TEST_DC_ONLY=1` plus separate explicit approval. Physical-device, release, server reconciliation, transport migration, end-to-end mock testing, and `core-wave1-ready` remain unestablished. Any future active-session PR merge requires a new explicit **Continue**.
+Source head `73e1fc9942255eed797685accaf424d743e9f3ef` has exact-head remote SUCCESS: `ci-core` run `53025070448` (host `164187427825`, no_std `164187427418`, deny/audit `164187427960`), `ci-android-ffi` run `53025070470` (job `164187428164`), and `ci-android-apk` run `53025070415` (job `164187426222`, with the `CI-EVIDENCE` annotation and existing UI/Node.js warning caveats). The final documentation-only head requires separate verification; its results are recorded in PR #44/Status Board #2 and are not inherited from the source head.
+
+Live Test DC still requires `STG_TEST_DC_ONLY=1` plus separate explicit approval. Physical-device, release, server reconciliation, transport migration, end-to-end mock testing, and `core-wave1-ready` remain unestablished. Any future active-session PR merge requires a new explicit **Continue**.
 
 Open audit items carried forward without closure: ADR-0034 date/static-review consistency, same-outcome reconciliation handling, operation mapping/`Other`, `SessionOwner` `seq_no` boundaries, durable pending-request/body storage boundaries, and ambiguous errors.

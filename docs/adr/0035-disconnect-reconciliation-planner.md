@@ -1,6 +1,6 @@
 # ADR-0035: Bounded disconnect reconciliation planner
 
-- Status: **G1 CODE CHECKPOINT — planner and deterministic tests written; static BAB 28 review written. Remote exact-head CI is pending at this source checkpoint. Not live-verified, not G1 complete, and not released.**
+- Status: **G1 CODE CHECKPOINT — source head `73e1fc9942255eed797685accaf424d743e9f3ef` has remote CI SUCCESS (core/FFI/APK). Final documentation-head evidence is tracked separately in PR #44. Not live-verified, not G1 complete, and not released.**
 - Tanggal: 2026-12-29 UTC (konteks sesi; audit tanggal checkpoint ADR-0034 tetap terbuka).
 - Scope: `rust/stg-wire/src/reconcile.rs`, the `reconcile` export in `rust/stg-wire/src/lib.rs`, deterministic unit tests, this ADR, `docs/self-review-g1-disconnect-reconciliation.md`, and CORE progress/specification notes. The existing `request.rs` tracker is reused without changing its merged implementation. No dependency, lockfile, workflow, schema, `stg-net`, Lab/probe/core/FFI, Android, or UI-owned path is changed by this increment.
 
@@ -43,4 +43,10 @@ Referensi konseptual tetap gotd pin `fa000d40b71cadc554e5129ba2612ab11d46d9ea` u
 
 Test mencakup: initial send untuk idempoten dan non-idempoten; resend idempoten tanpa authorization implisit; lookup sebelum retry non-idempoten; reuse stable `random_id`; `Found` versus `NotFound`; budget habis tetapi unreconciled write tetap direkonsiliasi; `Acked`; `WriteOperation::Other`; terminal records; session mismatch; invalid bounds; bounded/truncated plan; dan redaction `random_id` dari `Debug`. Formatter WASM telah mem-parsing/memformat source dan `git diff --check` adalah static check. Tidak ada local Cargo/Rustc build, test, Clippy, Android cross-build, physical-device test, atau live probe yang dijalankan.
 
-Remote exact-head CI untuk checkpoint sumber ini belum dijalankan pada saat ADR ini ditulis. Hasil batch harus dicatat dengan SHA dan run ID yang tepat; hasil dari head sebelumnya tidak diwariskan. Tidak ada live Test DC, physical-device, release, G1 completion, merge, tag, atau `core-wave1-ready` claim pada checkpoint ini.
+Source head `73e1fc9942255eed797685accaf424d743e9f3ef` memiliki:
+
+- `ci-core` run `53025070448` **SUCCESS**: host `164187427825`, no_std `164187427418`, deny/audit `164187427960`.
+- `ci-android-ffi` run `53025070470` **SUCCESS**: job `164187428164`.
+- `ci-android-apk` run `53025070415` **SUCCESS**: job `164187426222`; annotation `CI-EVIDENCE run=53025070415 test=success lint=success asmDebug=success asmRelease=success` tetap dicatat, beserta warning UI/Node.js yang ada. Agregat SUCCESS bukan review UI yang bersih.
+
+Head dokumentasi-only berikutnya diverifikasi secara terpisah dan hasilnya dicatat di PR #44/Status Board #2. Tidak ada hasil CI yang diwariskan lintas head. Tidak ada live Test DC, physical-device, release, G1 completion, merge, tag, atau `core-wave1-ready` claim pada checkpoint ini.
