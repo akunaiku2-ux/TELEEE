@@ -14,7 +14,6 @@ import io.github.akunaiku2ux.teleee.core.GalleryComposer
 import io.github.akunaiku2ux.teleee.core.SecretInput
 import io.github.akunaiku2ux.teleee.core.QrChallenge
 import io.github.akunaiku2ux.teleee.core.PhoneInput
-import io.github.akunaiku2ux.teleee.core.LoginResultUi
 import io.github.akunaiku2ux.teleee.core.LoginChallenge
 import io.github.akunaiku2ux.teleee.core.CodeInput
 import io.github.akunaiku2ux.teleee.core.DialogUi
@@ -241,24 +240,27 @@ class TeleeeViewModel(
     }
 
     // --- Auth wizard ------------------------------------------------------
+    // State transitions live in AuthReducer (pure, unit-tested, ADR 0114);
+    // this class only launches gateway calls and applies results. Busy
+    // snapshots and lab-log side effects are preserved exactly.
 
     fun setAuthPhone(value: String) {
-        _auth.value = _auth.value.copy(phone = value, error = null)
+        _auth.value = AuthReducer.phoneEdited(_auth.value, value)
     }
 
     fun resetAuth() {
-        _auth.value = AuthUi(phone = _auth.value.phone)
+        _auth.value = AuthReducer.reset(_auth.value)
     }
 
     fun sendLoginCode() {
         val current = _auth.value
         viewModelScope.launch {
-            _auth.value = current.copy(busy = true, error = null)
+            _auth.value = AuthReducer.beginBusy(current)
             gateway.startPhoneLogin(PhoneInput(current.phone)).onSuccess { challenge ->
-                _auth.value = _auth.value.copy(step = AuthStep.CODE, challenge = challenge, busy = false)
+                _auth.value = AuthReducer.codeSent(_auth.value, challenge)
                 addLabLog("auth.request_code -> sent")
             }.onFailure {
-                _auth.value = _auth.value.copy(busy = false, error = it as UiError)
+                _auth.value = AuthReducer.failed(_auth.value, it)
                 addLabLog("auth.request_code -> ${ErrorLocalizer.codeFor(it)}")
             }
         }
@@ -268,20 +270,15 @@ class TeleeeViewModel(
         val current = _auth.value
         val challenge = current.challenge
         if (challenge == null) {
-            _auth.value = current.copy(error = UiError.InvalidArgument)
+            _auth.value = AuthReducer.noChallenge(current)
             return
         }
         viewModelScope.launch {
-            _auth.value = _auth.value.copy(busy = true, error = null)
+            _auth.value = AuthReducer.beginBusy(current)
             gateway.verifyLoginCode(challenge, CodeInput(code)).onSuccess { result ->
-                _auth.value = when (result) {
-                    LoginResultUi.PasswordRequired ->
-                        _auth.value.copy(step = AuthStep.PASSWORD, needsPassword = true, busy = false)
-                    is LoginResultUi.Authenticated ->
-                        _auth.value.copy(step = AuthStep.DONE, busy = false)
-                }
+                _auth.value = AuthReducer.codeVerified(_auth.value, result)
             }.onFailure {
-                _auth.value = _auth.value.copy(busy = false, error = it as UiError)
+                _auth.value = AuthReducer.failed(_auth.value, it)
             }
         }
     }
@@ -289,46 +286,32 @@ class TeleeeViewModel(
     fun submitPassword(password: String) {
         val challenge = _auth.value.challenge
         if (challenge == null) {
-            _auth.value = _auth.value.copy(error = UiError.InvalidArgument)
+            _auth.value = AuthReducer.noChallenge(_auth.value)
             return
         }
         viewModelScope.launch {
-            _auth.value = _auth.value.copy(busy = true, error = null)
+            _auth.value = AuthReducer.beginBusy(_auth.value)
             gateway.submitLoginPassword(challenge, SecretInput(password)).onSuccess { result ->
-                _auth.value = when (result) {
-                    LoginResultUi.PasswordRequired ->
-                        _auth.value.copy(step = AuthStep.PASSWORD, busy = false, error = UiError.Internal("LOGIN_SEQUENCE"))
-                    is LoginResultUi.Authenticated ->
-                        _auth.value.copy(step = AuthStep.DONE, busy = false)
-                }
+                _auth.value = AuthReducer.passwordSubmitted(_auth.value, result)
             }.onFailure {
-                _auth.value = _auth.value.copy(busy = false, error = it as UiError)
+                _auth.value = AuthReducer.failed(_auth.value, it)
             }
         }
     }
 
     fun refreshQrToken() {
         viewModelScope.launch {
-            _auth.value = _auth.value.copy(busy = true, error = null)
+            _auth.value = AuthReducer.beginBusy(_auth.value)
             gateway.startQrLogin().onSuccess { qr ->
-                _auth.value = _auth.value.copy(
-                    qrChallenge = qr,
-                    qrCountdownSeconds = qr.expiresInSeconds.coerceAtLeast(1),
-                    busy = false,
-                )
+                _auth.value = AuthReducer.qrStarted(_auth.value, qr)
             }.onFailure {
-                _auth.value = _auth.value.copy(busy = false, error = it as UiError)
+                _auth.value = AuthReducer.failed(_auth.value, it)
             }
         }
     }
 
     fun tickQrCountdown() {
-        val current = _auth.value
-        if (current.qrCountdownSeconds > 0) {
-            _auth.value = current.copy(qrCountdownSeconds = current.qrCountdownSeconds - 1)
-        } else {
-            _auth.value = current.copy(qrChallenge = null)
-        }
+        _auth.value = AuthReducer.qrTick(_auth.value)
     }
 
     // --- Domain lists -----------------------------------------------------
