@@ -307,11 +307,18 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   fallback, second-boundary crossing, bootstrap/threshold/reset behavior, invalid
   types/times, and inclusive `[-300s,+30s]` boundaries. An independent Python model
   and WASM formatting passed; these are not Rust test or live-verification claims.
-- **Remote CI for this increment is pending.** No exact code head, CI PASSED, merge,
-  live Test DC, physical-device, release, G1 completion, or `core-wave1-ready` claim
-  is made by this checkpoint. Session/socket/DNS/auth-key/PFS/SRP, Lab/probe/core/FFI
-  integration, deterministic end-to-end mock/replay/ACK coverage, and live gates
-  remain open. Live Test DC requires `STG_TEST_DC_ONLY=1` plus explicit approval.
+- **Exact code head `281fefeead17738a2e90b0b4cb27b4613d3cb5d3` has CI PASSED:**
+  `ci-core` `52977304652` (host `164027652238`, supply-chain `164027652218`, no_std
+  `164027651953`), `ci-android-ffi` `52977304634` (job `164027650202`), and
+  `ci-android-apk` `52977304564` (job `164027652726`) are all **SUCCESS**. The APK
+  annotation caveat (`failure`-level `CI-EVIDENCE` plus Node.js warnings despite
+  aggregate SUCCESS) is retained. The following documentation-only `[skip ci]`
+  checkpoint does not infer a result for its SHA; final documentation-head evidence
+  is tracked in PR #35/Status Board #2. No merge, live Test DC, physical-device,
+  release, G1 completion, or `core-wave1-ready` claim is made by this checkpoint.
+  Session/socket/DNS/auth-key/PFS/SRP, Lab/probe/core/FFI integration, deterministic
+  end-to-end mock/replay/ACK coverage, and live gates remain open. Live Test DC
+  requires `STG_TEST_DC_ONLY=1` plus explicit approval.
 
 ## G2 — Storage, PQC, cloud drive, and synchronization
 

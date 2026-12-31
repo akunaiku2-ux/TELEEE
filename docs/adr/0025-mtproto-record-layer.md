@@ -158,6 +158,8 @@ record-layer asli, bukan implementasi validator terbaru.
 Perubahan ini tidak mengubah allocator client, constructor-specific `seq_no`, ACK
 batching, retransmit planner, atau aturan duplikat/ACK parity. Integrasi `ServerTime`
 dengan session owner dan syarat record yang sudah diverifikasi sebelum observasi
-bootstrap tetap terbuka. Code head ADR-0032 belum mempunyai CI PASSED pada saat
-addendum ditulis; live Test DC, physical-device, release, G1 completion, dan
-`core-wave1-ready` tetap tidak diklaim.
+bootstrap tetap terbuka. Code head ADR-0032
+`281fefeead17738a2e90b0b4cb27b4613d3cb5d3` telah mempunyai batch core/FFI/APK
+**SUCCESS** (`52977304652`, `52977304634`, `52977304564`); checkpoint dokumentasi-only
+berikutnya tidak mewarisi hasil tersebut untuk SHA-nya. Live Test DC, physical-device,
+release, G1 completion, dan `core-wave1-ready` tetap tidak diklaim.

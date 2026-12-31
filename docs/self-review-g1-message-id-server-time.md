@@ -1,6 +1,6 @@
 # Self-review BAB 28 — server msg_id and server time (non-live)
 
-**Status: implementation and documentation written; remote CI and final exact-head review pending. Not G1 complete, live-verified, physical-device verified, released, or `core-wave1-ready`.**
+**Status: CI PASSED for code head `281fefeead17738a2e90b0b4cb27b4613d3cb5d3`; documentation-only checkpoint follows. Not G1 complete, live-verified, physical-device verified, released, or `core-wave1-ready`.**
 
 Date: 2026-12-29 UTC. Branch: `arena/1214e927-teleee`.
 This review covers `rust/stg-wire/src/message_id.rs`, the small shared receive-time
@@ -52,9 +52,13 @@ test evidence. Remote CI must verify the eventual exact code head.
 - The new public functions are Sans-I/O and deterministic. Caller-provided time and
   jitter are the only inputs; no random source or clock trait is hidden.
 
-**Compilation/formatting evidence at this review:** WASM rustfmt successfully parsed
-and formatted `message_id.rs`, `record.rs`, and `lib.rs`; `git diff --check` passed.
-This does not establish type checking, Clippy, or test execution.
+**Compilation/formatting evidence:** WASM rustfmt successfully parsed and formatted
+`message_id.rs`, `record.rs`, and `lib.rs`; `git diff --check` passed as static checks.
+Remote exact-head CI on `281fefeead17738a2e90b0b4cb27b4613d3cb5d3` subsequently passed
+host fmt/Clippy `-D warnings`/workspace tests, supply-chain checks, pure no_std builds,
+Android FFI, and Android APK: core `52977304652`, FFI `52977304634`, APK `52977304564`.
+The APK annotation caveat remains recorded; these are remote CI results, not a local
+toolchain run.
 
 ## BAB 28.2 — correctness review
 
@@ -125,13 +129,17 @@ This does not establish type checking, Clippy, or test execution.
 
 Code, tests, ADR, self-review, and progress/spec documentation were written before
 the consolidated remote CI batch. The final source was formatted and statically
-checked before commit. The exact code head and run IDs are intentionally not claimed
-here until that batch completes.
+checked before commit. Exact code head `281fefeead17738a2e90b0b4cb27b4613d3cb5d3`
+has this remote evidence:
 
-Next process gates: inspect the staged diff and commit message, use `[skip ci]` for
-the code checkpoint as required by the repository process, push the current feature
-branch only, open/update the PR, and run one consolidated core/FFI/APK batch for the
-repair head. Any later merge requires explicit **Continue**. Documentation-only
-checkpoints must not inherit CI results from an earlier code SHA. Live Test DC still
-requires `STG_TEST_DC_ONLY=1` plus separate explicit approval; physical-device,
-release, G1 completion, and `core-wave1-ready` remain unestablished.
+| workflow | run | result |
+|---|---:|---|
+| `ci-core` | `52977304652` | SUCCESS (host `164027652238`, supply-chain `164027652218`, no_std `164027651953`) |
+| `ci-android-ffi` | `52977304634` | SUCCESS (job `164027650202`) |
+| `ci-android-apk` | `52977304564` | SUCCESS (job `164027652726`; annotation caveat retained) |
+
+The following documentation-only checkpoint uses `[skip ci]`; it does not inherit
+these results for its own SHA. Final documentation-head evidence is tracked in PR
+#35 and Status Board #2. Any later merge requires explicit **Continue**. Live Test
+DC still requires `STG_TEST_DC_ONLY=1` plus separate explicit approval;
+physical-device, release, G1 completion, and `core-wave1-ready` remain unestablished.

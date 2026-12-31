@@ -1,6 +1,6 @@
 # ADR-0032: Server message identifiers and synchronized server time
 
-- Status: **IMPLEMENTATION WRITTEN — remote CI and BAB 28 final review pending; not live-verified, not G1 complete, and not released.**
+- Status: **CI PASSED pada code head `281fefeead17738a2e90b0b4cb27b4613d3cb5d3` (core `52977304652`, FFI `52977304634`, APK `52977304564`). Checkpoint dokumentasi-only berikutnya; not live-verified, not G1 complete, and not released.**
 - Tanggal: 2026-12-29 UTC.
 - Scope: `rust/stg-wire/src/message_id.rs`, the shared receive-time call in
   `rust/stg-wire/src/record.rs`, deterministic tests, and this documentation.
@@ -93,9 +93,16 @@ stream tidak saling menimpa monotonic counter.
 - Formatter WASM (`@dprint/rustfmt`) berhasil mem-parsing/memformat source dan
   `git diff --check` bersih. Ini hanya pemeriksaan statis. Tidak ada Cargo/Rustc
   lokal, Clippy lokal, Android build, atau live probe yang dijalankan.
-- Remote CI untuk code head baru belum dijalankan pada saat ADR ini ditulis. Hasil
-  exact-head akan dicatat setelah batch; tidak ada CI PASSED, merge, release, G1
-  completion, physical-device, atau `core-wave1-ready` claim saat ini.
+- Remote CI pada code head `281fefeead17738a2e90b0b4cb27b4613d3cb5d3` adalah
+  **SUCCESS**: `ci-core` `52977304652` (host `164027652238`, supply-chain
+  `164027652218`, no_std `164027651953`), `ci-android-ffi` `52977304634` (job
+  `164027650202`), dan `ci-android-apk` `52977304564` (job `164027652726`).
+  APK tetap mempunyai annotation failure-level `CI-EVIDENCE` serta warning Node.js
+  meskipun agregat SUCCESS; caveat tersebut tidak dianggap evidence review yang bersih.
+- Checkpoint dokumentasi-only berikutnya menggunakan `[skip ci]`; tidak ada hasil CI
+  yang diinferensikan untuk SHA dokumentasi. Bukti exact-head dokumentasi dicatat di
+  PR #35/Status Board. Merge, release, G1 completion, physical-device, dan
+  `core-wave1-ready` tetap tidak diklaim oleh code-head CI ini.
 
 ## Gerbang yang tetap terbuka
 
