@@ -91,7 +91,9 @@
     <string name="auth_forgot_body">Password recovery goes through the official Telegram app and its recovery email flow. This app cannot reset it for you.</string>
     <string name="auth_qr_title">Sign in by QR</string>
     <string name="auth_qr_hint">In Telegram on another device: Settings → Devices → Link desktop device, then scan this code.</string>
-    <string name="auth_qr_refresh">New code</string>
+        <string name="auth_qr_placeholder">—</string>
+    <string name="auth_qr_code_desc">QR code for login</string>
+<string name="auth_qr_refresh">New code</string>
     <string name="auth_qr_expires_in">Code expires in %1$d s</string>
     <string name="auth_login_again">Sign in again</string>
     <string name="auth_done_title">Signed in</string>
