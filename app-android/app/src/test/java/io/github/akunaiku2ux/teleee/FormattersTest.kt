@@ -57,4 +57,37 @@ class FormattersTest {
         assertFalse(Validators.isLocalOrPrivateHost("https://172.32.1.1/file"))
         assertFalse(Validators.isLocalOrPrivateHost("https://example.com/file.bin"))
     }
+
+    @Test
+    fun localOrPrivateHost_encodedAndEdgeForms() {
+        // Cloud-metadata link-local and other non-public IPv4 ranges.
+        assertTrue(Validators.isLocalOrPrivateHost("http://169.254.169.254/latest/meta-data/"))
+        assertTrue(Validators.isLocalOrPrivateHost("http://100.64.0.1/file"))
+        assertFalse(Validators.isLocalOrPrivateHost("http://100.128.0.1/file"))
+        assertTrue(Validators.isLocalOrPrivateHost("http://0.1.2.3/file"))
+        // inet_aton encodings of 127.0.0.1 / 192.168.0.1.
+        assertTrue(Validators.isLocalOrPrivateHost("http://2130706433/file"))
+        assertTrue(Validators.isLocalOrPrivateHost("http://0x7f000001/file"))
+        assertTrue(Validators.isLocalOrPrivateHost("http://0177.0.0.1/file"))
+        assertTrue(Validators.isLocalOrPrivateHost("http://127.1/file"))
+        assertTrue(Validators.isLocalOrPrivateHost("http://3232235521/file"))
+        // Encoded PUBLIC address stays allowed by this guard.
+        assertFalse(Validators.isLocalOrPrivateHost("http://134744072/file")) // 8.8.8.8
+        // Trailing dot, case, mDNS/localhost suffixes, userinfo trick.
+        assertTrue(Validators.isLocalOrPrivateHost("http://localhost./file"))
+        assertTrue(Validators.isLocalOrPrivateHost("HTTP://LOCALHOST/file"))
+        assertTrue(Validators.isLocalOrPrivateHost("http://printer.local/file"))
+        assertTrue(Validators.isLocalOrPrivateHost("http://app.localhost/file"))
+        assertTrue(Validators.isLocalOrPrivateHost("https://example.com@127.0.0.1/file"))
+        // IPv6 literal forms.
+        assertTrue(Validators.isLocalOrPrivateHost("http://[::1]/file"))
+        assertTrue(Validators.isLocalOrPrivateHost("http://[0:0:0:0:0:0:0:1]/file"))
+        assertTrue(Validators.isLocalOrPrivateHost("http://[fd00::1]/file"))
+        assertTrue(Validators.isLocalOrPrivateHost("http://[fc12:3456::1]/file"))
+        assertTrue(Validators.isLocalOrPrivateHost("http://[fe80::1]/file"))
+        assertTrue(Validators.isLocalOrPrivateHost("http://[::ffff:127.0.0.1]/file"))
+        assertTrue(Validators.isLocalOrPrivateHost("http://[::ffff:7f00:1]/file"))
+        assertFalse(Validators.isLocalOrPrivateHost("http://[::ffff:8.8.8.8]/file"))
+        assertFalse(Validators.isLocalOrPrivateHost("http://[2606:4700:4700::1111]/file"))
+    }
 }
