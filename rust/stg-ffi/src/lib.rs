@@ -7,12 +7,16 @@
 //! UniFFI macros emit the small C ABI surface; ADR-0008 records that exception.
 //! No handwritten unsafe operation is introduced here.
 
+use core::fmt;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex};
 
 use stg_core::{
-    CoreError, Engine, EngineState, ErrorCode, ErrorInfo, SelfCheckReport, VersionInfo,
+    Authenticated as CoreAuthenticated, CoreError, Engine, EngineState, ErrorCode, ErrorInfo,
+    LoginChallenge as CoreLoginChallenge, LoginOutcome as CoreLoginOutcome,
+    QrChallenge as CoreQrChallenge, SelfCheckReport, VersionInfo,
 };
+use zeroize::Zeroizing;
 
 /// Stable error metadata exposed as an owned UniFFI record. Backend error
 /// strings are deliberately not copied into this record.
@@ -39,6 +43,94 @@ impl From<ErrorInfo> for FfiErrorInfo {
             code: info.code.as_str().to_owned(),
             retry: info.retry.to_owned(),
             action: info.action.to_owned(),
+        }
+    }
+}
+
+/// Opaque phone-login challenge. UI passes `id` unchanged to the continuation
+/// methods and must not interpret or log it.
+#[derive(Clone, Eq, PartialEq, uniffi::Record)]
+pub struct LoginChallenge {
+    pub id: String,
+}
+
+impl fmt::Debug for LoginChallenge {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("LoginChallenge(REDACTED)")
+    }
+}
+
+/// Result of verifying a login code.
+#[derive(Clone, Eq, PartialEq, uniffi::Enum)]
+pub enum LoginOutcome {
+    PasswordRequired,
+    Authenticated { account_ref: String },
+}
+
+impl fmt::Debug for LoginOutcome {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::PasswordRequired => f.write_str("PasswordRequired"),
+            Self::Authenticated { .. } => f.write_str("Authenticated(REDACTED)"),
+        }
+    }
+}
+
+/// Successful password-login result, mapped by UI to the authenticated variant.
+#[derive(Clone, Eq, PartialEq, uniffi::Record)]
+pub struct Authenticated {
+    pub account_ref: String,
+}
+
+impl fmt::Debug for Authenticated {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Authenticated(REDACTED)")
+    }
+}
+
+/// QR challenge with a relative lifetime for the UI countdown.
+#[derive(Clone, Eq, PartialEq, uniffi::Record)]
+pub struct QrChallenge {
+    pub login_url: String,
+    pub expires_in_seconds: u32,
+}
+
+impl fmt::Debug for QrChallenge {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("QrChallenge(REDACTED)")
+    }
+}
+
+impl From<CoreLoginChallenge> for LoginChallenge {
+    fn from(value: CoreLoginChallenge) -> Self {
+        Self { id: value.id }
+    }
+}
+
+impl From<CoreLoginOutcome> for LoginOutcome {
+    fn from(value: CoreLoginOutcome) -> Self {
+        match value {
+            CoreLoginOutcome::PasswordRequired => Self::PasswordRequired,
+            CoreLoginOutcome::Authenticated { account_ref } => {
+                Self::Authenticated { account_ref }
+            }
+        }
+    }
+}
+
+impl From<CoreAuthenticated> for Authenticated {
+    fn from(value: CoreAuthenticated) -> Self {
+        Self {
+            account_ref: value.account_ref,
+        }
+    }
+}
+
+impl From<CoreQrChallenge> for QrChallenge {
+    fn from(value: CoreQrChallenge) -> Self {
+        Self {
+            login_url: value.login_url,
+            expires_in_seconds: value.expires_in_seconds,
         }
     }
 }
@@ -267,6 +359,60 @@ impl StgEngine {
                 .map(Into::into)
         })
     }
+
+    /// Starts the typed G1 phone-login surface. The current implementation is
+    /// an honest `NotImplemented` stub and never opens a network connection.
+    pub fn start_phone_login(
+        &self,
+        phone_e164: String,
+    ) -> Result<LoginChallenge, StgError> {
+        let phone_e164 = Zeroizing::new(phone_e164);
+        boundary(move || {
+            self.with_engine(move |engine| engine.start_phone_login(phone_e164))
+                .map(Into::into)
+        })
+    }
+
+    /// Verifies a code against the opaque challenge id. OTP material is
+    /// zeroized on every return path and is never logged or retained.
+    pub fn verify_login_code(
+        &self,
+        challenge: String,
+        code: String,
+    ) -> Result<LoginOutcome, StgError> {
+        let challenge = Zeroizing::new(challenge);
+        let code = Zeroizing::new(code);
+        boundary(move || {
+            self.with_engine(move |engine| engine.verify_login_code(challenge, code))
+                .map(Into::into)
+        })
+    }
+
+    /// Submits the 2FA password for the same opaque challenge. The password is
+    /// zeroized on every return path and is never logged or retained.
+    pub fn submit_login_password(
+        &self,
+        challenge: String,
+        password: String,
+    ) -> Result<Authenticated, StgError> {
+        let challenge = Zeroizing::new(challenge);
+        let password = Zeroizing::new(password);
+        boundary(move || {
+            self.with_engine(move |engine| {
+                engine.submit_login_password(challenge, password)
+            })
+            .map(Into::into)
+        })
+    }
+
+    /// Starts the typed G1 QR-login surface. No QR token or network request is
+    /// fabricated while the operation remains a `NotImplemented` stub.
+    pub fn start_qr_login(&self) -> Result<QrChallenge, StgError> {
+        boundary(move || {
+            self.with_engine(|engine| engine.start_qr_login())
+                .map(Into::into)
+        })
+    }
 }
 
 uniffi::setup_scaffolding!();
@@ -293,6 +439,66 @@ mod tests {
             std::panic::panic_any("ffi boundary test");
         });
         assert!(matches!(result, Err(StgError::Internal { .. })));
+    }
+
+    fn assert_auth_stub<T>(result: Result<T, StgError>, expected: &str) {
+        match result {
+            Err(StgError::NotImplemented {
+                operation,
+                target_wave,
+                info,
+            }) => {
+                assert_eq!(operation.as_str(), expected);
+                assert_eq!(target_wave, "G1");
+                assert_eq!(info.code, "NOT_IMPLEMENTED");
+                assert_eq!(info.action, "do_not_assume_success");
+            }
+            Err(other) => panic!("unexpected auth error: {other}"),
+            Ok(_) => panic!("auth stub returned success"),
+        }
+    }
+
+    #[test]
+    fn auth_surface_returns_typed_g1_stubs() {
+        let engine = StgEngine::new();
+        assert_auth_stub(
+            engine.start_phone_login("+1-555-0100".to_owned()),
+            "start_phone_login",
+        );
+        assert_auth_stub(
+            engine.verify_login_code("opaque-challenge".to_owned(), "123456".to_owned()),
+            "verify_login_code",
+        );
+        assert_auth_stub(
+            engine.submit_login_password(
+                "opaque-challenge".to_owned(),
+                "password-canary".to_owned(),
+            ),
+            "submit_login_password",
+        );
+        assert_auth_stub(engine.start_qr_login(), "start_qr_login");
+    }
+
+    #[test]
+    fn auth_records_are_owned_and_redacted() {
+        let challenge = LoginChallenge {
+            id: "challenge-canary".to_owned(),
+        };
+        assert!(!format!("{challenge:?}").contains("challenge-canary"));
+        let outcome = LoginOutcome::Authenticated {
+            account_ref: "account-canary".to_owned(),
+        };
+        assert!(!format!("{outcome:?}").contains("account-canary"));
+        let authenticated = Authenticated {
+            account_ref: "account-canary".to_owned(),
+        };
+        assert!(!format!("{authenticated:?}").contains("account-canary"));
+        let qr = QrChallenge {
+            login_url: "https://example.invalid/token-canary".to_owned(),
+            expires_in_seconds: 90,
+        };
+        assert_eq!(qr.expires_in_seconds, 90);
+        assert!(!format!("{qr:?}").contains("token-canary"));
     }
 
     #[test]

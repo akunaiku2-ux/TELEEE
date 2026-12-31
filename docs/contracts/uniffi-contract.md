@@ -1,7 +1,8 @@
 # Kontrak UniFFI `stg-ffi` — G0 0.3.0
 
-Status: **G0 contract `0.3.0` — source/static review; binding/Android exact-head CI
-and tag evidence are recorded separately in Status Board #2.** AGENT-UI telah menjalankan
+Status: **G0 contract `0.3.0` + G1 FFI auth source checkpoint — source/static review;
+binding/Android exact-head CI and tag evidence are recorded separately in Status Board
+#2.** AGENT-UI telah menjalankan
 scaffold; handoff map ada di `ui-handoff-map.md`, sedangkan konfirmasi UI tetap Issue
 #4/G4. Ini bukan GitHub Release atau klaim live/device verification. Tag
 `core-contract-v0.3.0` menunjuk `a725dc8` dan tidak dipindahkan oleh koordinasi berikutnya.
@@ -11,9 +12,10 @@ generator `stg-uniffi-bindgen`. Target hanya `arm64-v8a` /
 
 ## 1. Object dan method aktual
 
-`StgEngine` diekspos sebagai UniFFI object dengan constructor `new()`. Semua method
-berikut adalah permukaan aktual; tidak ada method login, drive, chat, stream, raw FD,
-event listener, atau live Test DC yang diekspos pada kontrak `0.3.0`.
+`StgEngine` diekspos sebagai UniFFI object dengan constructor `new()`. Method lifecycle
+dan diagnostics berikut tetap aktual. Empat method auth G1 ditambahkan sebagai stub
+bertipe sesuai ADR-0027; method drive, chat, stream, raw FD, event listener, dan live
+Test DC lainnya belum diekspos.
 
 | Method | Parameter / kembalian | Error yang mungkin | Thread, pembatalan, idempotensi | Event dan ownership |
 | :--- | :--- | :--- | :--- | :--- |
@@ -23,6 +25,10 @@ event listener, atau live Test DC yang diekspos pada kontrak `0.3.0`.
 | `state()` | `()` → `Result<String, StgError>` dengan nilai `new`, `ready`, `stopped` | Error internal boundary | Local; non-cancelable; aman diulang | Tidak ada event; string owned |
 | `version_info()` | `()` → `FfiVersionInfo` | Tidak ada error domain | Local; non-cancelable; idempotent | Record owned `String`/`u32`; tidak ada event |
 | `self_check()` | `()` → `Result<FfiSelfCheckReport, StgError>` | `InvalidState`, `Database`/`Integrity`/`Unsupported` dari storage, `Crypto`, `Network`, `Internal` | **Blocking; worker thread wajib**; non-cancelable G0; retry manual | `SelfCheckCompleted` direncanakan, belum dipancarkan; temporary files dimiliki diagnostic |
+| `start_phone_login(phone_e164)` | `String` → `Result<LoginChallenge, StgError>` | `NotImplemented(G1)` saat stub; error stabil lain setelah implementasi protokol | Worker/coroutine; tidak idempoten; phone tidak disimpan/log | `AuthStateChanged` direncanakan; challenge owned caller |
+| `verify_login_code(challenge, code)` | `(String, String)` → `Result<LoginOutcome, StgError>` | `NotImplemented(G1)` saat stub; `Authentication`, `InvalidArgument`, `RateLimit` setelah implementasi | Worker/coroutine; OTP zeroized; challenge owned caller | `AuthStateChanged` direncanakan; kode tidak disimpan/log |
+| `submit_login_password(challenge, password)` | `(String, String)` → `Result<Authenticated, StgError>` | `NotImplemented(G1)` saat stub; `Authentication` setelah implementasi | Worker/coroutine; password zeroized; challenge sama dengan verify | `AuthStateChanged` direncanakan; secret tidak disimpan/log |
+| `start_qr_login()` | `()` → `Result<QrChallenge, StgError>` | `NotImplemented(G1)` saat stub; `Network`, `Authentication` setelah implementasi | Worker/coroutine; cancelable setelah implementasi | `AuthStateChanged` direncanakan; URL/token tidak dicatat native |
 
 `FfiVersionInfo` berisi `core_version: String`, `pinned_tl_layer: u32`,
 `android_target: String`, dan `rust_toolchain: String`.
@@ -75,13 +81,27 @@ atau nama file drive terenkripsi.
   mempertahankannya untuk diagnosis. Panggilan blocking tidak boleh dijalankan di
   UI thread dan tidak boleh dianggap sebagai network probe.
 
+### Tipe auth G1 aktual
+
+- `LoginChallenge { id: String }`: wrapper opaque; UI meneruskan `id` apa adanya ke
+  verify/password dan tidak menafsirkan/mencatat nilainya.
+- `LoginOutcome`: `PasswordRequired` atau `Authenticated { account_ref: String }`.
+- `Authenticated { account_ref: String }`: hasil password login; UI memetakannya ke
+  varian terautentikasi `LoginOutcome`.
+- `QrChallenge { login_url: String, expires_in_seconds: u32 }`: lifetime relatif untuk
+  countdown UI, bukan `expires_at_unix` absolut.
+
+Debug auth types diredaksi. Nilai challenge, OTP, password, account reference, dan URL
+QR tidak boleh ditulis ke log/event/error native.
+
 ## 4. Operasi future dan status `NotImplemented`
 
 Katalog lengkap operasi target BAB 32 terdapat pada `core-api-spec.md` bagian 4.
-Semua baris dengan `NI-Gx` belum diekspos dan belum diimplementasikan. Ketika stub
-diekspos, stub harus mengembalikan `StgError::NotImplemented { operation, target_wave, info }`
-dengan `info.code = NOT_IMPLEMENTED`; ia tidak boleh panic, mengembalikan data palsu,
-atau membuka jaringan. Target gelombang terdapat pada setiap baris.
+Baris target lainnya dengan `NI-Gx` belum diekspos dan belum diimplementasikan. Empat
+method auth G1 di atas diekspos sebagai stub bertipe. Ketika stub diekspos, stub harus
+mengembalikan `StgError::NotImplemented { operation, target_wave, info }` dengan
+`info.code = NOT_IMPLEMENTED`; ia tidak boleh panic, mengembalikan data palsu, atau
+membuka jaringan. Target gelombang terdapat pada setiap baris.
 
 Event bus, persistent outbox, acknowledgement, listener registration, dan allowlist
 redactor juga belum diimplementasikan. Kontraknya terdapat pada
@@ -91,7 +111,8 @@ redactor juga belum diimplementasikan. Kontraknya terdapat pada
 
 Binding Kotlin harus dihasilkan dari library yang sama yang di-upload, non-kosong,
 dan memuat simbol `StgEngine`, `FfiVersionInfo`, `FfiSelfCheckReport`,
-`FfiErrorInfo`, `StgError`, serta field `target_wave` (property Kotlin `targetWave`).
+`FfiErrorInfo`, `StgError`, tipe auth `LoginChallenge`/`LoginOutcome`/`Authenticated`/
+`QrChallenge`, method auth G1, serta field `target_wave` (property Kotlin `targetWave`).
 Workflow dirancang untuk menerbitkan `SHA256SUMS` untuk library dan file Kotlin;
 artifact tersebut diverifikasi pada exact head melalui Status Board #2/PR #5; bukan
 bukti perangkat fisik. Target build release adalah
@@ -108,6 +129,12 @@ live Test DC, perangkat fisik, GitHub Release, atau status `READY`/`RELEASED` da
 dokumen ini.
 
 ## 6. Compatibility dan migrasi
+
+Penambahan empat method auth G1 dan tipenya mengikuti ADR-0027 serta komentar UI
+`8238641814`; method tersebut sebelumnya tidak ada pada permukaan aktual `0.3.0`, sehingga
+penambahan ini tidak mengubah signature method lifecycle yang sudah ada. Tag
+`core-contract-v0.3.0` tetap tidak dipindahkan. Perubahan bentuk auth berikutnya wajib
+melalui handoff/migrasi dan versi kontrak yang sesuai.
 
 Kontrak `0.3.0` menambahkan `target_wave` pada varian `NotImplemented` dan merupakan
 perubahan breaking terhadap kandidat `0.2.0`. Kotlin harus mematch field tersebut

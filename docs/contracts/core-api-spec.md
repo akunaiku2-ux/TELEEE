@@ -107,6 +107,10 @@ masih mengikuti status event bus pada `events-and-errors.md`.
 
 ### 4.1 Engine dan akun — target G1–G3
 
+**Rekonsiliasi G1 FFI (komentar UI `8238641814`, ADR-0027):** empat method FFI aktual menggunakan bentuk berikut pada permukaan native. Bentuk target-only lama di bawahnya tetap
+menjadi catatan histori untuk core, tetapi tidak dipakai untuk signature FFI saat ini.
+Implementasi protokol login masih `NI-G1`; yang diekspos sekarang hanyalah stub bertipe.
+
 | Operasi; parameter → kembalian | Error khusus | Event; cancel/idempotensi/ownership; status |
 | :--- | :--- | :--- |
 | `list_accounts() -> Vec<AccountRef>` | `Database` | `DialogsChanged` tidak berlaku; baca lokal, idempotent; `NI-G2` |
@@ -115,11 +119,11 @@ masih mengikuti status event bus pada `events-and-errors.md`.
 | `logout_account(AccountRef) -> ()` | `Authentication`, `Network` | `AuthStateChanged`; job cancelable; tidak idempoten; `NI-G1/G2` |
 | `delete_account_data(AccountRef) -> ()` | `ReadOnly`, `Database` | `AccountChanged`; memerlukan konfirmasi; tidak idempoten; `NI-G2` |
 | `set_safe_read_only(AccountRef, bool) -> ()` | `ReadOnly`, `InvalidArgument` | `AccountChanged`; lokal; idempotent; `NI-G2` |
-| `start_phone_login(phone: PhoneInput) -> LoginChallenge` | `Authentication`, `Network`, `RateLimit` | `AuthStateChanged`; job cancelable; tidak idempoten; `NI-G1` |
-| `verify_login_code(challenge: LoginChallenge, code: CodeInput) -> LoginResult` | `Authentication`, `InvalidArgument`, `RateLimit` | `AuthStateChanged`; code secret tidak disimpan/log; challenge tetap owned caller; `NI-G1` |
+| `start_phone_login(phone_e164: String) -> LoginChallenge` | `Authentication`, `Network`, `RateLimit` | `AuthStateChanged`; job cancelable; tidak idempoten; `NI-G1` (FFI stub aktual) |
+| `verify_login_code(challenge: String, code: String) -> LoginOutcome` | `Authentication`, `InvalidArgument`, `RateLimit` | `AuthStateChanged`; code secret tidak disimpan/log; challenge id tetap owned caller; `NI-G1` (FFI stub aktual) |
 | `resend_login_code(challenge: LoginChallenge) -> ()` | `Authentication`, `RateLimit` | `AuthStateChanged`; cancelable; tidak idempoten; `NI-G1` |
-| `submit_login_password(challenge: LoginChallenge, password: SecretInput) -> AccountRef` | `Authentication` | `AuthStateChanged`; secret tidak disimpan/log; `NI-G1` |
-| `start_qr_login() -> QrChallenge` | `Network`, `Authentication` | `AuthStateChanged`; cancelable; `NI-G1` |
+| `submit_login_password(challenge: String, password: String) -> Authenticated` | `Authentication` | `AuthStateChanged`; secret tidak disimpan/log; `NI-G1` (FFI stub aktual) |
+| `start_qr_login() -> QrChallenge` | `Network`, `Authentication` | `AuthStateChanged`; cancelable; `NI-G1` (FFI stub aktual) |
 | `refresh_qr_login(challenge: QrChallenge) -> QrChallenge` | `Authentication`, `RateLimit` | `AuthStateChanged`; cancelable; tidak idempoten; `NI-G1` |
 | `cancel_qr_login(challenge: QrChallenge) -> ()` | `InvalidState` | `AuthStateChanged`; idempotent; `NI-G1` |
 | `login_bot(token: BotTokenInput) -> AccountRef` | `Authentication`, `RateLimit` | `AuthStateChanged`; token tidak dicatat; `NI-G1` |
@@ -129,26 +133,28 @@ masih mengikuti status event bus pada `events-and-errors.md`.
 | `memory_pressure(level: MemoryPressure) -> ()` | `InvalidArgument` | `StorageLow`; lokal; idempotent; cache ownership core; `NI-G2` |
 | `power_status_changed(status: PowerStatus) -> ()` | `InvalidArgument` | Tidak ada event wajib; lokal; idempotent; `NI-G3` |
 
-Tipe auth target harus dipakai apa adanya, bukan diganti string telepon/token:
-`LoginChallenge` adalah handle opaque yang owned caller dan wajib dipertahankan antara
-`start_phone_login`/`resend_login_code`/`verify_login_code`/`submit_login_password`.
-`CodeInput` dan `SecretInput` adalah secret input yang hanya boleh hidup di memori
-yang diperlukan; keduanya tidak boleh masuk log, event, atau error. `LoginResult`
-mempunyai varian `PasswordRequired` (lanjut ke 2FA dengan challenge yang sama) dan
-`Authenticated(AccountRef)` (sesi akun berhasil). QR memakai `QrChallenge`; UI dapat
-merender `login_url` dari challenge, tetapi core tidak menganggap token QR sebagai
-nama operasi atau target wave.
+Untuk permukaan FFI G1, `LoginChallenge` adalah record opaque `{ id: String }` yang
+owned caller; continuation method menerima `id` sebagai `String` apa adanya. `CodeInput`
+dan `SecretInput` pada catatan target lama tidak dipakai untuk signature FFI verify/
+password saat ini, tetapi OTP/password tetap hanya boleh hidup di memori yang diperlukan
+dan tidak boleh masuk log, event, atau error. `LoginOutcome` mempunyai varian
+`PasswordRequired` dan `Authenticated { account_ref: String }`; password login
+mengembalikan record `Authenticated` yang UI map ke varian tersebut. QR memakai
+`QrChallenge` dengan `login_url` dan `expires_in_seconds: u32`; core tidak menganggap
+token QR sebagai nama operasi atau target wave.
 
-Tipe target-only berikut melengkapi kontrak agar UI tidak perlu membaca Rust; belum
-ada record/method UniFFI aktual untuk tipe ini:
+Tipe auth G1 berikut membedakan permukaan FFI aktual dari catatan target-only histori:
 
-| Tipe | Bentuk target dan aturan |
+| Tipe | Bentuk dan status |
 | :--- | :--- |
-| `PhoneInput` | `phone: String`, `environment: Environment`; `Environment::{Production, Test}` harus eksplisit |
-| `CodeInput` | `code: String`; secret input, dibatasi panjang dan di-zeroize setelah verifikasi |
-| `SecretInput` | `value: String`; secret input, tidak boleh masuk log/event/error dan di-zeroize setelah digunakan |
-| `QrChallenge` | `login_url: String`, `expires_at_unix: u64`; handle challenge tetap owned caller |
-| `LoginResult` | `PasswordRequired` atau `Authenticated(AccountRef)`; tidak pernah mengembalikan sesi palsu |
+| `LoginChallenge` | FFI record aktual `{ id: String }`; opaque, owned caller |
+| `LoginOutcome` | FFI enum aktual: `PasswordRequired` atau `Authenticated { account_ref: String }` |
+| `Authenticated` | FFI record aktual `{ account_ref: String }`; UI map ke varian terautentikasi |
+| `QrChallenge` | FFI record aktual `{ login_url: String, expires_in_seconds: u32 }` |
+| `PhoneInput` (histori target) | `phone: String`, `environment: Environment`; tidak dipakai untuk signature FFI `start_phone_login` saat ini |
+| `CodeInput` (histori target) | `code: String`; tidak dipakai untuk signature FFI verify saat ini; secret tetap di-zeroize |
+| `SecretInput` (histori target) | `value: String`; tidak dipakai untuk signature FFI password saat ini; secret tetap di-zeroize |
+| `LoginResult` (histori target) | Nama lama untuk `LoginOutcome`; tidak pernah mengembalikan sesi palsu |
 
 ### 4.2 Drive — target G2–G3
 
