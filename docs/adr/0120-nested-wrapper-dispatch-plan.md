@@ -21,10 +21,10 @@ Add `stg_wire::dispatch` as a Sans-I/O, two-phase composition layer:
 
 Deterministic tests cover direct application objects, RPC correlation, container and `msg_copy` recursion, an independently generated gzip container, malformed later siblings with zero callbacks, nested-container/RPC rejection, wrapper depth, aggregate budgets, invalid context, and non-application service constructors.
 
-The small fixtures `dispatch-gzip-container-plain.bin` and `dispatch-gzip-container.bin` were generated independently with Python using the pinned `tlsBlockScope` constructor and standard gzip framing. Their SHA-256 values are:
+The small fixtures `dispatch-gzip-container-plain.bin` and `dispatch-gzip-container.bin` were generated independently with Python using the pinned `tlsBlockScope` constructor (`0xe725d44f`, after the TL canonical punctuation/whitespace normalization) and standard gzip framing. Their SHA-256 values are:
 
-- plaintext container: `faa1db16bef973d213229373ee75a6c8c393e0cb8d6d6fad3f00e797e950365e`
-- gzip payload: `425099796e94dab756867cb41a8e3f2763145e57be3fe37208b68a0ce3dc80cb`
+- plaintext container: `81f0e21c5b020477d001ce19416e890bdf2a5209f739b50f5329e8b1100bf01a`
+- gzip payload: `6d554038746a05a7abd6eb94d5d4335461f83a0caef71b0a77d6ef33c1f5e859`
 
 Static source review and `git diff --check` are local checks only. No local native Rust build, test, Clippy, Android cross-build, live Test DC, physical-device verification, tag, release, merge, G1-completion, or `core-wave1-ready` claim is made by this ADR. Required exact-head CI must be run and recorded separately.
 

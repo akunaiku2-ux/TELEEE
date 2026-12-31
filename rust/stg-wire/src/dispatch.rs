@@ -29,8 +29,8 @@ use stg_tl::{TlError, TlValue};
 
 use crate::mtproto::{
     GZIP_PACKED_CONSTRUCTOR_ID, MAX_GZIP_DECOMPRESSED_BYTES, MAX_MESSAGE_BODY_BYTES,
-    MESSAGE_CONSTRUCTOR_ID, MSG_CONTAINER_CONSTRUCTOR_ID, MSG_COPY_CONSTRUCTOR_ID,
-    Message, MessageContainer, MtprotoError, RPC_RESULT_CONSTRUCTOR_ID, decode_gzip_packed,
+    MESSAGE_CONSTRUCTOR_ID, MSG_CONTAINER_CONSTRUCTOR_ID, MSG_COPY_CONSTRUCTOR_ID, Message,
+    MessageContainer, MtprotoError, RPC_RESULT_CONSTRUCTOR_ID, decode_gzip_packed,
     decode_message_container, decode_message_copy, decode_rpc_result, decompress_gzip_packed,
     validate_container_message_ids, validate_container_seq_no,
 };
@@ -182,17 +182,9 @@ impl fmt::Debug for NestedApplicationBody {
 }
 
 /// A fully validated, owned recursive dispatch plan.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct NestedDispatchPlan {
     messages: Vec<NestedApplicationBody>,
-}
-
-impl Default for NestedDispatchPlan {
-    fn default() -> Self {
-        Self {
-            messages: Vec::new(),
-        }
-    }
 }
 
 impl NestedDispatchPlan {
@@ -219,8 +211,8 @@ impl NestedDispatchPlan {
         H: NestedApplicationHandler<E>,
     {
         for message in &self.messages {
-            let value = decode_application_object(message.body())
-                .map_err(NestedDispatchError::Protocol)?;
+            let value =
+                decode_application_object(message.body()).map_err(NestedDispatchError::Protocol)?;
             handler
                 .handle(NestedApplication {
                     value,
@@ -294,10 +286,7 @@ struct Budget {
 
 impl Budget {
     fn consume_body(&mut self, len: usize) -> Result<(), ServiceError> {
-        let bodies = self
-            .bodies
-            .checked_add(1)
-            .ok_or(ServiceError::TooManyIds)?;
+        let bodies = self.bodies.checked_add(1).ok_or(ServiceError::TooManyIds)?;
         if bodies > MAX_NESTED_DISPATCH_BODIES {
             return Err(ServiceError::TooManyIds);
         }
@@ -306,7 +295,10 @@ impl Budget {
     }
 
     fn consume_bytes(&mut self, len: usize) -> Result<(), ServiceError> {
-        let bytes = self.bytes.checked_add(len).ok_or(ServiceError::BodyTooLarge)?;
+        let bytes = self
+            .bytes
+            .checked_add(len)
+            .ok_or(ServiceError::BodyTooLarge)?;
         if bytes > MAX_NESTED_DISPATCH_BYTES {
             return Err(ServiceError::BodyTooLarge);
         }
@@ -594,7 +586,10 @@ mod tests {
 
         let mut collector = Collector::default();
         dispatch_collect(&plan, &mut collector)?;
-        assert_eq!(collector.constructors, vec![constructor_id("tlsBlockScope")]);
+        assert_eq!(
+            collector.constructors,
+            vec![constructor_id("tlsBlockScope")]
+        );
         assert_eq!(collector.msg_ids, vec![100]);
         assert_eq!(collector.requests, vec![None]);
 
@@ -615,10 +610,8 @@ mod tests {
         let copy = encode_message_copy(&MessageCopy {
             orig_message: Message::new(20, 2, &app),
         })?;
-        let container = MessageContainer::new(vec![
-            Message::new(10, 1, &app),
-            Message::new(30, 2, &copy),
-        ]);
+        let container =
+            MessageContainer::new(vec![Message::new(10, 1, &app), Message::new(30, 2, &copy)]);
         let body = encode_message_container(&container)?;
         let plan = plan_nested_dispatch(context()?, &body)?;
         assert_eq!(plan.len(), 2);
@@ -626,10 +619,11 @@ mod tests {
         assert_eq!(plan.messages()[0].seqno(), 1);
         assert_eq!(plan.messages()[1].msg_id(), 20);
         assert_eq!(plan.messages()[1].seqno(), 2);
-        assert!(plan
-            .messages()
-            .iter()
-            .all(|message| message.body() == app.as_slice()));
+        assert!(
+            plan.messages()
+                .iter()
+                .all(|message| message.body() == app.as_slice())
+        );
         Ok(())
     }
 
@@ -672,9 +666,8 @@ mod tests {
     #[test]
     fn nested_containers_and_ambiguous_rpc_results_fail_closed() -> Result<(), ServiceError> {
         let app = scope(&[], 0)?;
-        let inner_container = encode_message_container(&MessageContainer::new(vec![Message::new(
-            10, 1, &app,
-        )]))?;
+        let inner_container =
+            encode_message_container(&MessageContainer::new(vec![Message::new(10, 1, &app)]))?;
         let copy = encode_message_copy(&MessageCopy {
             orig_message: Message::new(20, 2, &inner_container),
         })?;
@@ -687,7 +680,9 @@ mod tests {
         let outer_rpc = encode_rpc_result(&RpcResult::new(1, &inner_rpc))?;
         assert!(matches!(
             plan_nested_dispatch(context()?, &outer_rpc),
-            Err(ServiceError::UnsupportedConstructor(RPC_RESULT_CONSTRUCTOR_ID))
+            Err(ServiceError::UnsupportedConstructor(
+                RPC_RESULT_CONSTRUCTOR_ID
+            ))
         ));
         Ok(())
     }
@@ -701,7 +696,9 @@ mod tests {
         let rpc = encode_rpc_result(&RpcResult::new(1, &copy))?;
         assert!(matches!(
             plan_nested_dispatch(context()?, &rpc),
-            Err(ServiceError::UnsupportedConstructor(MSG_COPY_CONSTRUCTOR_ID))
+            Err(ServiceError::UnsupportedConstructor(
+                MSG_COPY_CONSTRUCTOR_ID
+            ))
         ));
         Ok(())
     }
@@ -731,7 +728,8 @@ mod tests {
     }
 
     #[test]
-    fn context_and_non_application_service_constructors_are_fail_closed() -> Result<(), ServiceError> {
+    fn context_and_non_application_service_constructors_are_fail_closed() -> Result<(), ServiceError>
+    {
         assert_eq!(
             NestedDispatchContext::new(0, 100, 4).err(),
             Some(ServiceError::InvalidSession)

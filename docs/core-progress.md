@@ -600,3 +600,9 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   verification, tag, release, merge, G1-completion, atau `core-wave1-ready` claim. Exact-head CI
   harus dijalankan dan dicatat untuk SHA aktual; Live Test DC memerlukan `STG_TEST_DC_ONLY=1`
   plus separate explicit approval.
+- Repair checkpoint: fixture gzip awal memakai CRC32 naïf `0xc8422306`; generator TL yang
+  menormalkan punctuation/whitespace menghasilkan ID kanonik `0xe725d44f`. Fixture telah
+  diregenerasi dan hash ADR-0120 diperbarui. Core run `53044416698` pada head `41aa581…`
+  juga menemukan diff rustfmt dan Clippy `derivable_impls`; keduanya diperbaiki. FFI/APK run
+  sebelumnya hanya bukti head lama. WASM rustfmt dan verifikasi Python/hash fixture adalah
+  static/editing checks, bukan build native; exact-head CI repair dilacak terpisah di PR #54.
