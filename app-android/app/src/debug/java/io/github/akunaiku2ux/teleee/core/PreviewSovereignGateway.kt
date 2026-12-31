@@ -87,7 +87,7 @@ class PreviewSovereignGateway : SovereignGateway {
         delay(200)
         val all = previewCatalog
         val start = (cursor?.toIntOrNull() ?: 0).coerceIn(0, all.size)
-        val end = minOf(start + limit.coerceAtLeast(1), all.size)
+        val end = minOf(start + limit.coerceIn(1, CatalogBounds.PAGE_SIZE), all.size)
         return GatewayResult.Success(
             CatalogPageUi(
                 items = all.subList(start, end),
