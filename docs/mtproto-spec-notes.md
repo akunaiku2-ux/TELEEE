@@ -81,7 +81,11 @@ exact-second, high-jitter, dan low-word overflow lokal dicatat dalam test determ
 Vektor fallback baru `0x6553f100fffffff8` → `0x6553f100fffffffc` →
 `0x6553f10100000004` memastikan fallback yang melintasi low word nol tetap
 memenuhi aturan resmi; guard ini sengaja lebih ketat daripada fallback gotd.
-Server-side msg_id/yield handling belum diimplementasikan.
+Server-side msg_id/yield handling kini mempunyai primitive Sans-I/O pada ADR-0032:
+yield `01`/`11`, monotonic server allocator, `ServerTime` bootstrap/offset, dan
+validasi jendela waktu nanosecond precision. Integrasi dengan session owner dan
+verifikasi record sebelum observasi bootstrap tetap terbuka; code head increment
+ini belum mempunyai CI PASSED pada saat catatan ini ditulis.
 
 Codec service vector `msgs_ack`, `msgs_state_req`, dan `msg_resend_req` memakai
 boxed `Vector<long>` dengan batas 8.192 ID dan menolak ID nonpositif, count

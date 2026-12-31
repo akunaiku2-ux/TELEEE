@@ -280,8 +280,38 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   `164015090874`, no_std `164015090950`), `ci-android-ffi` `52973541273` (job
   `164015101528`), and `ci-android-apk` `52973544958` (job `164015123802`).
   The APK annotation caveat (`failure`-level `CI-EVIDENCE` despite aggregate
-  SUCCESS) is retained for review. PR #33 remains OPEN; live Test DC,
-  physical-device, release, G1 completion, and `core-wave1-ready` remain open.
+  SUCCESS) is retained for review. PR #33 was merged at `557140cec4df1c634f78515ebe17285685109e48`;
+  post-merge core/FFI runs were SUCCESS and the earlier APK run was CANCELLED after
+  external PR #32 advanced `main`. Later `main` FFI/APK runs were SUCCESS; no exact-head
+  core run is inferred. Live Test DC, physical-device, release, G1 completion, and
+  `core-wave1-ready` remain open.
+
+### G1 server msg_id/time policy checkpoint — 2026-12-29
+
+- `stg-wire::message_id` now provides explicit server yield types (`01` server
+  response and `11` from-server), creation-time decoding at nanosecond precision,
+  a monotonic server allocator with injected time/jitter, and `ServerTime` with
+  explicit seed/observation/reset semantics. Yield `2`, client IDs used as server
+  IDs, invalid times, overflow, and outside-window messages fail closed.
+- `ServerTime` starts uninitialized unless an explicit seed is supplied. The first
+  verified server-message observation replaces the seed; later observations only
+  raise the offset by more than 100 µs. Reset is explicit and does not reset a
+  session or perform a resend. The existing client allocator in `service.rs` is
+  unchanged.
+- `record::validate_received_record` now delegates server ID/time validation to
+  the shared module before the existing `ReplayTracker`; duplicate handling and
+  parity-based ACK behavior remain intact. No constructor-specific `seq_no`, ACK
+  batching, or retransmit planner was redefined.
+- ADR-0032 and `docs/self-review-g1-message-id-server-time.md` contain the BAB 28
+  static review. Deterministic tests cover gotd vectors, monotonic/clock-regression
+  fallback, second-boundary crossing, bootstrap/threshold/reset behavior, invalid
+  types/times, and inclusive `[-300s,+30s]` boundaries. An independent Python model
+  and WASM formatting passed; these are not Rust test or live-verification claims.
+- **Remote CI for this increment is pending.** No exact code head, CI PASSED, merge,
+  live Test DC, physical-device, release, G1 completion, or `core-wave1-ready` claim
+  is made by this checkpoint. Session/socket/DNS/auth-key/PFS/SRP, Lab/probe/core/FFI
+  integration, deterministic end-to-end mock/replay/ACK coverage, and live gates
+  remain open. Live Test DC requires `STG_TEST_DC_ONLY=1` plus explicit approval.
 
 ## G2 — Storage, PQC, cloud drive, and synchronization
 
@@ -356,8 +386,16 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   (head `ca06f33…`); this checkpoint does not claim an agent-performed merge.
   Its code/documentation-head batches and the post-merge `main` batch were SUCCESS:
   core `52962662267`, FFI `52962662385`, and APK `52962662355` on the merge commit.
-  PR #33 contains the following streaming ServerHello reader increment and remains
-  **OPEN**; its exact-head CI is recorded above and does not claim G1 completion.
+  PR #33 contains the streaming ServerHello reader increment and was **MERGED** at
+  `557140cec4df1c634f78515ebe17285685109e48` after explicit **Continue**. Its
+  exact-head CI is recorded above; post-merge core/FFI were SUCCESS, the earlier APK
+  run was CANCELLED after external PR #32 advanced `main`, and later main FFI/APK
+  runs were SUCCESS. No exact-head core result is inferred for that later SHA.
+- Workspace recovery fast-forwarded local HEAD to the current `main` `809ed3dab1a7e0c9874cb9561e565dd7cf628ef1`
+  after backing up the seven pre-existing UI/docs worktree entries to
+  `/tmp/teleee-ui-preserve-after-pr32.K5xwk7`; remote-only files were restored and
+  local edits were hash-checked. The overlapping `docs/ui-progress.md` was not
+  overwritten. This recovery is not a new CORE source commit.
 - Live Test DC was not run and requires `STG_TEST_DC_ONLY=1` plus explicit authorization.
   Physical-device, R8/JNA release, GitHub Release, `core-wave1-ready`, and
   `core-ready-v1.0.0` claims remain unverified.
