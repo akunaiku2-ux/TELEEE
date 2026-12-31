@@ -1,4 +1,7 @@
-# ADR 0119 — G4.8 data-layer audit + KeystoreManager hardening
+# ADR 0123 — G4.8 data-layer audit + KeystoreManager hardening
+
+> Renumbered from 0119 in G4.9 (ADR 0124): the number collided with
+> CORE's ADR 0119 (PR #52), merged earlier. Content unchanged.
 
 Status: Accepted (G4.8 batch). One negative audit, two hardenings.
 

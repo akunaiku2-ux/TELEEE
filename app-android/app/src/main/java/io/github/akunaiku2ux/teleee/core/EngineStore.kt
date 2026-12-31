@@ -3,6 +3,7 @@ package io.github.akunaiku2ux.teleee.core
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /** Immutable engine snapshot consumed by the UI (BAB 21.1). */
 data class EngineSnapshot(
@@ -23,31 +24,31 @@ class EngineStateStore {
     val snapshot: StateFlow<EngineSnapshot> = _snapshot.asStateFlow()
 
     fun setState(state: EngineUiState) {
-        _snapshot.value = _snapshot.value.copy(state = state, lastError = null)
+        _snapshot.update { it.copy(state = state, lastError = null) }
     }
 
     fun setVersion(version: VersionUi) {
-        _snapshot.value = _snapshot.value.copy(version = version)
+        _snapshot.update { it.copy(version = version) }
     }
 
     fun setSelfCheck(report: SelfCheckUi) {
-        _snapshot.value = _snapshot.value.copy(selfCheck = report)
+        _snapshot.update { it.copy(selfCheck = report) }
     }
 
     /** Back to "not run" — used after an engine restart. */
     fun clearSelfCheck() {
-        _snapshot.value = _snapshot.value.copy(selfCheck = null)
+        _snapshot.update { it.copy(selfCheck = null) }
     }
 
     fun setMasterKeyReady(ready: Boolean) {
-        _snapshot.value = _snapshot.value.copy(masterKeyReady = ready)
+        _snapshot.update { it.copy(masterKeyReady = ready) }
     }
 
     fun setError(error: UiError) {
-        _snapshot.value = _snapshot.value.copy(lastError = error)
+        _snapshot.update { it.copy(lastError = error) }
     }
 
     fun clearError() {
-        _snapshot.value = _snapshot.value.copy(lastError = null)
+        _snapshot.update { it.copy(lastError = null) }
     }
 }
