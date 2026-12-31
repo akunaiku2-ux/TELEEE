@@ -531,9 +531,11 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
 - Formatter WASM dan `git diff --check` hanya static evidence. Tidak ada local native Rust
   build/test, live Test DC, physical-device verification, tag, release, merge, G1-completion,
   atau `core-wave1-ready` claim. Code head `d548b45bd86cc69a9c99513e75b8046f6c81eea1` telah
-  mempunyai exact-head **SUCCESS** (core `53035456293`, FFI `53035456451`, APK `53035456217`);
-  hasil itu hanya untuk SHA tersebut. Checkpoint audit test/`rpc_result` berikutnya memerlukan
-  batch exact-head baru dan dicatat di PR follow-up/Status Board #2.
+  mempunyai exact-head **SUCCESS** (core `53035456293`, FFI `53035456451`, APK `53035456217`).
+  Code head audit `1cecc953c5b8b1063e1361a4509a3e2d1628f4b7` juga mempunyai exact-head
+  **SUCCESS** (core `53036632850`, FFI `53036632746`, APK `53036632590`); hasil tidak
+  diwariskan lintas SHA. Hasil checkpoint dokumentasi-only dicatat terpisah di PR follow-up/
+  Status Board #2.
 - Masih terbuka: durable production pending-request/body storage dan encryption/key management,
   session traits, `stg-net` connection/multiplexer/pool/migration/login/retry/proxy, Lab/probe/
   core/FFI integration, deterministic mock-server end-to-end, dan independent physical-device/

@@ -1,6 +1,6 @@
 # Self-review BAB 28 — service body validation and atomic receive (non-live)
 
-**Status: CODE + DETERMINISTIC TESTS + STATIC REVIEW; remote exact-head CI is required for the current checkpoint. Not G1 complete, live-verified, physical-device verified, released, merged, or `core-wave1-ready`.**
+**Status: CODE + DETERMINISTIC TESTS + STATIC REVIEW; code head `1cecc953c5b8b1063e1361a4509a3e2d1628f4b7` has exact-head CI PASSED. Documentation-only checkpoint follows; not G1 complete, live-verified, physical-device verified, released, merged, or `core-wave1-ready`.**
 
 Date: 2026-12-29 UTC. Branch: `arena/1214e927-teleee`.
 This review covers `rust/stg-wire/src/service_body.rs`, the receive transaction in
@@ -159,9 +159,15 @@ Code head `d548b45bd86cc69a9c99513e75b8046f6c81eea1` had exact-head CI
 `164221881889`, supply-chain `164221882026`), FFI run `53035456451` (job
 `164222008841`), and APK run `53035456217` (job `164221953875`; `CI-EVIDENCE`
 test/lint/asmDebug/asmRelease all succeeded, with existing UI/Node.js warnings
-retained as caveats). This evidence applies only to that SHA. The schema-audit
-tests and local `rpc_result` wrapper-ID guard are the next checkpoint and require
-their own exact-head batch; no result is inherited.
+retained as caveats). This evidence applies only to that SHA.
+
+The schema-audit checkpoint `1cecc953c5b8b1063e1361a4509a3e2d1628f4b7` then had
+exact-head CI **SUCCESS**: core run `53036632850` (host `164225778569`,
+deny/audit `164225778764`, no_std `164225778790`), FFI run `53036632746` (job
+`164225797764`), and APK run `53036632590` (job `164225776688`; `CI-EVIDENCE`
+test/lint/asmDebug/asmRelease all succeeded, with existing UI/Node.js warnings
+retained as caveats). This is the code evidence for the current increment;
+results are not inherited across later documentation-only SHAs.
 
 PR #47 was merged externally at `646d56bc84ca2752f4e8ec4c4df53701d4767170` from
 head `2c316861ba2f5d28bf6f3926d807683a855da343`; this agent did not perform that
