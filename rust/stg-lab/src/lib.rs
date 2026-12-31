@@ -7,8 +7,10 @@
 
 extern crate alloc;
 
+mod pending;
 mod session;
 
+pub use pending::{LabPendingRequestStore, MAX_LAB_PENDING_REQUESTS};
 pub use session::{LabSessionStore, MAX_LAB_SESSIONS};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
