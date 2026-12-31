@@ -138,8 +138,12 @@ pub fn validate_service_body(
     match constructor_id {
         RPC_RESULT_CONSTRUCTOR_ID => {
             // The result Object is intentionally opaque at this layer. Its
-            // constructor-aware validation belongs to RPC dispatch.
-            let _ = decode_rpc_result(body)?;
+            // constructor-aware validation belongs to RPC dispatch. The
+            // wrapper's request ID is still a message ID and must be positive.
+            let result = decode_rpc_result(body)?;
+            if result.req_msg_id <= 0 {
+                return Err(ServiceError::InvalidMessageId);
+            }
         }
         MSG_CONTAINER_CONSTRUCTOR_ID => {
             let container = decode_message_container(body)?;
@@ -278,10 +282,12 @@ pub fn validate_service_body(
 mod tests {
     use super::*;
     use alloc::vec;
+    use alloc::vec::Vec;
     use stg_tl::Writer;
 
     use crate::mtproto::{
-        GzipPacked, Message, MessageContainer, encode_gzip_packed, encode_message_container,
+        GzipPacked, Message, MessageContainer, RpcResult, encode_gzip_packed,
+        encode_message_container, encode_rpc_result,
     };
     use crate::service::{BadMsgNotification, encode_bad_msg_notification, encode_msgs_ack};
 
@@ -339,6 +345,87 @@ mod tests {
         future_salts.write_i64(7)?;
         let future_salts = future_salts.into_inner();
         validate_service_body(&future_salts, FUTURE_SALTS_CONSTRUCTOR_ID, 100, 2, 42)?;
+        Ok(())
+    }
+
+    #[test]
+    fn rpc_result_checks_its_wrapper_id_but_not_the_nested_object() -> Result<(), ServiceError> {
+        let result = RpcResult::new(10, &[0x11; 4]);
+        let body = encode_rpc_result(&result)?;
+        validate_service_body(&body, RPC_RESULT_CONSTRUCTOR_ID, 100, 2, 42)?;
+
+        let invalid = RpcResult::new(0, &[0x11; 4]);
+        let body = encode_rpc_result(&invalid)?;
+        assert!(matches!(
+            validate_service_body(&body, RPC_RESULT_CONSTRUCTOR_ID, 100, 2, 42),
+            Err(ServiceError::InvalidMessageId)
+        ));
+        Ok(())
+    }
+
+    #[test]
+    fn empty_rpc_drop_answers_require_an_exact_header() -> Result<(), ServiceError> {
+        for constructor_id in [
+            RPC_ANSWER_UNKNOWN_CONSTRUCTOR_ID,
+            RPC_ANSWER_DROPPED_RUNNING_CONSTRUCTOR_ID,
+        ] {
+            let body = Vec::from(constructor_id.to_le_bytes());
+            validate_service_body(&body, constructor_id, 100, 2, 42)?;
+
+            let mut trailing = body.clone();
+            trailing.extend_from_slice(&[0; 4]);
+            assert!(validate_service_body(&trailing, constructor_id, 100, 2, 42).is_err());
+            assert!(validate_service_body(&body[..3], constructor_id, 100, 2, 42).is_err());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn msgs_all_info_rejects_invalid_vectors_and_incomplete_fields() -> Result<(), ServiceError> {
+        let mut bare_vector = Writer::new();
+        bare_vector.write_u32(MSGS_ALL_INFO_CONSTRUCTOR_ID)?;
+        bare_vector.write_vector_length(1)?;
+        bare_vector.write_i64(10)?;
+        bare_vector.write_string("ok")?;
+        let bare_vector = bare_vector.into_inner();
+        assert!(
+            validate_service_body(&bare_vector, MSGS_ALL_INFO_CONSTRUCTOR_ID, 100, 2, 42).is_err()
+        );
+
+        let mut nonpositive_id = Writer::new();
+        nonpositive_id.write_u32(MSGS_ALL_INFO_CONSTRUCTOR_ID)?;
+        nonpositive_id.write_u32(TL_VECTOR_CONSTRUCTOR_ID)?;
+        nonpositive_id.write_vector_length(1)?;
+        nonpositive_id.write_i64(0)?;
+        nonpositive_id.write_string("ok")?;
+        let nonpositive_id = nonpositive_id.into_inner();
+        assert!(matches!(
+            validate_service_body(&nonpositive_id, MSGS_ALL_INFO_CONSTRUCTOR_ID, 100, 2, 42),
+            Err(ServiceError::InvalidMessageId)
+        ));
+
+        let mut excessive_count = Writer::new();
+        excessive_count.write_u32(MSGS_ALL_INFO_CONSTRUCTOR_ID)?;
+        excessive_count.write_u32(TL_VECTOR_CONSTRUCTOR_ID)?;
+        excessive_count.write_vector_length(MAX_SERVICE_IDS + 1)?;
+        excessive_count.write_string("ok")?;
+        let excessive_count = excessive_count.into_inner();
+        assert!(matches!(
+            validate_service_body(&excessive_count, MSGS_ALL_INFO_CONSTRUCTOR_ID, 100, 2, 42),
+            Err(ServiceError::TooManyIds)
+        ));
+
+        let mut valid = Writer::new();
+        valid.write_u32(MSGS_ALL_INFO_CONSTRUCTOR_ID)?;
+        valid.write_u32(TL_VECTOR_CONSTRUCTOR_ID)?;
+        valid.write_vector_length(1)?;
+        valid.write_i64(10)?;
+        valid.write_string("ok")?;
+        let mut truncated = valid.into_inner();
+        truncated.truncate(truncated.len() - 4);
+        assert!(
+            validate_service_body(&truncated, MSGS_ALL_INFO_CONSTRUCTOR_ID, 100, 2, 42).is_err()
+        );
         Ok(())
     }
 

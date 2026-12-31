@@ -1,6 +1,6 @@
 # Self-review BAB 28 — service body validation and atomic receive (non-live)
 
-**Status: CODE + DETERMINISTIC TESTS + STATIC REVIEW; remote exact-head CI is required. Not G1 complete, live-verified, physical-device verified, released, merged, or `core-wave1-ready`.**
+**Status: CODE + DETERMINISTIC TESTS + STATIC REVIEW; remote exact-head CI is required for the current checkpoint. Not G1 complete, live-verified, physical-device verified, released, merged, or `core-wave1-ready`.**
 
 Date: 2026-12-29 UTC. Branch: `arena/1214e927-teleee`.
 This review covers `rust/stg-wire/src/service_body.rs`, the receive transaction in
@@ -74,7 +74,33 @@ SHA.
   gzip relationships, retry with the same ID after malformed body failure, and
   replay failure without partial state.
 
-## BAB 28.7.3 — security and failure review
+## BAB 28.7.3 — schema and codec audit
+
+The 27 entries in `CONSTRUCTOR_POLICIES` were compared with the pinned service
+declarations in `schemas/mtproto.tl`; every entry has a validator branch. The
+fixed-field readers cover the no-field responses, ID/string fields, detailed
+info fields, session fields, and function-section requests without adding a
+new schema or generated registry.
+
+- `msgs_ack`, `msgs_state_req`, `msg_resend_req`, and `msgs_all_info` use the
+  boxed `Vector<long>` representation. Counts are capped at `MAX_SERVICE_IDS`,
+  IDs must be positive, and no attacker-controlled vector capacity is allocated
+  by the new `msgs_all_info` reader. `future_salts` uses the schema's bare vector
+  count and 16-byte `future_salt` elements (`valid_since`, `valid_until`, `salt`).
+- `rpc_answer_unknown` and `rpc_answer_dropped_running` have no fields and
+  therefore require exactly the four-byte constructor header. `rpc_answer_dropped`
+  checks its `msg_id`, `seq_no`, and `bytes` fields. Their existing incoming ACK
+  policy remains `Unverified`, so `receive_service_record` still fails closed at
+  the policy stage rather than guessing an ACK rule.
+- `rpc_result` checks a positive wrapper `req_msg_id`; its result `Object` remains
+  opaque. Container/gzip wrappers reuse the existing bounded MTProto decoders and
+  retain their structural, not nested-application-dispatch, boundary.
+- Deterministic tests now cover valid and invalid `msgs_all_info` vectors,
+  excessive counts, non-positive IDs, truncation, exact no-field responses, and
+  the `rpc_result` wrapper ID. These tests supplement the existing fixed-field,
+  container/gzip, future-salt, replay, and atomic-receive tests.
+
+## BAB 28.7.4 — security and failure review
 
 - The `DecryptedRecord` precondition remains explicit: only records produced by
   the verified decryption path may reach the owner. This increment does not
@@ -94,7 +120,7 @@ SHA.
 - The new error variants retain structured causes (`Tl`, `MtprotoError`, invalid
   constructor/body/session) without logging plaintext or sensitive values.
 
-## BAB 28.7.4 — cleanliness and ownership review
+## BAB 28.7.5 — cleanliness and ownership review
 
 - No `todo!`, `unimplemented!`, `dbg!`, production `unwrap`/`expect`, commented-out
   implementation, or hidden I/O was added. Tests use typed results and assertions.
@@ -104,12 +130,12 @@ SHA.
 - No schema registry, workflow, dependency manifest, lockfile, release tag, or
   contract tag is changed. No merge is authorized by this review.
 
-## BAB 28.7.5 — verification and remaining gates
+## BAB 28.7.6 — verification and remaining gates
 
-Code, deterministic tests, ADR addendum, this BAB 28 review, and progress notes
-were written before the consolidated remote CI batch. The final source was parsed/
-formatted with WASM rustfmt and checked with `git diff --check`; these are not
-Rust compilation or test evidence.
+For each increment, code, deterministic tests, ADR addendum, this BAB 28 review,
+and progress notes were written before its consolidated remote CI batch. The
+final source was parsed/formatted with WASM rustfmt and checked with
+`git diff --check`; these are not Rust compilation or test evidence.
 
 The initial `5070cfe` core run `53033677099` failed because the new module omitted
 the `MSGS_ACK_CONSTRUCTOR_ID` import; the resulting unreachable-match warnings and
@@ -128,10 +154,19 @@ following compile check also caught four missing `?` operators at the new
 `53035174413` and all earlier failed/cancelled runs remain repair history, not
 evidence for the next SHA.
 
-The exact-head remote CI batch and its actual job/run conclusions must be recorded
-in PR #47 and Status Board #2 after dispatch. A green run for another SHA is not
-evidence for this head. APK `CI-EVIDENCE` annotation-level and existing UI/Node.js
-warning caveats must be preserved rather than described as a clean evidence review.
+Code head `d548b45bd86cc69a9c99513e75b8046f6c81eea1` had exact-head CI
+**SUCCESS**: core run `53035456293` (host `164221881544`, no_std
+`164221881889`, supply-chain `164221882026`), FFI run `53035456451` (job
+`164222008841`), and APK run `53035456217` (job `164221953875`; `CI-EVIDENCE`
+test/lint/asmDebug/asmRelease all succeeded, with existing UI/Node.js warnings
+retained as caveats). This evidence applies only to that SHA. The schema-audit
+tests and local `rpc_result` wrapper-ID guard are the next checkpoint and require
+their own exact-head batch; no result is inherited.
+
+PR #47 was merged externally at `646d56bc84ca2752f4e8ec4c4df53701d4767170` from
+head `2c316861ba2f5d28bf6f3926d807683a855da343`; this agent did not perform that
+merge. After fetching the current `main`, the branch diff contains only this
+service-body increment. The current increment is not merged by this review.
 
 Still open: application/nested Object dispatch, durable production pending-request/
 body storage and encryption/key management, session traits, `stg-net` connection/
