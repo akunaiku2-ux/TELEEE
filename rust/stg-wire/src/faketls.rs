@@ -224,7 +224,7 @@ fn hmac_sha256(secret: &[u8], parts: &[&[u8]]) -> Result<[u8; 32], FakeTlsError>
     let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(secret)
         .map_err(|_| FakeTlsError::InvalidSecretLength)?;
     for part in parts {
-        mac.update(*part);
+        mac.update(part);
     }
     let bytes = mac.finalize().into_bytes();
     let mut output = [0_u8; 32];
@@ -281,7 +281,7 @@ pub fn verify_client_hello_digest(
     let timestamp = read_u32_le(&mac[28..32]) ^ read_u32_le(&original[28..32]);
     let actual_timestamp = timestamp.to_le_bytes();
     let expected_timestamp = now_unix.to_le_bytes();
-    if !bool::from((&actual_timestamp[..]).ct_eq(&expected_timestamp[..])) {
+    if !bool::from(actual_timestamp[..].ct_eq(&expected_timestamp[..])) {
         return Err(FakeTlsError::InvalidTimestamp);
     }
     Ok(original)
@@ -348,7 +348,7 @@ pub fn verify_server_hello(
     let mut zeroed = zeroizing_copy(packet)?;
     zeroed[SERVER_RANDOM_OFFSET..SERVER_RANDOM_OFFSET + CLIENT_RANDOM_BYTES].fill(0);
     let mac = hmac_sha256(secret, &[&client_random[..], zeroed.as_slice()])?;
-    if !bool::from((&original[..]).ct_eq(&mac[..])) {
+    if !bool::from(original[..].ct_eq(&mac[..])) {
         return Err(FakeTlsError::DigestMismatch);
     }
     Ok(offset)
