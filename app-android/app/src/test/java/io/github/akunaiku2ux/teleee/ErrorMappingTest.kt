@@ -3,6 +3,7 @@ package io.github.akunaiku2ux.teleee
 import io.github.akunaiku2ux.teleee.core.ErrorLocalizer
 import io.github.akunaiku2ux.teleee.core.ErrorMessageKey
 import io.github.akunaiku2ux.teleee.core.ErrorMetaUi
+import io.github.akunaiku2ux.teleee.core.LoginResultUi
 import io.github.akunaiku2ux.teleee.core.UiError
 import io.github.akunaiku2ux.teleee.core.toGatewayFailure
 import io.github.akunaiku2ux.teleee.core.toLoginResultUi
