@@ -86,6 +86,22 @@ certificate Application record. Rust tests additionally cover tampering, wrong
 client random, wrong secret, truncation, trailing bytes, missing ChangeCipherSpec,
 and excessive handshake records.
 
+## FakeTLS transport increment (working tree; Rust CI pending)
+
+The new `faketls_transport` module uses the same 103-byte ClientHello record
+above, now constructed with an explicit four-byte handshake header before the
+body. The independent Python construction reproduced the record exactly,
+including ClientRandom `fc16c92b18936d0fda2e5fb84cc506321089b391171ccf14b61204e75a808170`
+and timestamp `1286736061`.
+
+For the nested mock exchange, Python/OpenSSL independently modeled a 64-byte
+Obfuscated2 header with random byte `0x11`, protocol `dd dd dd dd`, and DC wire
+`10002`. The client `ping` and server `pong` payloads recovered in the correct
+directions after the header consumed 64 CTR bytes. These are static independent
+checks only; the new Rust tests and remote CI have not yet been run for this
+working tree. The minimal ClientHello profile is not a browser/uTLS fingerprint
+or a live handshake.
+
 ## Verification boundary
 
 The Python model passed as a static independent check. Remote code head

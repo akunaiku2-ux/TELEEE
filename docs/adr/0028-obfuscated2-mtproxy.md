@@ -145,3 +145,8 @@ primitive dalam `stg-wire::mtproxy` dan `stg-wire::faketls`. Keputusan scope di
 atas tetap berlaku: primitive tersebut bukan ClientHello generator, socket
 handshake, nesting Obfuscated2, atau verifikasi live. Full FakeTLS transport tetap
 merupakan increment berikutnya yang harus fail-closed.
+
+Checkpoint berikutnya dicatat terpisah di ADR-0031: `faketls_transport` menambahkan
+Sans-I/O FakeTLS dan nested Obfuscated2 dengan minimal reference ClientHello.
+Pernyataan di atas tetap menjelaskan scope PR #24/PR #28; ADR-0031 tidak mengklaim
+browser-compatible production transport, live Test DC, atau G1 completion.

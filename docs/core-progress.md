@@ -17,7 +17,8 @@ device, GitHub Release, or `core-ready-v1.0.0` claim is made here.
   1,998 lines plus final newline. The prompt itself is not edited by this work.
 - Brand `TELEEE`; Android applicationId `io.github.akunaiku2ux.teleee`; Rust `1.89.0`;
   local TL pin `237`; Android `arm64-v8a` / `aarch64-linux-android`, minimum API 26.
-- ADR `0001`–`0030` are the current core decision set. ADR-0028 records the
+- ADR `0001`–`0031` are the current core decision set. ADR-0031 is a DRAFT
+  FakeTLS Sans-I/O transport checkpoint with remote CI pending; ADR-0028 records the
   merged Obfuscated2 transport checkpoint and its remaining MTProxy/FakeTLS/live
   gates; ADR-0029 records the separate pure-Rust DC wire-ID policy boundary;
   ADR-0023 records the G0/G3
@@ -231,6 +232,23 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   claim is made. Any future live probe still requires `STG_TEST_DC_ONLY=1` plus
   explicit authorization.
 
+### G1 FakeTLS Sans-I/O transport draft — 2026-12-29
+
+- `stg-wire::faketls_transport` now contains a minimal reference ClientHello
+  generator, incremental FakeTLS payload records, nested Obfuscated2 handshake,
+  parsed-secret adapters, bounded buffering, redacted state, and fail-closed
+  transport errors. It performs no socket, DNS, MTProto auth-key, session, or
+  live Test DC operation.
+- The minimal profile is not gotd's full uTLS Chrome fingerprint. Browser-
+  compatible production ClientHello, streaming socket handshake, `stg-net`/Lab/
+  probe integration, auth-key/PFS/SRP, replay/ACK integration, physical-device,
+  and live verification remain open.
+- ADR-0031, `docs/self-review-g1-mtproxy-faketls-transport.md`, and the updated
+  vector document record the source review and independent Python/OpenSSL model
+  checks. Rust tests are written but have not run locally; remote CI is pending
+  for this working tree. No CI result, merge, live result, release, or
+  `core-wave1-ready` claim is made by this draft.
+
 ## G2 — Storage, PQC, cloud drive, and synchronization
 
 In progress as scaffold/primitives only; not complete. Account/session isolation,
@@ -300,6 +318,9 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
 - This documentation-only checkpoint uses `[skip ci]`; no new CI result is claimed for its
   SHA. Status Board #2 is authoritative for the current documentation SHA and any run
   results.
+- The current working tree also contains the ADR-0031 FakeTLS Sans-I/O transport
+  draft. Its source/tests/docs are written, but remote CI and any PR/merge state
+  must be recorded separately; it is not a completed G1 increment.
 - Live Test DC was not run and requires `STG_TEST_DC_ONLY=1` plus explicit authorization.
   Physical-device, R8/JNA release, GitHub Release, `core-wave1-ready`, and
   `core-ready-v1.0.0` claims remain unverified.
