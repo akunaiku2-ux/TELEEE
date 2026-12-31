@@ -111,6 +111,13 @@ were written before the consolidated remote CI batch. The final source was parse
 formatted with WASM rustfmt and checked with `git diff --check`; these are not
 Rust compilation or test evidence.
 
+The initial `5070cfe` core run `53033677099` failed because the new module omitted
+the `MSGS_ACK_CONSTRUCTOR_ID` import; the resulting unreachable-match warnings and
+E0425 errors are repair history, not a passing result. The repair adds that import
+and is subject to a new exact-head batch. FFI `53033676937` succeeded on the initial
+head, while APK `53033676961` was still running during this diagnosis; neither is
+inherited as evidence for the repair SHA.
+
 The exact-head remote CI batch and its actual job/run conclusions must be recorded
 in PR #47 and Status Board #2 after dispatch. A green run for another SHA is not
 evidence for this head. APK `CI-EVIDENCE` annotation-level and existing UI/Node.js
