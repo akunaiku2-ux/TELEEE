@@ -128,7 +128,7 @@ impl CtrStream {
     fn apply(&mut self, bytes: &mut [u8]) {
         for byte in bytes {
             if self.used == AES_BLOCK_BYTES {
-                let mut block = Block::from([0_u8; AES_BLOCK_BYTES]);
+                let mut block = Block::from(self.counter);
                 self.cipher.encrypt_block(&mut block);
                 let new_stream: [u8; AES_BLOCK_BYTES] = block.into();
                 let mut previous = core::mem::replace(&mut self.key_stream, new_stream);
