@@ -148,6 +148,11 @@ memiliki exact-head **SUCCESS**: core `53017568000`, FFI `53017567979`, APK `530
 dicatat di PR #41/Status Board; hasil tidak diwariskan lintas head. Tidak ada live Test DC,
 physical-device, release, G1 completion, atau `core-wave1-ready` claim.
 
+Addendum disconnect reconciliation planner (ADR-0035): `stg_wire::reconcile::plan_disconnect`
+mengubah snapshot metadata `RequestTracker` menjadi bounded, read-only actions untuk review setelah disconnect. `Queued` menghasilkan `SendInitial`; idempoten `Sent`/`Acked` dengan budget tersisa menghasilkan `ResendRequired`; non-idempoten yang belum direkonsiliasi selalu menghasilkan `ReconcileRandomId`, termasuk saat budget habis. Outcome `Found` menghasilkan `HoldForAnswer`, sedangkan `NotFound` hanya dapat menghasilkan resend dengan stable `random_id` yang sama dan budget tersisa. Plan tidak memanggil authorization, lookup, alokasi header, socket, automatic resend, reset/migrasi session, durable storage, atau exactly-once delivery.
+
+Test deterministik mencakup initial send, authorization boundary, stable random ID, kedua outcome, budget exhaustion, `Acked`, `Other`, terminal records, session/bound checks, truncation, dan redaction. Ini primitive Sans-I/O, bukan bukti integrasi mock-server/live. Audit ADR-0034 dan boundaries sebelumnya tetap terbuka. Source head `73e1fc9942255eed797685accaf424d743e9f3ef` memiliki exact-head **SUCCESS**: core `53025070448`, FFI `53025070470`, APK `53025070415` (caveat annotation `CI-EVIDENCE` tetap dicatat). Head dokumentasi-only diverifikasi terpisah dan dicatat di PR #44/Status Board #2. Tidak ada live Test DC, physical-device, release, G1 completion, atau `core-wave1-ready` claim.
+
 ## Transport framing G1 (draft)
 
 - `stg-wire` menulis decoder Sans-I/O untuk Abridged, Intermediate, dan Padded
