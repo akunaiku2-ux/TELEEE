@@ -95,9 +95,10 @@ tidak boleh disamarkan dengan menghapus `%` secara diam-diam.
   caller mengonfirmasi `was_sent_recently`; notifikasi yang tidak cocok diabaikan.
   Aturan resmi dan pemeriksaan `wasSent` tdesktop mendukung guard ini. gotd yang
   menyimpan salt tanpa pencocokan tetap dicatat sebagai divergensi referensi yang
-  sengaja tidak diadopsi proyek. Mapping kode 16/17 mengikuti master prompt;
-  perilaku gotd yang memanggil `failSession` untuk kode 17 juga tetap harus diuji
-  pada integrasi, bukan disamarkan.
+  sengaja tidak diadopsi proyek. Mapping awal kode 16/17 mengikuti master prompt;
+  addendum ADR-0033 selanjutnya mempertahankan sinkronisasi offset sekaligus
+  kewajiban `failSession`/replacement gotd untuk kode 17, sehingga perilaku tersebut
+  tidak disamarkan atau diabaikan.
 
 ## Gerbang
 

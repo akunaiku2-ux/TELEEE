@@ -957,12 +957,19 @@ pub fn decode_bad_server_salt(input: &[u8]) -> Result<BadServerSalt, ServiceErro
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BadMessageAction {
     /// Synchronize the clock and resend with a corrected msg_id/container.
+    /// Code 16 is the time-correction case; the caller still owns any resend.
     SynchronizeTimeAndResend,
     /// Emit a redacted bug diagnostic and reset the session. The session owner
     /// must reconcile pending requests; this module does not perform the reset.
     ResetSession,
     Resend,
+    /// Replace the connection/session after caller reconciliation. This is
+    /// used for seq_no errors that require a new session ID.
     NewSession,
+    /// Code 17 requires both clock correction from the notification's own
+    /// server `msg_id` and replacement of the old session/connection. It must
+    /// not be answered by reusing the old session's monotonic ID/seq_no state.
+    SynchronizeTimeAndNewSession,
     /// A bad_msg_notification has no salt field. The caller must obtain the
     /// replacement salt through bad_server_salt before resending.
     UpdateSaltRequired,
@@ -977,7 +984,12 @@ pub fn plan_bad_message(
 ) -> Result<BadMessageAction, ServiceError> {
     notification.validate()?;
     match notification.error_code {
-        16 | 17 => Ok(BadMessageAction::SynchronizeTimeAndResend),
+        16 => Ok(BadMessageAction::SynchronizeTimeAndResend),
+        // The master prompt requires clock synchronization for code 17, and
+        // gotd additionally fails the old session. Preserve both requirements:
+        // reset from the notification's own server msg_id, then replace the
+        // session/connection rather than resending with old monotonic state.
+        17 => Ok(BadMessageAction::SynchronizeTimeAndNewSession),
         18 | 19 | 34 | 35 => Ok(BadMessageAction::ResetSession),
         20 => Ok(BadMessageAction::Resend),
         32 | 33 => Ok(BadMessageAction::NewSession),
@@ -1039,7 +1051,9 @@ impl ResendBudget {
             | BadMessageAction::Resend
             | BadMessageAction::UpdateSaltRequired
             | BadMessageAction::SplitContainerAndResendOnce => Self::new(1),
-            BadMessageAction::ResetSession | BadMessageAction::NewSession => {
+            BadMessageAction::ResetSession
+            | BadMessageAction::NewSession
+            | BadMessageAction::SynchronizeTimeAndNewSession => {
                 Err(ServiceError::InvalidConfiguration)
             }
         }
@@ -1781,12 +1795,14 @@ mod tests {
 
     #[test]
     fn bad_message_actions_cover_master_prompt_codes() -> Result<(), ServiceError> {
-        for code in [16, 17] {
-            assert_eq!(
-                plan_bad_message(&BadMsgNotification::new(4, 1, code)?)?,
-                BadMessageAction::SynchronizeTimeAndResend
-            );
-        }
+        assert_eq!(
+            plan_bad_message(&BadMsgNotification::new(4, 1, 16)?)?,
+            BadMessageAction::SynchronizeTimeAndResend
+        );
+        assert_eq!(
+            plan_bad_message(&BadMsgNotification::new(4, 1, 17)?)?,
+            BadMessageAction::SynchronizeTimeAndNewSession
+        );
         for code in [18, 19, 34, 35] {
             assert_eq!(
                 plan_bad_message(&BadMsgNotification::new(4, 1, code)?)?,
@@ -1854,11 +1870,11 @@ mod tests {
         budget.consume()?;
         assert_eq!(budget.consume(), Err(ServiceError::RetryLimitExceeded));
 
-        for code in [16, 17, 20, 48] {
+        for code in [16, 20, 48] {
             let notification = BadMsgNotification::new(4, 1, code)?;
             assert_eq!(ResendBudget::for_bad_message(&notification)?.remaining(), 1);
         }
-        for code in [18, 32] {
+        for code in [17, 18, 32] {
             let notification = BadMsgNotification::new(4, 1, code)?;
             assert_eq!(
                 ResendBudget::for_bad_message(&notification).err(),
