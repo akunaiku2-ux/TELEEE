@@ -90,6 +90,44 @@ class CatalogComposerTest {
     }
 
     @Test
+    fun collectStopsOnCursorCycleWithoutDuplicatingPages() = runBlocking {
+        var fetches = 0
+        val scripted = pager(
+            mapOf(
+                null to CatalogPageUi(listOf(item("p0", CatalogKind.FILE)), "a"),
+                "a" to CatalogPageUi(listOf(item("p1", CatalogKind.FILE)), "b"),
+                "b" to CatalogPageUi(listOf(item("p2", CatalogKind.FILE)), "a"),
+            ),
+        )
+        val counting = { cursor: String?, limit: Int ->
+            fetches++
+            scripted(cursor, limit)
+        }
+        val result = CatalogPager.collect(counting)
+        val collection = (result as GatewayResult.Success).value
+        // Cycle a->b->a must stop at the repeat: each page counted once,
+        // no fourth fetch, and the partial scan is honestly truncated.
+        assertEquals(listOf("p0", "p1", "p2"), collection.items.map { it.id })
+        assertTrue(collection.truncated)
+        assertEquals(3, fetches)
+    }
+
+    @Test
+    fun collectStopsWhenCursorReturnsToFirstHop() = runBlocking {
+        val result = CatalogPager.collect(
+            pager(
+                mapOf(
+                    null to CatalogPageUi(listOf(item("p0", CatalogKind.FILE)), "a"),
+                    "a" to CatalogPageUi(listOf(item("p1", CatalogKind.FILE)), "a"),
+                ),
+            ),
+        )
+        val collection = (result as GatewayResult.Success).value
+        assertEquals(listOf("p0", "p1"), collection.items.map { it.id })
+        assertTrue(collection.truncated)
+    }
+
+    @Test
     fun collectPropagatesPageFailureWithoutPartialResult() = runBlocking {
         val fetch = { cursor: String?, _: Int ->
             if (cursor == null) {
