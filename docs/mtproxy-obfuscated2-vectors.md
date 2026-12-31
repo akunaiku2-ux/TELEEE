@@ -1,7 +1,8 @@
 # Obfuscated2 deterministic vectors
 
-Status: **research fixtures; synthetic test data only, not credentials and not a
-live Test DC result.** The primary reference is gotd/td commit
+Status: **synthetic test fixtures; CI PASSED on code head
+`5463dd97d7d27a23fb287617335cb909577e09e0`, not a live Test DC result.** The
+primary reference is gotd/td commit
 `fa000d40b71cadc554e5129ba2612ab11d46d9ea`, especially
 `mtproxy/obfuscated2/obfuscated2_test.go`. All values below use protocol
 `dd dd dd dd` and DC `2` (`02 00` little-endian).
@@ -89,7 +90,9 @@ ASCII `a` bytes.
 - Rust tests are written for reserved-prefix retry (including a zero second
   word), retry exhaustion, RNG failure, empty/short/long secret rejection,
   exact 64-byte header input, chunked encrypt/decrypt continuity, and a
-  deterministic mock-server accept/decrypt exchange. Their execution is pending
-  remote exact-head CI.
-- No Cargo/Rust compilation is claimed by this document. Remote exact-head CI
-  and any separately approved live Test DC verification remain required.
+  deterministic mock-server accept/decrypt exchange. They passed in remote
+  exact-head CI on `5463dd97d7d27a23fb287617335cb909577e09e0` (`ci-core`
+  `52934580070`, `ci-android-ffi` `52934580066`, `ci-android-apk` `52934580050`).
+- No Cargo/Rust compilation is claimed locally by this document. The listed
+  remote runs verify only that code head; any separately approved live Test DC
+  verification remains required and has not been performed.

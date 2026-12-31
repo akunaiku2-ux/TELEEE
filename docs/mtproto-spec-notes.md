@@ -157,10 +157,12 @@ vektor sebelum digunakan.
 Dengan/tanpa secret proxy: source gotd pin dan Telegram Desktop pin telah
 memverifikasi layout header 64 byte, offset KDF, reverse inbound, SHA-256 dengan
 16 byte secret, AES-256-CTR, dan reserved prefix. ADR-0028 dan
-`docs/mtproxy-obfuscated2-vectors.md` mencatat vektor deterministic; implementasi
-Sans-I/O telah ditulis tetapi menunggu CI exact-head. FakeTLS (`ee`) dan parser
-link MTProxy tetap di luar modul Obfuscated2 dan harus ditolak/disediakan oleh
-adapter yang terverifikasi. Tidak ada klaim live Test DC atau DC offset/media-only.
+`docs/mtproxy-obfuscated2-vectors.md` mencatat vektor deterministic. Code head
+`5463dd97d7d27a23fb287617335cb909577e09e0` telah lulus CI exact-head (`ci-core`
+`52934580070`, `ci-android-ffi` `52934580066`, `ci-android-apk` `52934580050`).
+FakeTLS (`ee`) dan parser link MTProxy tetap di luar modul Obfuscated2 dan harus
+ditolak/disediakan oleh adapter yang terverifikasi. Tidak ada klaim live Test DC
+atau DC offset/media-only.
 
 ## Service message dan PFS
 

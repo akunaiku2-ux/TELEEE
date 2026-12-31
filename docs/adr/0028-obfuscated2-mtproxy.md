@@ -1,6 +1,6 @@
 # ADR-0028: Obfuscated2 dan batas MTProxy
 
-- Status: **CODE WRITTEN — source verification dan deterministic vectors selesai; remote CI dan live gates belum diverifikasi.**
+- Status: **OBFUSCATED2 CODE CHECKPOINT — CI PASSED on code head `5463dd97d7d27a23fb287617335cb909577e09e0`; PR #24 open, not merged, not G1 complete.**
 - Tanggal: 2026-12-29 UTC.
 - Scope: Sans-I/O Obfuscated2 header and directional AES-CTR streams in `stg-wire`.
   Socket I/O, MTProxy link parsing, FakeTLS, auth-key/PFS/SRP, session/network
@@ -118,8 +118,17 @@ Implementasi dan test deterministik sudah ditulis untuk header dan payload
 gotd, secret kosong, secret 16 byte, retry reserved prefix, RNG failure,
 fragmentasi, continuity CTR, receive accept/mock-server, dan input
 secret/header invalid. Vektor independent dihitung dengan Python `hashlib` dan
-OpenSSL. Code head harus lulus fmt/clippy/tests remote exact-head sebelum klaim
-checkpoint; sampai saat itu status tetap **belum diverifikasi oleh CI**.
+OpenSSL. Code head `5463dd97d7d27a23fb287617335cb909577e09e0` lulus:
+
+- `ci-core` run `52934580070`: host fmt/clippy/tests, supply-chain, dan `no_std`
+  **SUCCESS**.
+- `ci-android-ffi` run `52934580066`: **SUCCESS**.
+- `ci-android-apk` run `52934580050`: **SUCCESS**.
+
+Run `52933457264` (head `8e2acd7`) dan `52934108353` (head `1dfe25b`) adalah
+history repair untuk mutability/format dan CTR counter block; keduanya bukan bukti
+final. Commit dokumentasi-only ini memakai `[skip ci]` dan tidak mewarisi hasil
+CI ke SHA dokumentasi tersebut.
 
 Belum ada klaim live Test DC, physical-device, release, G1 completion, atau
 `core-wave1-ready`. ADR ditinjau ulang jika source pin, KDF/CTR, secret parsing,
