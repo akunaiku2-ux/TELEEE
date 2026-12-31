@@ -154,10 +154,13 @@ Obfuscated2 dipakai. `stg-net` memisahkan `key_exchange_id()` dan
 negative/media-only DC belum didukung pada tipe G0 dan harus ditambahkan dengan
 vektor sebelum digunakan.
 
-Dengan/tanpa secret proxy: source menunjukkan secret memengaruhi tag/codec dan
-handshake Obfuscated2; derivation exact untuk seluruh varian belum diimplementasikan
-atau diverifikasi. G1 memerlukan vektor primer untuk secret empty, MTProxy TLS, dan
-codec custom.
+Dengan/tanpa secret proxy: source gotd pin dan Telegram Desktop pin telah
+memverifikasi layout header 64 byte, offset KDF, reverse inbound, SHA-256 dengan
+16 byte secret, AES-256-CTR, dan reserved prefix. ADR-0028 dan
+`docs/mtproxy-obfuscated2-vectors.md` mencatat vektor deterministic; implementasi
+Sans-I/O telah ditulis tetapi menunggu CI exact-head. FakeTLS (`ee`) dan parser
+link MTProxy tetap di luar modul Obfuscated2 dan harus ditolak/disediakan oleh
+adapter yang terverifikasi. Tidak ada klaim live Test DC atau DC offset/media-only.
 
 ## Service message dan PFS
 

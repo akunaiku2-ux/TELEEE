@@ -14,6 +14,7 @@
 extern crate alloc;
 
 pub mod mtproto;
+pub mod obfuscated2;
 pub mod record;
 pub mod service;
 
