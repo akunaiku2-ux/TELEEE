@@ -375,6 +375,37 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   Test DC tetap terbuka. Live Test DC memerlukan `STG_TEST_DC_ONLY=1` plus separate
   explicit approval.
 
+### G1 request lifecycle and bounded retry — source checkpoint
+
+- ADR-0034 menambahkan `stg_wire::request::RequestTracker`: status `Queued`, `Sent`,
+  `Acked`, `Answered`, `Cancelled`, dan `Failed`, batas 1.024 record, serta budget
+  send attempt yang disuplai caller. Tracker menyimpan metadata, bukan body atau secret.
+- Request non-idempoten wajib menyimpan `random_id` sebelum pengiriman; varian write
+  `SendMessage`, `SendMedia`, dan `ForwardMessages` eksplisit. RNG dapat disuntikkan
+  melalui `RandomSource`. Request idempoten dapat di-authorize retry tanpa lookup,
+  sedangkan non-idempoten memerlukan `confirm_random_id_reconciliation` dengan observed
+  ID dan outcome `Found`/`NotFound` setelah caller melakukan reconciliasi server. `Found`
+  melarang blind retransmission; setiap attempt retry memerlukan outcome baru. `Debug`
+  meredact `random_id`.
+- `mark_sent` hanya mencatat pengiriman yang sudah dilakukan caller dan memeriksa random
+  ID yang sama. Retry dari `Sent`/`Acked` memerlukan authorization satu-use dan `msg_id`
+  client yang lebih baru dalam sesi yang sama; alokasi `seq_no` dan monotonicitas global
+  tetap milik `SessionOwner`. `pending_requests` memberi bounded view untuk reconciliasi
+  disconnect, dan `purge_terminal` hanya melepaskan record terminal secara eksplisit.
+  Tidak ada socket, resend otomatis, reset, disconnect, atau migrasi session implisit.
+  Request lintas sesi harus direkonsiliasi dan di-enqueue ulang secara eksplisit oleh
+  caller. Body dan persistensi pending request tetap di luar tracker.
+- Test deterministik mencakup lifecycle, fresh ID, budget, stable/mismatch random ID,
+  outcome reconciliasi, retry dari ACK, duplicate detection, invalid transitions,
+  cancellation, RNG failure, dan kapasitas. Source di-parse
+  dan diformat dengan WASM rustfmt; tidak ada local Cargo/Rustc build/test. Code head
+  `c57fa92164708732b86891aa25e9dcbe65075251` memiliki exact-head **SUCCESS**: core run
+  `53017568000`, FFI run `53017567979`, APK run `53017567938` (APK retaining the
+  `CI-EVIDENCE` caveat). Head dokumentasi-only diverifikasi terpisah dan dicatat di
+  PR #41/Status Board; hasil tidak diwariskan lintas head. Tidak ada live Test DC,
+  physical-device, release, G1 completion, atau `core-wave1-ready` claim. Live Test DC
+  memerlukan `STG_TEST_DC_ONLY=1` plus separate explicit approval.
+
 ## G2 — Storage, PQC, cloud drive, and synchronization
 
 In progress as scaffold/primitives only; not complete. Account/session isolation,

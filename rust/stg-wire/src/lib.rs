@@ -20,6 +20,7 @@ pub mod mtproto;
 pub mod mtproxy;
 pub mod obfuscated2;
 pub mod record;
+pub mod request;
 pub mod service;
 pub mod session;
 

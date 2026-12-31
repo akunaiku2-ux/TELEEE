@@ -131,6 +131,23 @@ bukan resend otomatis atau bukti integrasi live. Tidak ada live-DC, physical-dev
 release, atau wave-ready yang diklaim. Code head `fcbf49d…` memiliki tiga run
 exact-head **SUCCESS**; commit dokumentasi-only berikutnya tidak memiliki hasil CI baru.
 
+Addendum request lifecycle (ADR-0034): `RequestTracker` menambahkan status permintaan
+`Queued`/`Sent`/`Acked`/`Answered`/`Cancelled`/`Failed`, batas 1.024 record, dan budget
+attempt caller. Varian write `SendMessage`/`SendMedia`/`ForwardMessages` wajib menyimpan
+`random_id` sebelum send. Retry non-idempoten membutuhkan observed ID dan outcome
+`Found`/`NotFound` dari lookup caller; `Found` melarang blind retransmission, sedangkan
+idempoten dapat direct-authorize. `mark_sent` hanya mencatat aksi caller, memeriksa random
+ID yang sama, dan retry dari `Sent`/`Acked` memerlukan authorization satu-use plus fresh
+client `msg_id`; setiap attempt memerlukan reconciliasi baru. `seq_no` dan monotonicitas
+global tetap dialokasikan oleh session owner. `pending_requests` mendukung review disconnect
+dan `purge_terminal` hanya melepaskan record terminal secara eksplisit. Tracker tidak
+melakukan lookup, socket, resend, reset, migrasi session, atau persistensi body. Ini adalah primitive Sans-I/O, bukan
+bukti exactly-once atau reconciliasi end-to-end. Code head `c57fa92164708732b86891aa25e9dcbe65075251`
+memiliki exact-head **SUCCESS**: core `53017568000`, FFI `53017567979`, APK `53017567938`
+(APK retaining the `CI-EVIDENCE` caveat). Head dokumentasi-only diverifikasi terpisah dan
+dicatat di PR #41/Status Board; hasil tidak diwariskan lintas head. Tidak ada live Test DC,
+physical-device, release, G1 completion, atau `core-wave1-ready` claim.
+
 ## Transport framing G1 (draft)
 
 - `stg-wire` menulis decoder Sans-I/O untuk Abridged, Intermediate, dan Padded
