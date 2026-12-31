@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -97,7 +97,7 @@ fun TeleeeRoot(vm: TeleeeViewModel) {
                         val tabs = listOf(
                             Triple(Routes.CHATS, R.string.tab_chats, Icons.Filled.Email),
                             Triple(Routes.DRIVE, R.string.tab_drive, Icons.Filled.Home),
-                            Triple(Routes.TRANSFERS, R.string.tab_transfers, Icons.Filled.List),
+                            Triple(Routes.TRANSFERS, R.string.tab_transfers, Icons.AutoMirrored.Filled.List),
                             Triple(Routes.SETTINGS, R.string.tab_settings, Icons.Filled.Settings),
                         )
                         tabs.forEach { (route, labelRes, icon) ->
