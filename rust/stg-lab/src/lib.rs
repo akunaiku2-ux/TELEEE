@@ -7,6 +7,10 @@
 
 extern crate alloc;
 
+mod session;
+
+pub use session::{LabSessionStore, MAX_LAB_SESSIONS};
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ExperimentStatus {
     Planned,

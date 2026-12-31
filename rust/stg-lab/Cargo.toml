@@ -12,7 +12,9 @@ description.workspace = true
 [dependencies]
 stg-pqc = { workspace = true }
 stg-net = { workspace = true }
+stg-store-api = { workspace = true }
 thiserror = { workspace = true }
+zeroize = { workspace = true }
 
 [lints.rust]
 unsafe_code = "forbid"

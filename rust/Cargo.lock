@@ -3419,6 +3419,7 @@ dependencies = [
  "stg-store",
  "stg-store-api",
  "thiserror 2.0.18",
+ "zeroize",
 ]
 
 [[package]]
@@ -3446,6 +3447,7 @@ dependencies = [
  "stg-core",
  "thiserror 2.0.18",
  "uniffi",
+ "zeroize",
 ]
 
 [[package]]
@@ -3454,7 +3456,9 @@ version = "0.1.0"
 dependencies = [
  "stg-net",
  "stg-pqc",
+ "stg-store-api",
  "thiserror 2.0.18",
+ "zeroize",
 ]
 
 [[package]]
@@ -3537,9 +3541,15 @@ version = "0.1.0"
 name = "stg-wire"
 version = "0.1.0"
 dependencies = [
+ "aes",
+ "base64 0.22.1",
  "crc32fast",
+ "hmac",
  "miniz_oxide",
+ "sha2",
  "stg-tl",
+ "subtle",
+ "zeroize",
 ]
 
 [[package]]

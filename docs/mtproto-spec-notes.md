@@ -150,14 +150,33 @@ Mapping branch production/test terkonfirmasi dari source TDLib; kecocokan dengan
 gotd `telegram/internal/manager/create.go` menambah 10000 pada `Options.DC` untuk
 Test DC key exchange. `telegram/dcs/plain.go` menambah offset hanya ketika
 Obfuscated2 dipakai. `stg-net` memisahkan `key_exchange_id()` dan
-`obfuscated_handshake_id()`; ID logis tetap dipakai untuk account scope. Aturan
-negative/media-only DC belum didukung pada tipe G0 dan harus ditambahkan dengan
-vektor sebelum digunakan.
+`obfuscated_handshake_id()`; ID logis tetap dipakai untuk account scope.
+ADR-0029 menambahkan `DcWireId` untuk signed wire ID dengan transformasi
+`mtproxy_media_only` dan `plain_obfuscated_handshake` yang diberi nama menurut
+source path gotd, plus validasi signed-16-bit dan test boundary. PR #26 adalah
+checkpoint kebijakan ini; status PR serta Run ID/hasil exact-head dicatat di
+PR #26/Status Board #2, bukan di-cache di file ini. Pemilihan candidate
+CDN/media-only, DNS, socket, dan perilaku live tetap terbuka.
 
-Dengan/tanpa secret proxy: source menunjukkan secret memengaruhi tag/codec dan
-handshake Obfuscated2; derivation exact untuk seluruh varian belum diimplementasikan
-atau diverifikasi. G1 memerlukan vektor primer untuk secret empty, MTProxy TLS, dan
-codec custom.
+Dengan/tanpa secret proxy: source gotd pin dan Telegram Desktop pin telah
+memverifikasi layout header 64 byte, offset KDF, reverse inbound, SHA-256 dengan
+16 byte secret, AES-256-CTR, dan reserved prefix. ADR-0028 dan
+`docs/mtproxy-obfuscated2-vectors.md` mencatat vektor deterministic. Code head
+`5463dd97d7d27a23fb287617335cb909577e09e0` telah lulus CI exact-head (`ci-core`
+`52934580070`, `ci-android-ffi` `52934580066`, `ci-android-apk` `52934580050`).
+PR #24 telah di-merge sebagai `1e476fdf206699c36d72876961e4be62c70ebeee`; hasil
+post-merge dicatat di Status Board #2. FakeTLS (`ee`) dan parser link MTProxy tetap
+di luar modul Obfuscated2 dan harus ditolak/disediakan oleh adapter yang
+terverifikasi. ADR-0030 menambahkan checkpoint parser link/secret dan FakeTLS record/HMAC
+primitive melalui `stg-wire::mtproxy` dan `stg-wire::faketls`, dengan vektor sintetis
+independen dan test deterministik pada source. Parser ini belum melakukan socket,
+DNS, ClientHello browser generation, atau FakeTLS handshake lengkap; model Python
+static lulus. Code head `01cbfa2869b139c62928df4ea098c32e60486278` telah lulus CI
+exact-head (`ci-core` `52955362609`, `ci-android-ffi` `52955362615`,
+`ci-android-apk` `52955362638`), termasuk host Rust tests/no_std/Android builds;
+head dokumentasi-only dicatat di PR #28/Status Board #2. FakeTLS (`ee`) masih harus
+melewati verifier/adapter lengkap sebelum transport dipakai. Tidak ada klaim live
+Test DC atau kebijakan CDN/media-only lengkap.
 
 ## Service message dan PFS
 

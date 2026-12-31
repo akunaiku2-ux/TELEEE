@@ -17,9 +17,16 @@ device, GitHub Release, or `core-ready-v1.0.0` claim is made here.
   1,998 lines plus final newline. The prompt itself is not edited by this work.
 - Brand `TELEEE`; Android applicationId `io.github.akunaiku2ux.teleee`; Rust `1.89.0`;
   local TL pin `237`; Android `arm64-v8a` / `aarch64-linux-android`, minimum API 26.
-- ADR `0001`–`0024` are the current core decision set. ADR-0023 records the G0/G3
+- ADR `0001`–`0031` are the current core decision set. ADR-0031 records the
+  FakeTLS Sans-I/O transport checkpoint; code head `ef3c67c…` is CI PASSED and
+  documentation-head evidence is tracked separately; ADR-0028 records the
+  merged Obfuscated2 transport checkpoint and its remaining MTProxy/FakeTLS/live
+  gates; ADR-0029 records the separate pure-Rust DC wire-ID policy boundary;
+  ADR-0023 records the G0/G3
   DoD boundary, the non-compliant historical tag, and the new contract-version rule;
-  ADR-0024 records the separate manual MTProto object codec and its remaining gates.
+  ADR-0024 records the separate manual MTProto object codec and its remaining gates;
+  ADR-0026 records the Lab-only session-store semantics and its security boundary;
+  ADR-0027 records the G1 FFI auth surface and its UI mapping.
 
 ## G0 — Research, ADR, contract, and scaffold
 
@@ -27,18 +34,21 @@ device, GitHub Release, or `core-ready-v1.0.0` claim is made here.
 asserted by this file; read Status Board #2 for the exact-head batch and actual tag.**
 The contract tag remains `core-contract-v0.3.0` at `a725dc8`; later coordination commits
 do not move it. The user has run AGENT-UI. The core handoff is written in
-`docs/contracts/ui-handoff-map.md`; UI acknowledgment remains Issue #4/G4 and is not
-invented by core.
+`docs/contracts/ui-handoff-map.md`; UI acknowledgment is tracked in Issue #4/G4 and is
+not invented by core. The current tracker state is recorded in Status Board #2.
 
 - `docs/contracts/core-api-spec.md`, `uniffi-contract.md`, and `events-and-errors.md`
   define the actual Android surface, future BAB 32 operations, lifecycle/thread/
   cancellation/idempotency/resource ownership, events, stable error metadata, and
   redactor gates. The future catalog now has **124/124 operation rows marked `NI-`**.
-- Auth target contract now distinguishes `start_phone_login`, `verify_login_code`,
-  `resend_login_code`, and `submit_login_password`; `LoginChallenge` remains opaque and
-  owned by the caller. `LoginResult` distinguishes `PasswordRequired` from
-  `Authenticated(AccountRef)`. `inject_master_key(account, key)` is an explicit `NI-G2`
-  target, not a hidden onboarding implementation.
+- G1 FFI auth surface now exposes typed stubs for `start_phone_login`,
+  `verify_login_code`, `submit_login_password`, and `start_qr_login` (ADR-0027).
+  `LoginChallenge` is opaque and owned by the caller; `LoginOutcome` distinguishes
+  `PasswordRequired` from `Authenticated { account_ref }`, and password login returns
+  `Authenticated`. These are `NotImplemented(G1)` stubs, not live login. The older
+  target-only `PhoneInput`/`CodeInput`/`SecretInput` shapes are retained only as
+  historical contract notes. `inject_master_key(account, key)` remains an explicit
+  `NI-G2` target, not a hidden onboarding implementation.
 - `stg-core` retains network/PQC/storage causes and derives stable error categories;
   `stg-ffi` carries `FfiErrorInfo` on every error variant. `NotImplemented` carries
   `operation` and `target_wave`; generated Kotlin must expose `targetWave`. `operation`
@@ -106,6 +116,148 @@ record-layer, session, network, Lab/probe, service-message, and live Test DC wor
 tracked in Issue #9. Live Test DC requires `STG_TEST_DC_ONLY=1` and explicit
 authorization and remains unverified. No `core-wave1-ready` claim is made.
 
+### G1 record-layer code checkpoint — 2026-12-29
+
+- `stg-wire::record` implements MTProto 2.0 KDF, AES-256-IGE over audited AES block
+  primitives, constant-time `msg_key` verification, opaque record bodies, injected
+  CSPRNG/time, mandatory expected session validation, direction/length/padding
+  checks, and bounded replay handling.
+- The module is exported from `stg-wire`; direct pinned dependencies are `aes
+  0.9.1`, `sha2 0.11.3`, `subtle 2.6.1`, and `zeroize 1.8.1`. No `SessionStore`
+  redefinition or `app-android/**` change is included.
+- Independent synthetic KDF/IGE/full-envelope fixtures and tests beside the
+  implementation cover tamper, direction, session, length, padding, time, RNG,
+  duplicate, and replay-outside-window cases. The initial fixture `msg_id`
+  mismatch was corrected and both envelopes were independently decrypted again
+  with Python/OpenSSL. ADR-0025 and `docs/self-review-g1-record-layer.md` contain
+  the BAB 28 review, repair history, and final fixture provenance.
+- **Exact code head `945d547cac545b87039b49a92efe4cbbad75525d` has CI PASSED:**
+  `ci-core` run `52852508246` (host fmt/clippy/tests, supply-chain, and no_std),
+  `ci-android-ffi` run `52852508183`, and `ci-android-apk` run `52852508222` are
+  all **SUCCESS**. Earlier runs `52851202776` and `52852002248` are repair history,
+  not final evidence. The following documentation-only `[skip ci]` checkpoint has
+  no new CI result inferred for its SHA.
+- At that record-layer checkpoint, Obfuscated2 and the later auth-key/PFS/SRP,
+  session/network integration, and live Test DC gates were still open. Obfuscated2
+  Sans-I/O has since been merged separately in PR #24. Live Test DC still requires
+  `STG_TEST_DC_ONLY=1` and explicit authorization. No `core-wave1-ready`, release,
+  physical-device, or G1–G5 completion claim is made.
+
+### G1 Lab session-store merged checkpoint — 2026-12-31
+
+- `stg_lab::LabSessionStore` implements the existing `SessionStore` trait with a
+  bounded, in-memory Lab adapter. It stores opaque caller-encrypted bytes, supports
+  owned load/replace/delete/clear, enforces the existing byte limit plus 64 Lab
+  scopes, and redacts Debug output. ADR-0026 and `docs/self-review-g1-lab-session.md`
+  record the semantics and the returned-`Vec` zeroization limitation.
+- PR #16 merged the Lab-only adapter. This source checkpoint does not redefine the
+  trait, implement encryption or persistence, expose native login, open sockets, or
+  contact a Test DC. Its tests are deterministic. Exact-head and post-merge CI
+  evidence is recorded in Status Board #2; no CI result is inferred for later
+  documentation-only commits. At that checkpoint, Obfuscated2, auth-key/PFS/SRP,
+  network integration, Lab/probe live operations, core/FFI login, and the full
+  replay/ACK audit remain open. No `core-wave1-ready` or release claim is made.
+
+### G1 FFI auth surface — merged checkpoint — 2026-12-31
+
+- `stg-core` and `stg-ffi` now expose the four challenge-based auth operations
+  requested in Issue #9 comment `8238641814`: `start_phone_login`,
+  `verify_login_code`, `submit_login_password`, and `start_qr_login`.
+- `LoginChallenge`, `LoginOutcome`, `Authenticated`, and `QrChallenge` are mapped
+  through core/FFI types with redacted Debug output. Sensitive inputs are wrapped in
+  `Zeroizing<String>` at the FFI boundary. Every operation currently returns
+  `NotImplemented { operation, target_wave = "G1" }` with stable `FfiErrorInfo`;
+  no socket, state transition, fake session, or live login is implemented.
+- ADR-0027, `docs/self-review-g1-ffi-auth.md`, and the contract/handoff updates record
+  the deliberate reconciliation with older target-only auth types. PR #18 merged the
+  FFI auth surface into main at code head `3bf69a4434295a04f3c2b3faf925ae984d3761eb`
+  and merge commit `483de64e9b6015698703d7085454b5f94732c680`. Exact-head and
+  post-merge CI evidence is recorded in Status Board #2; no CI result is inferred for
+  later documentation-only commits.
+- UI wiring is a separate UI-owned batch (PR #19); this CORE checkpoint contains no
+  `app-android/**` changes. At that checkpoint, Obfuscated2, auth-key/PFS/SRP, real
+  session/network integration, Lab/probe live operations, deterministic mock-server
+  coverage, and the full replay/ACK audit remain open. No `core-wave1-ready`, release,
+  physical-device, or live Test DC claim is made.
+
+### G1 Obfuscated2 Sans-I/O checkpoint — 2026-12-29
+
+- `stg-wire::obfuscated2` implements 64-byte handshake headers, independent
+  AES-256-CTR directional streams, injected CSPRNG, empty or exactly parsed
+  16-byte MTProxy secret handling, zeroization, deterministic vectors, and typed
+  fail-closed errors without Telegram/gotd wrappers or socket I/O.
+- PR #24 is **MERGED** at `1e476fdf206699c36d72876961e4be62c70ebeee`. Exact code
+  head `5463dd97d7d27a23fb287617335cb909577e09e0` has CI PASSED: `ci-core` run
+  `52934580070`, `ci-android-ffi` run `52934580066`, and `ci-android-apk` run
+  `52934580050` are all **SUCCESS**. Documentation head `2b70805` was separately
+  verified by `workflow_dispatch` runs `52939765278`, `52939765222`, and
+  `52939765511`; post-merge `main` runs `52940745035`, `52940744987`, and
+  `52940744994` are also **SUCCESS**. Runs on `8e2acd7` and `1dfe25b` are repair
+  history, not final evidence.
+- Socket I/O, MTProxy link parsing, FakeTLS/`ee`, authorization-key/PFS/SRP,
+  session/network integration, and live Test DC verification remain outside the
+  original Obfuscated2 increment. No `core-wave1-ready` or release claim is made.
+
+### G1 DC wire-ID policy checkpoint — 2026-12-29
+
+- `stg-net::dc::DcWireId` provides a separate signed, nonzero signed-16-bit wire
+  representation and explicit `mtproxy_media_only` and
+  `plain_obfuscated_handshake` transformations, with typed invalid/overflow errors
+  and deterministic boundary tests. Existing `DcId` logical/account behavior is
+  preserved through the shared `TEST_DC_OFFSET` constant.
+- ADR-0029 and `docs/self-review-g1-dc-wire-id.md` record the gotd source paths and
+  the deliberate exclusion of CDN candidate selection, sockets, auth-key/PFS/SRP,
+  session/network integration, and live Test DC. PR #26 is this policy checkpoint;
+  its current state, exact-head CI evidence, and repair history are tracked in
+  PR #26 and Status Board #2. No local Rust compilation, merge, or live verification
+  is claimed by this file.
+
+### G1 MTProxy link/FakeTLS primitive checkpoint — 2026-12-29
+
+- `stg-wire::mtproxy` adds bounded raw/encoded secret and reference share-link
+  parsing with zeroizing key storage, redacted debug output, and typed failure.
+- `stg-wire::faketls` adds bounded TLS records and Sans-I/O ClientRandom timestamp
+  and ServerHello HMAC verification; it does not generate a browser ClientHello,
+  perform a socket handshake, or nest Obfuscated2.
+- ADR-0030, `docs/mtproxy-faketls-vectors.md`, and
+  `docs/self-review-g1-mtproxy-faketls.md` record the gotd/tdesktop distinction,
+  independent synthetic fixtures, self-review, and remaining exclusions. A Python
+  independent static model passed; no local Rust compilation was performed.
+- **Code head `01cbfa2869b139c62928df4ea098c32e60486278` has CI PASSED:**
+  `ci-core` run `52955362609` (host fmt/clippy/tests, supply-chain, and no_std),
+  `ci-android-ffi` run `52955362615`, and `ci-android-apk` run `52955362638` are
+  all **SUCCESS**. Earlier `d57755f`/`c53c694` runs are repair history. The
+  following documentation-only `[skip ci]` checkpoint has no new CI result inferred
+  for its SHA; final documentation-head evidence is tracked in PR #28/Status Board #2.
+- No live Test DC, physical-device, release, G1-completion, or `core-wave1-ready`
+  claim is made. Any future live probe still requires `STG_TEST_DC_ONLY=1` plus
+  explicit authorization.
+
+### G1 FakeTLS Sans-I/O transport checkpoint — 2026-12-29
+
+- `stg-wire::faketls_transport` now contains a minimal reference ClientHello
+  generator, incremental FakeTLS payload records, nested Obfuscated2 handshake,
+  parsed-secret adapters, bounded buffering, redacted state, and fail-closed
+  transport errors. It performs no socket, DNS, MTProto auth-key, session, or
+  live Test DC operation.
+- The minimal profile is not gotd's full uTLS Chrome fingerprint. Browser-
+  compatible production ClientHello, streaming socket handshake, `stg-net`/Lab/
+  probe integration, auth-key/PFS/SRP, replay/ACK integration, physical-device,
+  and live verification remain open.
+- ADR-0031, `docs/self-review-g1-mtproxy-faketls-transport.md`, and the updated
+  vector document record the source review and independent Python/OpenSSL model
+  checks. Code head `ef3c67c5a7cd146585cfdd75854102f6a2f20b99` has CI PASSED:
+  `ci-core` run `52960557243` (host `163972125774`, supply-chain `163972126112`,
+  no_std `163972126129`), `ci-android-ffi` run `52960559984` (job
+  `163972135823`), and `ci-android-apk` run `52960563095` (job `163972146143`)
+  are all **SUCCESS**. Initial head `4795644…` core run `52960105969` was a
+  test-offset repair; its FFI/APK runs were successful. The following
+  documentation-only `[skip ci]` checkpoint has no new CI result inferred for its
+  SHA; final documentation-head evidence is tracked in PR #31/Status Board #2.
+- No merge, live result, release, G1-completion, or `core-wave1-ready` claim is
+  made by this checkpoint. APK annotations include UI-owned lint warnings despite
+  the successful aggregate job; they are recorded as a caveat, not clean evidence.
+
 ## G2 — Storage, PQC, cloud drive, and synchronization
 
 In progress as scaffold/primitives only; not complete. Account/session isolation,
@@ -123,12 +275,13 @@ No `core-wave3-ready` claim is made.
 
 ## G4 — Integration with AGENT-UI
 
-Not complete. `docs/contracts/ui-handoff-map.md` is the core side of the handoff:
-actual FFI methods, error metadata, auth challenge mapping, domain aliases, and the
-operations that need UI derivation or a new handoff issue. Issue #4 remains open until
-the UI owner supplies a PR/full SHA, exact-head tests, and explicit mapping confirmation.
-PR #6 is evidence of UI scaffold work, not that confirmation. No G4 blocker is closed
-by this document.
+Not complete as an overall wave. `docs/contracts/ui-handoff-map.md` is the core side of
+the handoff: actual FFI methods, error metadata, auth challenge mapping, domain aliases,
+and the operations that need UI derivation or a new handoff issue. Issues #4 and #8 are
+closed in the tracker; their closure does not by itself claim physical-device verification
+or completion of later auth/session work. PR #6 is historical UI scaffold evidence.
+Current UI auth wiring is tracked separately in PR #19; this document does not infer its
+CI result or include UI-owned changes.
 
 ## G5 — Audit, hardening, and release
 
@@ -152,36 +305,32 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
    reconciled by ADR-0023 as a documented naming deviation. Later non-contract
    coordination commits do not require moving that tag; Status Board #2 records the
    current exact-head CI and any subsequent contract decision.
-4. Issue #4 remains open until explicit UI mapping evidence exists. Live Test DC and
-   physical-device verification remain separate G1/release gates and are not hidden by
-   CI success. Stop before merging the active session PR and ask the user to choose
+4. Any handoff issue remains open until explicit UI mapping evidence exists. Live Test
+   DC and physical-device verification remain separate G1/release gates and are not hidden
+   by CI success. Stop before merging the active session PR and ask the user to choose
    **Continue**.
 
 ## Current Core coordination checkpoint
 
-- Last verified code head `fcbf49d0b6f36d9d02014502024db2a0dca27f1f` has exact-head
-  `ci-core` run `52836127434`, `ci-android-ffi` run `52836131729`, and
-  `ci-android-apk` run `52836135985`, all **SUCCESS**. These runs verify that code
-  head only; they do not verify a later documentation-only checkpoint.
-- The ADR/spec/progress edits in this synchronization are documentation-only and use
-  `[skip ci]`; no new CI result is claimed for that documentation commit. Status Board
-  #2 must record the actual full SHA and run results when they exist; this document
-  does not update that external board.
-- Issue #9 tracks the remaining G1 record-layer, session, network, Lab/probe, and live
-  Test DC work. Issue #8 has a CORE decision: UI composes drive/gallery views from
-  paginated contract operations, and UI application cache remains distinct from the
-  core `clear_cache` target. Issue #4 remains open for UI acknowledgment.
-- At the ownership audit, the branch diff against `origin/main` contained 62 UI-owned
-  paths from earlier shared UI work. This checkpoint did not add or modify them. The
-  UI-first sequence and explicit ownership resolution remain required before any merge.
-- UI PR #6 head `d0bdeb9dc0227ddffe310b3129759ab7124aec31` has final exact-head runs:
-  `ci-core` `52791405342` **FAILURE** (host workflow-inventory audit expected three
-  workflow files but found the UI-owned APK/release workflows), `ci-android-ffi`
-  `52791405399` **SUCCESS**, and `ci-android-apk` `52791405327` **SUCCESS**. UI must
-  correct its ownership-aware inventory/base and provide new exact-head evidence; passing
-  FFI/APK does not close Issue #4. CORE's Issue #8 decision is posted, but UI confirmation
-  is still pending.
-- G0 CORE remains complete under ADR-0023. PR #6, Issue #4, and Issue #8 remain open;
-  this checkpoint does not edit `app-android/**` or claim UI acknowledgment.
-- G1 remains in progress. No `core-wave1-ready`, live Test DC, physical-device,
-  R8/JNA release, GitHub Release, or `core-ready-v1.0.0` claim is made.
+- PR #18 merged the G1 FFI auth surface. Its code head is
+  `3bf69a4434295a04f3c2b3faf925ae984d3761eb` and its merge commit on main is
+  `483de64e9b6015698703d7085454b5f94732c680`. PR #7 is also merged. Exact-head and
+  post-merge CI evidence is recorded in Status Board #2; this document does not cache
+  mutable run results.
+- The four FFI auth operations remain honest `NotImplemented(G1)` stubs. No live login,
+  session/network integration, or G1 completion is claimed.
+- PR #19 is the separate UI-owned auth-wiring batch. Its branch and CI state are recorded
+  in Status Board #2; this checkpoint makes no `app-android/**` changes and does not treat
+  UI CI as CORE evidence.
+- Issue #9 remains **OPEN** for the remaining G1 record-layer, session, network, Lab/probe,
+  deterministic-test, and live Test DC work. Issues #4 and #8 are closed.
+- This documentation-only checkpoint uses `[skip ci]`; no new CI result is claimed for its
+  SHA. Status Board #2 is authoritative for the current documentation SHA and any run
+  results.
+- PR #31 contains the ADR-0031 FakeTLS Sans-I/O transport increment and remains
+  **OPEN**, not merged. Its code head `ef3c67c…` is CI PASSED; the following
+  documentation-only checkpoint uses `[skip ci]`, with documentation-head evidence
+  tracked separately. It is not a completed G1 increment.
+- Live Test DC was not run and requires `STG_TEST_DC_ONLY=1` plus explicit authorization.
+  Physical-device, R8/JNA release, GitHub Release, `core-wave1-ready`, and
+  `core-ready-v1.0.0` claims remain unverified.

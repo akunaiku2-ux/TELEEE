@@ -33,6 +33,20 @@ head berikutnya, dan build Android bukan uji perangkat fisik.
 | `ring` (transitif TLS) | 0.17.14 pada lockfile G0 | ring | 1.66.0 | Apache-2.0 AND ISC | C/assembly | kewajiban: cross-compile API 26 |
 | `aws-lc-rs` (transitif SHA-1 rqbit) | 1.20.0 pada lockfile G0; rqbit meminta 1.12+ | default melalui sha1-ring | 1.71.0 | ISC AND (Apache-2.0 OR ISC) | C/assembly | kewajiban: audit/cross-compile; bukan provider TLS |
 
+## MTProxy parser dan HMAC primitive
+
+`stg-wire` menambahkan direct dependency `base64 =0.22.1` tanpa default features
+(`alloc`) dan `hmac =0.13.0` tanpa default features (`zeroize`). Kedua paket sudah
+ada dalam `rust/Cargo.lock`; karena graph juga memuat `base64 0.23.1`, lock entry
+`stg-wire` menggunakan `base64 0.22.1`. Lock entry HMAC tetap memiliki dependency
+`digest` saja. Source tag `hmac-v0.13.0` commit `0236c8eb50098dd7f277a71ab89caaeb1e7314df`
+menunjukkan `zeroize = ["digest/zeroize"]`; fitur tersebut tidak menambah paket
+lock baru dan tidak menjamin temporary stack/register/compiler. `sha2/zeroize`
+sudah aktif dalam graph. Kedua dependency dipilih dengan default features dimatikan
+sesuai kebutuhan `alloc`/`no_std`; kompatibilitas build host, no_std, dan Android
+tetap harus dibuktikan melalui exact-head CI, bukan diasumsikan dari metadata.
+Parser dan HMAC vector bersifat deterministic dan bukan bukti live Test DC.
+
 ## Larangan dan pemeriksaan
 
 Graph harus menolak `openssl-sys`, `native-tls`, `rustls-platform-verifier`,

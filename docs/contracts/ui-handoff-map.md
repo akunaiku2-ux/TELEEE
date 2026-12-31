@@ -50,16 +50,19 @@ target, bukan klaim method tersebut sudah terimplementasi.
 
 | Scaffold UI | Core target | Target wave / perubahan wajib |
 | :--- | :--- | :--- |
-| `requestLoginCode(phone)` | `start_phone_login(phone: PhoneInput) -> LoginChallenge` | `G1`; simpan challenge opaque, jangan hanya menyimpan nomor telepon |
-| `verifyLoginCode(phone, code)` | `verify_login_code(challenge: LoginChallenge, code: CodeInput) -> LoginResult` | `G1`; ubah signature UI agar memakai challenge; kode tidak dicatat |
-| `submitTwoFactorPassword(password)` | `submit_login_password(challenge: LoginChallenge, password: SecretInput) -> AccountRef` | `G1`; challenge harus sama dengan alur verifikasi; password di-zeroize |
-| `requestQrToken()` | `start_qr_login() -> QrChallenge` | `G1`; UI merender `login_url`, countdown, refresh, dan cancel dari challenge |
+| `requestLoginCode(phone)` | `start_phone_login(phone_e164: String) -> LoginChallenge` | `G1`; kirim `phone.e164`; simpan native `LoginChallenge.id` sebagai opaque, jangan menyimpan nomor telepon sebagai challenge |
+| `verifyLoginCode(phone, code)` | `verify_login_code(challenge: String, code: String) -> LoginOutcome` | `G1`; kirim `challenge.id` dan `code.code` apa adanya; map `LoginOutcome` ke `LoginResultUi`; kode tidak dicatat |
+| `submitTwoFactorPassword(password)` | `submit_login_password(challenge: String, password: String) -> Authenticated` | `G1`; kirim challenge id yang sama dan `password.reveal()`; map `account_ref` ke `LoginResultUi.Authenticated`; password di-zeroize |
+| `requestQrToken()` | `start_qr_login() -> QrChallenge` | `G1`; map `login_url` dan `expires_in_seconds` ke UI `QrChallenge`; UI merender URL, countdown, refresh, dan cancel |
 | `initialize()` / `versionInfo()` / `selfCheck()` | method aktual bagian 1 | bukan stub; self-check blocking di worker |
 | `restartEngine()` | tidak ada operasi core terpisah | UI boleh membuat engine baru setelah `shutdown`; jangan menambahkan method core palsu |
 
-`LoginResult.PasswordRequired` berarti lanjutkan ke 2FA dengan challenge yang sama;
-`LoginResult.Authenticated(AccountRef)` berarti login berhasil. `QrChallenge` tidak
-boleh direpresentasikan sebagai string token tanpa konteks challenge.
+Native `LoginOutcome.PasswordRequired` berarti lanjutkan ke 2FA dengan challenge yang
+sama; native `LoginOutcome.Authenticated { account_ref }` berarti login berhasil.
+Hasil `submit_login_password` adalah record `Authenticated { account_ref }`, yang UI
+map ke varian terautentikasi tersebut. `QrChallenge` tidak boleh direpresentasikan
+sebagai string token tanpa konteks challenge; gunakan `login_url` dan lifetime relatif
+`expires_in_seconds`.
 
 ## 4. Domain mapping
 

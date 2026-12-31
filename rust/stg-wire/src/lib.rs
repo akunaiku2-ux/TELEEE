@@ -13,7 +13,12 @@
 
 extern crate alloc;
 
+pub mod faketls;
+pub mod faketls_transport;
 pub mod mtproto;
+pub mod mtproxy;
+pub mod obfuscated2;
+pub mod record;
 pub mod service;
 
 use alloc::vec::Vec;
