@@ -637,3 +637,7 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   dan dicatat untuk SHA aktual. Tidak ada build native lokal, live Test DC, physical-device
   verification, tag, release, merge, G1 completion, atau `core-wave1-ready` claim. Live Test DC
   memerlukan `STG_TEST_DC_ONLY=1` plus separate explicit approval.
+- Repair checkpoint: head `a0a9b38…` mempunyai core run `53049122023` gagal pada Clippy
+  `collapsible_if` dan test-only `E0716` karena encoded buffer sementara. APK run `53049127253`
+  pada head lama tetap historical. Repair menyimpan encoded buffer sebelum decoding dan
+  merapikan classifier; exact-head CI repair belum diklaim sampai read-back selesai.

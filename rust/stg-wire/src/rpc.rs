@@ -124,27 +124,26 @@ fn parse_decimal(bytes: &[u8]) -> Option<u32> {
     Some(value)
 }
 
-fn classify(bytes: &[u8]) -> RpcErrorKind<'_> {
-    if bytes.starts_with(FLOOD_WAIT_PREFIX) {
-        if let Some(parameter) = parse_decimal(&bytes[FLOOD_WAIT_PREFIX.len()..]) {
-            return RpcErrorKind::FloodWait(parameter);
-        }
-    }
-
-    if let Some(index) = bytes
+fn parse_migrate(bytes: &[u8]) -> Option<RpcErrorKind<'_>> {
+    let index = bytes
         .windows(MIGRATE_MARKER.len())
-        .rposition(|window| window == MIGRATE_MARKER)
-    {
-        let name = &bytes[..index];
-        let parameter = parse_decimal(&bytes[index + MIGRATE_MARKER.len()..]);
-        if !name.is_empty() {
-            if let Some(parameter) = parameter {
-                return RpcErrorKind::Migrate { name, parameter };
-            }
-        }
+        .rposition(|window| window == MIGRATE_MARKER)?;
+    let name = &bytes[..index];
+    if name.is_empty() {
+        return None;
     }
+    let parameter = parse_decimal(&bytes[index + MIGRATE_MARKER.len()..])?;
+    Some(RpcErrorKind::Migrate { name, parameter })
+}
 
-    RpcErrorKind::Other
+fn classify(bytes: &[u8]) -> RpcErrorKind<'_> {
+    if let Some(parameter) = bytes
+        .strip_prefix(FLOOD_WAIT_PREFIX)
+        .and_then(parse_decimal)
+    {
+        return RpcErrorKind::FloodWait(parameter);
+    }
+    parse_migrate(bytes).unwrap_or(RpcErrorKind::Other)
 }
 
 /// Encodes one complete `rpc_error` without truncating or allocating beyond the
@@ -223,7 +222,9 @@ mod tests {
         assert_eq!(unknown.kind(), RpcErrorKind::Other);
         assert_eq!(unknown.name_bytes(), b"CUSTOM_ERROR_7");
         assert_eq!(unknown.parameter(), None);
-        assert_eq!(decode_rpc_error(&encode_rpc_error(&unknown)?)?, unknown);
+        let encoded = encode_rpc_error(&unknown)?;
+        let decoded = decode_rpc_error(&encoded)?;
+        assert_eq!(decoded, unknown);
         Ok(())
     }
 
@@ -233,7 +234,8 @@ mod tests {
             0xff, 0xfe, b'_', b'M', b'I', b'G', b'R', b'A', b'T', b'E', b'_', b'2',
         ];
         let error = RpcError::new(400, TlString::new(&raw));
-        let decoded = decode_rpc_error(&encode_rpc_error(&error)?)?;
+        let encoded = encode_rpc_error(&error)?;
+        let decoded = decode_rpc_error(&encoded)?;
         assert_eq!(decoded.error_message().as_bytes(), raw.as_slice());
         assert_eq!(decoded.name_bytes(), raw.as_slice());
         Ok(())
