@@ -91,7 +91,9 @@
     <string name="auth_forgot_body">Pemulihan password lewat aplikasi resmi Telegram dan alur email pemulihan. Aplikasi ini tidak dapat me-reset untuk Anda.</string>
     <string name="auth_qr_title">Masuk lewat QR</string>
     <string name="auth_qr_hint">Di Telegram perangkat lain: Pengaturan → Perangkat → Tautkan perangkat desktop, lalu pindai kode ini.</string>
-    <string name="auth_qr_refresh">Kode baru</string>
+        <string name="auth_qr_placeholder">—</string>
+    <string name="auth_qr_code_desc">Kode QR untuk masuk</string>
+<string name="auth_qr_refresh">Kode baru</string>
     <string name="auth_qr_expires_in">Kode kedaluwarsa dalam %1$d dtk</string>
     <string name="auth_login_again">Masuk lagi</string>
     <string name="auth_done_title">Berhasil masuk</string>

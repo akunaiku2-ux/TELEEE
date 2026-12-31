@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.akunaiku2ux.teleee.R
 import io.github.akunaiku2ux.teleee.core.Validators
+import io.github.akunaiku2ux.teleee.ui.components.QrCodeImage
 import io.github.akunaiku2ux.teleee.ui.components.SecretField
 import io.github.akunaiku2ux.teleee.ui.components.errorMessage
 import io.github.akunaiku2ux.teleee.viewmodel.AuthStep
@@ -159,12 +161,25 @@ fun AuthScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(
-                        auth.qrChallenge?.loginUrl ?: "—",
-                        fontFamily = FontFamily.Monospace,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(16.dp),
-                    )
+                    val qr = auth.qrChallenge
+                    if (qr != null) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            QrCodeImage(qr.loginUrl, Modifier.size(220.dp))
+                            Text(
+                                qr.loginUrl,
+                                fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                        }
+                    } else {
+                        Text(
+                            stringResource(R.string.auth_qr_placeholder),
+                            fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
                 }
                 if (auth.qrChallenge != null) {
                     Text(
