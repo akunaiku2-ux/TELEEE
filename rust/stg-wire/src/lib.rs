@@ -23,6 +23,7 @@ pub mod reconcile;
 pub mod record;
 pub mod request;
 pub mod service;
+pub mod service_body;
 pub mod session;
 
 use alloc::vec::Vec;

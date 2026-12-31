@@ -710,6 +710,7 @@ pub enum ReplayDecision {
 /// Bounded sorted replay window. It deliberately does not require arrival
 /// order: an unseen ID inside the retained window is accepted once, while an
 /// exact replay or an ID below the window minimum is discarded.
+#[derive(Clone)]
 pub struct ReplayTracker {
     ids: Vec<i64>,
 }
