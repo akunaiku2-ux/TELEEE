@@ -28,7 +28,6 @@ import io.github.akunaiku2ux.teleee.core.UiState
 import io.github.akunaiku2ux.teleee.data.PrefsUi
 import io.github.akunaiku2ux.teleee.data.Environment
 import io.github.akunaiku2ux.teleee.data.ThemeMode
-import io.github.akunaiku2ux.teleee.platform.CacheDirKind
 import io.github.akunaiku2ux.teleee.platform.DirSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -479,6 +478,3 @@ class TeleeeViewModel(
     }
 }
 
-// Keep CacheDirKind referenced for the storage screen's exhaustive mapping.
-@Suppress("unused")
-private val cacheKinds: List<CacheDirKind> = CacheDirKind.entries
