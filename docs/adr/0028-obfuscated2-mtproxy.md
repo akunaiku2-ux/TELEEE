@@ -139,3 +139,9 @@ commit dokumentasi atau code berikutnya.
 Belum ada klaim live Test DC, physical-device, release, G1 completion, atau
 `core-wave1-ready`. ADR ditinjau ulang jika source pin, KDF/CTR, secret parsing,
 DC convention, atau kebijakan FakeTLS berubah.
+
+Increment terpisah ADR-0030 menambahkan parser secret/link dan FakeTLS record/HMAC
+primitive dalam `stg-wire::mtproxy` dan `stg-wire::faketls`. Keputusan scope di
+atas tetap berlaku: primitive tersebut bukan ClientHello generator, socket
+handshake, nesting Obfuscated2, atau verifikasi live. Full FakeTLS transport tetap
+merupakan increment berikutnya yang harus fail-closed.

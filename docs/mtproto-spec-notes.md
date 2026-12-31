@@ -167,7 +167,16 @@ memverifikasi layout header 64 byte, offset KDF, reverse inbound, SHA-256 dengan
 PR #24 telah di-merge sebagai `1e476fdf206699c36d72876961e4be62c70ebeee`; hasil
 post-merge dicatat di Status Board #2. FakeTLS (`ee`) dan parser link MTProxy tetap
 di luar modul Obfuscated2 dan harus ditolak/disediakan oleh adapter yang
-terverifikasi. Tidak ada klaim live Test DC atau kebijakan CDN/media-only lengkap.
+terverifikasi. ADR-0030 menambahkan checkpoint parser link/secret dan FakeTLS record/HMAC
+primitive melalui `stg-wire::mtproxy` dan `stg-wire::faketls`, dengan vektor sintetis
+independen dan test deterministik pada source. Parser ini belum melakukan socket,
+DNS, ClientHello browser generation, atau FakeTLS handshake lengkap; model Python
+static lulus. Code head `01cbfa2869b139c62928df4ea098c32e60486278` telah lulus CI
+exact-head (`ci-core` `52955362609`, `ci-android-ffi` `52955362615`,
+`ci-android-apk` `52955362638`), termasuk host Rust tests/no_std/Android builds;
+head dokumentasi-only dicatat di PR #28/Status Board #2. FakeTLS (`ee`) masih harus
+melewati verifier/adapter lengkap sebelum transport dipakai. Tidak ada klaim live
+Test DC atau kebijakan CDN/media-only lengkap.
 
 ## Service message dan PFS
 
