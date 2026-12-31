@@ -17,9 +17,10 @@ device, GitHub Release, or `core-ready-v1.0.0` claim is made here.
   1,998 lines plus final newline. The prompt itself is not edited by this work.
 - Brand `TELEEE`; Android applicationId `io.github.akunaiku2ux.teleee`; Rust `1.89.0`;
   local TL pin `237`; Android `arm64-v8a` / `aarch64-linux-android`, minimum API 26.
-- ADR `0001`–`0025` are the current core decision set. ADR-0023 records the G0/G3
+- ADR `0001`–`0026` are the current core decision set. ADR-0023 records the G0/G3
   DoD boundary, the non-compliant historical tag, and the new contract-version rule;
-  ADR-0024 records the separate manual MTProto object codec and its remaining gates.
+  ADR-0024 records the separate manual MTProto object codec and its remaining gates;
+  ADR-0026 records the Lab-only session-store semantics and its security boundary.
 
 ## G0 — Research, ADR, contract, and scaffold
 
@@ -131,6 +132,20 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   Test DC remain open. Live Test DC still requires `STG_TEST_DC_ONLY=1` and explicit
   authorization. No `core-wave1-ready`, release, physical-device, or G1–G5
   completion claim is made.
+
+### G1 Lab session-store source checkpoint — 2026-12-29
+
+- `stg_lab::LabSessionStore` implements the existing `SessionStore` trait with a
+  bounded, in-memory Lab adapter. It stores opaque caller-encrypted bytes, supports
+  owned load/replace/delete/clear, enforces the existing byte limit plus 64 Lab
+  scopes, and redacts Debug output. ADR-0026 and `docs/self-review-g1-lab-session.md`
+  record the semantics and the returned-`Vec` zeroization limitation.
+- This source checkpoint does not redefine the trait, implement encryption or
+  persistence, expose native login, open sockets, or contact a Test DC. Its tests
+  are deterministic; exact-head CI is pending and no CI result is inferred here.
+  Obfuscated2, auth-key/PFS/SRP, network integration, Lab/probe live operations,
+  core/FFI login, and the full replay/ACK audit remain open. No
+  `core-wave1-ready` or release claim is made.
 
 ## G2 — Storage, PQC, cloud drive, and synchronization
 
