@@ -1,6 +1,6 @@
 # Self-review BAB 28 — pending-request storage contract (non-live)
 
-**Status: source checkpoint, deterministic tests, ADR-0036, and this static review written. Remote exact-head CI is required; this is not durable production storage, live-verified, physical-device verified, released, merged, G1 complete, or `core-wave1-ready`.**
+**Status: source head `2d00e456cb5ce022f379d6cdeaab4cf9c4e84ca1` has exact-head remote CI SUCCESS; deterministic tests, ADR-0036, and this static review are written. The subsequent documentation-only head is verified separately in PR #47. This is not durable production storage, live-verified, physical-device verified, released, merged, G1 complete, or `core-wave1-ready`.**
 
 Date: 2026-12-29 UTC. Branch: `arena/1214e927-teleee`.
 This review covers `rust/stg-store-api/src/lib.rs`, `rust/stg-lab/src/pending.rs`, the `pending` export in `rust/stg-lab/src/lib.rs`, deterministic tests, ADR-0036, and CORE progress notes. The existing `RequestTracker`, `SessionStore`, and `LabSessionStore` implementations are reused without rewriting their merged behavior.
@@ -47,7 +47,7 @@ Static source checks performed before commit: WASM rustfmt parsed/formatted the 
 
 Code, deterministic tests, ADR-0036, this BAB 28 static review, and progress notes are written before the first remote CI batch for this increment. Checkpoint commits use `[skip ci]`; CI is triggered explicitly afterward. Run IDs and conclusions must be recorded from the actual remote API after each batch; no result is inherited across SHA values.
 
-Remote CI must cover the exact source SHA for host tests/lints, no_std checks, supply-chain/audit jobs where applicable, and Android FFI/APK targets. Any documentation-only checkpoint requires separate treatment; a green run for another SHA is not evidence for this head.
+Source head `2d00e456cb5ce022f379d6cdeaab4cf9c4e84ca1` has exact-head remote **SUCCESS**: `ci-core` run `53029482120` (host `164202129871`, no_std `164202129742`, deny/audit `164202129465`), `ci-android-ffi` run `53029482018` (job `164202129068`), and `ci-android-apk` run `53029482045` (job `164202130871`; the `CI-EVIDENCE` annotation and existing UI/Node.js warnings remain caveats despite the successful aggregate conclusion). Any documentation-only checkpoint requires separate treatment; a green run for another SHA is not evidence for this head.
 
 Live Test DC still requires `STG_TEST_DC_ONLY=1` plus separate explicit approval. Durable production storage, serialization/encryption integration, `stg-net` paths, deterministic mock-server end-to-end tests, physical-device/release gates, and live behavior remain unestablished. Any future active-session PR merge requires a new explicit **Continue**.
 

@@ -1,6 +1,6 @@
 # ADR-0036: Pending-request storage contract and Lab adapter
 
-- Status: **G1 SOURCE CHECKPOINT — contract, Lab-only adapter, and deterministic tests written; remote exact-head CI is required before any CI PASSED claim. This is not durable production storage, not live-verified, not G1 complete, and not released.**
+- Status: **G1 CODE CHECKPOINT — source head `2d00e456cb5ce022f379d6cdeaab4cf9c4e84ca1` has exact-head remote CI SUCCESS (core/FFI/APK). The subsequent documentation-only head is verified separately in PR #47. This is not durable production storage, not live-verified, not G1 complete, and not released.**
 - Tanggal: 2026-12-29 UTC.
 - Scope: `rust/stg-store-api/src/lib.rs`, `rust/stg-lab/src/pending.rs`, the `pending` export in `rust/stg-lab/src/lib.rs`, deterministic tests, this ADR, `docs/self-review-g1-pending-request-storage.md`, and CORE progress notes. No dependency, lockfile, workflow, schema, `stg-net`, probe/core/FFI, Android, or UI-owned path is changed by this increment.
 
@@ -35,4 +35,12 @@ Referensi konseptual tetap gotd pin `fa000d40b71cadc554e5129ba2612ab11d46d9ea` u
 
 ## Verifikasi deterministik yang ditulis
 
-Test mencakup owned-copy behavior, isolasi account/scope dan session, duplicate create, stale CAS/delete, missing key, invalid zero key/version, empty/oversized values, capacity, replacement pada capacity, clear, dan redaction `Debug`. Formatter WASM telah mem-parsing/memformat source dan `git diff --check` adalah static check. Tidak ada local Cargo/Rustc build, test, Clippy, Android cross-build, physical-device test, atau live probe yang dijalankan. Remote exact-head CI harus menjalankan host/no_std dan target terkait sebelum hasil PASSED diklaim.
+Test mencakup owned-copy behavior, isolasi account/scope dan session, duplicate create, stale CAS/delete, missing key, invalid zero key/version, empty/oversized values, capacity, replacement pada capacity, clear, dan redaction `Debug`. Formatter WASM telah mem-parsing/memformat source dan `git diff --check` adalah static check. Tidak ada local Cargo/Rustc build, test, Clippy, Android cross-build, physical-device test, atau live probe yang dijalankan.
+
+Source head `2d00e456cb5ce022f379d6cdeaab4cf9c4e84ca1` memiliki exact-head remote CI **SUCCESS**:
+
+- `ci-core` run `53029482120`: host `164202129871`, no_std `164202129742`, deny/audit `164202129465`.
+- `ci-android-ffi` run `53029482018`: Android job `164202129068`.
+- `ci-android-apk` run `53029482045`: Android job `164202130871`; annotation `CI-EVIDENCE run=53029482045 test=success lint=success asmDebug=success asmRelease=success` serta warning UI/Node.js tetap dicatat meskipun agregat job sukses.
+
+Head dokumentasi-only berikutnya diverifikasi secara terpisah di PR #47/Status Board #2. Tidak ada hasil CI yang diwariskan lintas head. Tidak ada live Test DC, physical-device, release, G1 completion, merge, tag, atau `core-wave1-ready` claim pada checkpoint ini.
