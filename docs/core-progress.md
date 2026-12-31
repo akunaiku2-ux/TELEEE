@@ -275,8 +275,12 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   addendum, `docs/self-review-g1-faketls-server-hello-stream.md` records the BAB
   28 static review, and `docs/mtproxy-faketls-vectors.md` records the independent
   Python model. Formatter WASM and `git diff --check` are static checks only.
-- Exact-head remote CI for this new increment is pending and must be verified
-  through REST; no result is inferred from PR #31 or another SHA. Live Test DC,
+- Exact-head remote CI on `80f31f6561c654d04ebd90dcc990764f44228199` is
+  **SUCCESS**: `ci-core` `52973537523` (host `164015090550`, supply-chain
+  `164015090874`, no_std `164015090950`), `ci-android-ffi` `52973541273` (job
+  `164015101528`), and `ci-android-apk` `52973544958` (job `164015123802`).
+  The APK annotation caveat (`failure`-level `CI-EVIDENCE` despite aggregate
+  SUCCESS) is retained for review. PR #33 remains OPEN; live Test DC,
   physical-device, release, G1 completion, and `core-wave1-ready` remain open.
 
 ## G2 — Storage, PQC, cloud drive, and synchronization
@@ -352,8 +356,8 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   (head `ca06f33…`); this checkpoint does not claim an agent-performed merge.
   Its code/documentation-head batches and the post-merge `main` batch were SUCCESS:
   core `52962662267`, FFI `52962662385`, and APK `52962662355` on the merge commit.
-  The following streaming ServerHello reader increment is a new, unmerged source
-  checkpoint and does not claim G1 completion.
+  PR #33 contains the following streaming ServerHello reader increment and remains
+  **OPEN**; its exact-head CI is recorded above and does not claim G1 completion.
 - Live Test DC was not run and requires `STG_TEST_DC_ONLY=1` plus explicit authorization.
   Physical-device, R8/JNA release, GitHub Release, `core-wave1-ready`, and
   `core-ready-v1.0.0` claims remain unverified.

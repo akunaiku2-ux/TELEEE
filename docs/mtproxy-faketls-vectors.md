@@ -118,8 +118,11 @@ the packet; the model preserved the suffix and reported the expected consumed co
 
 Rust source tests cover the same fragmentation/coalescing cases plus invalid initial
 record rejection and poisoning. Formatter WASM and `git diff --check` are static
-checks only. This addendum does not claim Rust test execution, socket/DNS transport,
-a browser fingerprint, or a live handshake; exact-head CI is tracked separately.
+checks only. Exact-head remote CI on `80f31f6561c654d04ebd90dcc990764f44228199`
+passed `ci-core` `52973537523`, `ci-android-ffi` `52973541273`, and
+`ci-android-apk` `52973544958`; the APK `failure`-level `CI-EVIDENCE` annotation
+caveat remains despite aggregate SUCCESS. This addendum does not claim socket/DNS
+transport, a browser fingerprint, or a live handshake.
 
 ## Verification boundary
 

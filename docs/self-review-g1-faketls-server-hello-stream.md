@@ -1,6 +1,6 @@
 # Self-review BAB 28: FakeTLS streaming ServerHello reassembly
 
-Status: **READY untuk remote CI pada increment ini; exact-head CI belum diklaim**.
+Status: **CI PASSED pada exact code head `80f31f6561c654d04ebd90dcc990764f44228199`; bukan live-verified dan bukan G1 completion**.
 Review statis dilakukan setelah PR #31 ter-merge di `003ab484b13641af5f6e36a2c2be229248d99ea9`.
 Tidak ada Cargo/Rustc lokal, live Test DC, physical-device, release, atau G1-completion
 check yang diklaim dijalankan.
@@ -67,8 +67,15 @@ uTLS Chrome fingerprint atau kompatibilitas server produksi.
   fragmentasi satu byte, buffer parsial + chunk koalesen, dan preservation suffix.
   Model ini bukan bukti eksekusi Rust atau live handshake.
 - Source tests menambahkan coverage untuk fragmentation, coalesced suffix,
-  invalid initial record, dan poisoning. Exact-head remote CI akan diverifikasi
-  melalui REST setelah batch; hasil lain-SHA tidak akan digunakan sebagai bukti.
+  invalid initial record, dan poisoning. Exact-head remote CI pada
+  `80f31f6561c654d04ebd90dcc990764f44228199` diverifikasi melalui REST:
+  `ci-core` `52973537523` (host `164015090550`, supply-chain `164015090874`,
+  no_std `164015090950`), `ci-android-ffi` `52973541273` (job `164015101528`),
+  dan `ci-android-apk` `52973544958` (job `164015123802`) semuanya **SUCCESS**.
+  Annotation APK memuat entry `failure` untuk `CI-EVIDENCE` walaupun test/lint/ASM
+  dan job agregat SUCCESS; ini dicatat sebagai caveat, bukan clean evidence review.
+  Head `5d14631…` adalah repair history message-only dan run-nya tidak dipakai
+  sebagai bukti final untuk head `80f31f6…`.
 
 ## 5. Review findings yang diperbaiki
 
@@ -95,5 +102,6 @@ uTLS Chrome fingerprint atau kompatibilitas server produksi.
 - Merge PR baru untuk increment ini memerlukan explicit **Continue**. Hasil CI,
   merge, release, atau live Test DC tidak boleh diinferensikan dari review ini.
 
-Keputusan reviewer: **READY untuk remote CI**, bukan `G1 complete`, bukan
-live-verified, dan bukan release-ready.
+Keputusan reviewer: **CI PASSED pada exact code head `80f31f6…`**, bukan `G1
+complete`, bukan live-verified, dan bukan release-ready. Merge PR #33 memerlukan
+explicit **Continue**.

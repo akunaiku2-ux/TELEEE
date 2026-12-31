@@ -1,6 +1,6 @@
 # ADR-0031: FakeTLS Sans-I/O transport dan nested Obfuscated2
 
-- Status: **CI PASSED pada code head `ef3c67c5a7cd146585cfdd75854102f6a2f20b99` untuk increment asli; streaming ServerHello reader adalah source checkpoint berikutnya dengan exact-head CI yang harus diverifikasi terpisah. Not live-verified, not a complete browser-compatible transport, and not G1 complete.**
+- Status: **CI PASSED pada code head `80f31f6561c654d04ebd90dcc990764f44228199` untuk increment asli + streaming ServerHello reader (core `52973537523`, FFI `52973541273`, APK `52973544958`). Not live-verified, not a complete browser-compatible transport, and not G1 complete.**
 - Tanggal: 2026-12-29 UTC.
 - Scope: `stg-wire::faketls_transport` sebagai increment Sans-I/O berikutnya setelah ADR-0028/0030. Modul ini tidak membuka socket, melakukan DNS, atau menghubungi Test DC. Addendum streaming reader di bawah hanya merakit packet; socket/DNS tetap belum diimplementasikan.
 
@@ -126,7 +126,11 @@ atau membuka socket.
 
 Tes source mencakup fragmentasi satu byte, prefix parsial + chunk koalesen,
 preservation suffix, invalid initial record, dan poisoning. Formatter WASM,
-`git diff --check`, dan model Python independen adalah static checks; exact-head
-Rust CI untuk addendum ini diverifikasi terpisah. Browser-compatible ClientHello,
+`git diff --check`, dan model Python independen adalah static checks. Exact-head
+Rust CI untuk `80f31f6561c654d04ebd90dcc990764f44228199` adalah SUCCESS:
+`ci-core` `52973537523`, `ci-android-ffi` `52973541273`, dan `ci-android-apk`
+`52973544958`. Annotation APK mempunyai entry `failure` untuk `CI-EVIDENCE` walau
+test/lint/ASM dan job agregat SUCCESS; caveat ini tidak dianggap clean evidence
+review. Browser-compatible ClientHello,
 socket/DNS, auth-key/PFS/SRP, session/network integration, ACK/retransmit,
 physical-device, live Test DC, release, dan G1 completion tetap terbuka.
