@@ -114,9 +114,10 @@ impl PendingRequestStore for LabPendingRequestStore {
         }
         let entries = self.lock()?;
         let mut matching = Vec::new();
-        for entry in entries.iter().filter(|entry| {
-            entry.scope == *scope && after.is_none_or(|cursor| entry.key > cursor)
-        }) {
+        for entry in entries
+            .iter()
+            .filter(|entry| entry.scope == *scope && after.is_none_or(|cursor| entry.key > cursor))
+        {
             matching.try_reserve(1).map_err(|_| StoreError::Backend)?;
             matching.push(entry);
         }
@@ -279,33 +280,33 @@ mod tests {
     #[test]
     fn list_pages_are_ordered_scoped_and_exclusive() -> Result<(), StoreError> {
         let store = LabPendingRequestStore::new();
-        let scope = scope(5);
+        let account = scope(5);
         for (session, request) in [(2, 1), (1, 2), (1, 1), (1, 3)] {
-            store.create_pending_request(&scope, key(session, request), b"value")?;
+            store.create_pending_request(&account, key(session, request), b"value")?;
         }
         store.create_pending_request(&scope(6), key(1, 1), b"other-scope")?;
 
-        let first = store.list_pending_requests(&scope, None, 2)?;
+        let first = store.list_pending_requests(&account, None, 2)?;
         assert_eq!(first.entries().len(), 2);
         assert_eq!(first.entries()[0].key(), key(1, 1));
         assert_eq!(first.entries()[1].key(), key(1, 2));
         assert_eq!(first.next_after(), Some(key(1, 2)));
 
-        let second = store.list_pending_requests(&scope, first.next_after(), 2)?;
+        let second = store.list_pending_requests(&account, first.next_after(), 2)?;
         assert_eq!(second.entries().len(), 2);
         assert_eq!(second.entries()[0].key(), key(1, 3));
         assert_eq!(second.entries()[1].key(), key(2, 1));
         assert_eq!(second.next_after(), None);
 
-        let exhausted = store.list_pending_requests(&scope, Some(key(2, 1)), 2)?;
+        let exhausted = store.list_pending_requests(&account, Some(key(2, 1)), 2)?;
         assert!(exhausted.entries().is_empty());
         assert_eq!(exhausted.next_after(), None);
         assert_eq!(
-            store.list_pending_requests(&scope, None, 0),
+            store.list_pending_requests(&account, None, 0),
             Err(StoreError::InvalidArgument)
         );
         assert_eq!(
-            store.list_pending_requests(&scope, None, MAX_PENDING_REQUEST_PAGE + 1),
+            store.list_pending_requests(&account, None, MAX_PENDING_REQUEST_PAGE + 1),
             Err(StoreError::InvalidArgument)
         );
         Ok(())
