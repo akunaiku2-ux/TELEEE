@@ -3419,6 +3419,7 @@ dependencies = [
  "stg-store",
  "stg-store-api",
  "thiserror 2.0.18",
+ "zeroize",
 ]
 
 [[package]]
@@ -3446,6 +3447,7 @@ dependencies = [
  "stg-core",
  "thiserror 2.0.18",
  "uniffi",
+ "zeroize",
 ]
 
 [[package]]

@@ -17,10 +17,11 @@ device, GitHub Release, or `core-ready-v1.0.0` claim is made here.
   1,998 lines plus final newline. The prompt itself is not edited by this work.
 - Brand `TELEEE`; Android applicationId `io.github.akunaiku2ux.teleee`; Rust `1.89.0`;
   local TL pin `237`; Android `arm64-v8a` / `aarch64-linux-android`, minimum API 26.
-- ADR `0001`–`0026` are the current core decision set. ADR-0023 records the G0/G3
+- ADR `0001`–`0027` are the current core decision set. ADR-0023 records the G0/G3
   DoD boundary, the non-compliant historical tag, and the new contract-version rule;
   ADR-0024 records the separate manual MTProto object codec and its remaining gates;
-  ADR-0026 records the Lab-only session-store semantics and its security boundary.
+  ADR-0026 records the Lab-only session-store semantics and its security boundary;
+  ADR-0027 records the G1 FFI auth surface and its UI mapping.
 
 ## G0 — Research, ADR, contract, and scaffold
 
@@ -35,11 +36,14 @@ invented by core.
   define the actual Android surface, future BAB 32 operations, lifecycle/thread/
   cancellation/idempotency/resource ownership, events, stable error metadata, and
   redactor gates. The future catalog now has **124/124 operation rows marked `NI-`**.
-- Auth target contract now distinguishes `start_phone_login`, `verify_login_code`,
-  `resend_login_code`, and `submit_login_password`; `LoginChallenge` remains opaque and
-  owned by the caller. `LoginResult` distinguishes `PasswordRequired` from
-  `Authenticated(AccountRef)`. `inject_master_key(account, key)` is an explicit `NI-G2`
-  target, not a hidden onboarding implementation.
+- G1 FFI auth surface now exposes typed stubs for `start_phone_login`,
+  `verify_login_code`, `submit_login_password`, and `start_qr_login` (ADR-0027).
+  `LoginChallenge` is opaque and owned by the caller; `LoginOutcome` distinguishes
+  `PasswordRequired` from `Authenticated { account_ref }`, and password login returns
+  `Authenticated`. These are `NotImplemented(G1)` stubs, not live login. The older
+  target-only `PhoneInput`/`CodeInput`/`SecretInput` shapes are retained only as
+  historical contract notes. `inject_master_key(account, key)` remains an explicit
+  `NI-G2` target, not a hidden onboarding implementation.
 - `stg-core` retains network/PQC/storage causes and derives stable error categories;
   `stg-ffi` carries `FfiErrorInfo` on every error variant. `NotImplemented` carries
   `operation` and `target_wave`; generated Kotlin must expose `targetWave`. `operation`
@@ -146,6 +150,24 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   Obfuscated2, auth-key/PFS/SRP, network integration, Lab/probe live operations,
   core/FFI login, and the full replay/ACK audit remain open. No
   `core-wave1-ready` or release claim is made.
+
+### G1 FFI auth source checkpoint — 2026-12-29
+
+- `stg-core` and `stg-ffi` now expose the four challenge-based auth operations
+  requested in Issue #9 comment `8238641814`: `start_phone_login`,
+  `verify_login_code`, `submit_login_password`, and `start_qr_login`.
+- `LoginChallenge`, `LoginOutcome`, `Authenticated`, and `QrChallenge` are mapped
+  through core/FFI types with redacted Debug output. Sensitive inputs are wrapped in
+  `Zeroizing<String>` at the FFI boundary. Every operation currently returns
+  `NotImplemented { operation, target_wave = "G1" }` with stable `FfiErrorInfo`;
+  no socket, state transition, fake session, or live login is implemented.
+- ADR-0027, `docs/self-review-g1-ffi-auth.md`, and the contract/handoff updates record
+  the deliberate reconciliation with older target-only auth types. UI wiring remains
+  a separate UI-owned batch after this FFI surface is merged. Exact-head CI is pending
+  for this source checkpoint; no CI result is inferred here. Obfuscated2, auth-key/
+  PFS/SRP, real session/network integration, Lab/probe live operations, deterministic
+  mock-server coverage, and the full replay/ACK audit remain open. No
+  `core-wave1-ready`, release, physical-device, or live Test DC claim is made.
 
 ## G2 — Storage, PQC, cloud drive, and synchronization
 

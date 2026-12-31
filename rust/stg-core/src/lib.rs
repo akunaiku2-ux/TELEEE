@@ -6,6 +6,7 @@ use stg_net::NetError;
 use stg_pqc::PqcError;
 use stg_store::StoreError as BackendStoreError;
 use stg_store_api::StoreError as ApiStoreError;
+use zeroize::Zeroizing;
 
 pub const CORE_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const BRAND: &str = "TELEEE";
@@ -13,6 +14,7 @@ pub const ANDROID_APPLICATION_ID: &str = "io.github.akunaiku2ux.teleee";
 pub const PINNED_TL_LAYER: u32 = 237;
 pub const ANDROID_TARGET: &str = "aarch64-linux-android";
 pub const RUST_TOOLCHAIN: &str = "1.89.0";
+pub const AUTH_TARGET_WAVE: &str = "G1";
 
 /// Stable, UI-independent error categories. The wrapper variants below retain
 /// their concrete cause; this enum describes only the category exposed to callers.
@@ -68,6 +70,63 @@ pub struct ErrorInfo {
     pub code: ErrorCode,
     pub retry: &'static str,
     pub action: &'static str,
+}
+
+/// Opaque login challenge returned by the phone-login surface.
+///
+/// The FFI continuation methods accept its `id` as an owned string, as required
+/// by the UI handoff. The value is never parsed or logged by core.
+#[derive(Clone, Eq, PartialEq)]
+pub struct LoginChallenge {
+    pub id: String,
+}
+
+impl core::fmt::Debug for LoginChallenge {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("LoginChallenge(REDACTED)")
+    }
+}
+
+/// Result of verifying a phone login code.
+#[derive(Clone, Eq, PartialEq)]
+pub enum LoginOutcome {
+    PasswordRequired,
+    Authenticated { account_ref: String },
+}
+
+impl core::fmt::Debug for LoginOutcome {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::PasswordRequired => f.write_str("PasswordRequired"),
+            Self::Authenticated { .. } => f.write_str("Authenticated(REDACTED)"),
+        }
+    }
+}
+
+/// Successful password-login result. UI maps this to the authenticated variant
+/// of `LoginOutcome` without interpreting `account_ref`.
+#[derive(Clone, Eq, PartialEq)]
+pub struct Authenticated {
+    pub account_ref: String,
+}
+
+impl core::fmt::Debug for Authenticated {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("Authenticated(REDACTED)")
+    }
+}
+
+/// QR login challenge with a relative lifetime for UI countdown.
+#[derive(Clone, Eq, PartialEq)]
+pub struct QrChallenge {
+    pub login_url: String,
+    pub expires_in_seconds: u32,
+}
+
+impl core::fmt::Debug for QrChallenge {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("QrChallenge(REDACTED)")
+    }
 }
 
 const fn error_info(code: ErrorCode, retry: &'static str, action: &'static str) -> ErrorInfo {
@@ -197,6 +256,13 @@ impl CoreError {
     }
 }
 
+fn auth_not_implemented(operation: &str) -> CoreError {
+    CoreError::NotImplemented {
+        operation: operation.to_owned(),
+        target_wave: AUTH_TARGET_WAVE,
+    }
+}
+
 impl From<BackendStoreError> for CoreError {
     fn from(error: BackendStoreError) -> Self {
         Self::Backend(error)
@@ -284,6 +350,35 @@ impl Engine {
         self.state
     }
 
+    /// Typed G1 auth stubs. They do not change engine state, retain input, or
+    /// open a network connection. Secret inputs are zeroized when dropped.
+    pub fn start_phone_login(
+        &mut self,
+        _phone_e164: Zeroizing<String>,
+    ) -> Result<LoginChallenge, CoreError> {
+        Err(auth_not_implemented("start_phone_login"))
+    }
+
+    pub fn verify_login_code(
+        &mut self,
+        _challenge: Zeroizing<String>,
+        _code: Zeroizing<String>,
+    ) -> Result<LoginOutcome, CoreError> {
+        Err(auth_not_implemented("verify_login_code"))
+    }
+
+    pub fn submit_login_password(
+        &mut self,
+        _challenge: Zeroizing<String>,
+        _password: Zeroizing<String>,
+    ) -> Result<Authenticated, CoreError> {
+        Err(auth_not_implemented("submit_login_password"))
+    }
+
+    pub fn start_qr_login(&mut self) -> Result<QrChallenge, CoreError> {
+        Err(auth_not_implemented("start_qr_login"))
+    }
+
     /// Runs explicit, blocking diagnostics. Android callers must use a worker thread.
     pub fn self_check(&self) -> Result<SelfCheckReport, CoreError> {
         if self.state != EngineState::Ready {
@@ -358,6 +453,67 @@ mod tests {
             assert_eq!(*target_wave, "G2");
         }
         assert_eq!(error.info().code, ErrorCode::NotImplemented);
+    }
+
+    fn assert_auth_stub<T>(result: Result<T, CoreError>, expected: &str) {
+        match result {
+            Err(CoreError::NotImplemented {
+                operation,
+                target_wave,
+            }) => {
+                assert_eq!(operation.as_str(), expected);
+                assert_eq!(target_wave, AUTH_TARGET_WAVE);
+            }
+            Err(other) => panic!("unexpected auth error: {other}"),
+            Ok(_) => panic!("auth stub returned success"),
+        }
+    }
+
+    #[test]
+    fn auth_operations_are_typed_g1_stubs() {
+        let mut engine = Engine::new();
+        assert_auth_stub(
+            engine.start_phone_login(Zeroizing::new("+1-555-0100".to_owned())),
+            "start_phone_login",
+        );
+        assert_auth_stub(
+            engine.verify_login_code(
+                Zeroizing::new("opaque-challenge".to_owned()),
+                Zeroizing::new("123456".to_owned()),
+            ),
+            "verify_login_code",
+        );
+        assert_auth_stub(
+            engine.submit_login_password(
+                Zeroizing::new("opaque-challenge".to_owned()),
+                Zeroizing::new("password-canary".to_owned()),
+            ),
+            "submit_login_password",
+        );
+        assert_auth_stub(engine.start_qr_login(), "start_qr_login");
+        assert_eq!(engine.state(), EngineState::New);
+    }
+
+    #[test]
+    fn auth_debug_output_is_redacted() {
+        let challenge = LoginChallenge {
+            id: "challenge-canary".to_owned(),
+        };
+        assert!(!format!("{challenge:?}").contains("challenge-canary"));
+        let outcome = LoginOutcome::Authenticated {
+            account_ref: "account-canary".to_owned(),
+        };
+        assert!(!format!("{outcome:?}").contains("account-canary"));
+        let authenticated = Authenticated {
+            account_ref: "account-canary".to_owned(),
+        };
+        assert!(!format!("{authenticated:?}").contains("account-canary"));
+        let qr = QrChallenge {
+            login_url: "https://example.invalid/token-canary".to_owned(),
+            expires_in_seconds: 90,
+        };
+        assert_eq!(qr.expires_in_seconds, 90);
+        assert!(!format!("{qr:?}").contains("token-canary"));
     }
 
     #[test]
