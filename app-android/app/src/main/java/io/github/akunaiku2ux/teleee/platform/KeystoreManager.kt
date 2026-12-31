@@ -35,14 +35,25 @@ class KeystoreManager(context: Context) {
     fun ensureWrappedMasterKey(): Boolean {
         return try {
             if (hasWrappedKey()) {
-                unwrapMasterKey() != null
+                val unwrapped = unwrapMasterKey()
+                val verified = unwrapped != null
+                unwrapped?.fill(0)
+                verified
             } else {
                 val masterKey = ByteArray(MASTER_KEY_BYTES).also { SecureRandom().nextBytes(it) }
                 try {
                     val cipher = Cipher.getInstance(TRANSFORMATION)
                     cipher.init(Cipher.ENCRYPT_MODE, wrappingKey())
                     val wrapped = cipher.doFinal(masterKey)
-                    wrappedFile.writeBytes(cipher.iv + wrapped)
+                    // Atomic publish: a crash mid-write must not leave a
+                    // corrupt blob that bricks every later unwrap attempt.
+                    val tmpFile = File(context.filesDir, wrappedFile.name + ".tmp")
+                    try {
+                        tmpFile.writeBytes(cipher.iv + wrapped)
+                        if (!tmpFile.renameTo(wrappedFile)) return false
+                    } finally {
+                        if (tmpFile.exists()) tmpFile.delete()
+                    }
                     true
                 } finally {
                     masterKey.fill(0)
