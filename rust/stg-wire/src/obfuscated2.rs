@@ -131,7 +131,7 @@ impl CtrStream {
                 let mut block = Block::from([0_u8; AES_BLOCK_BYTES]);
                 self.cipher.encrypt_block(&mut block);
                 let new_stream: [u8; AES_BLOCK_BYTES] = block.into();
-                let previous = core::mem::replace(&mut self.key_stream, new_stream);
+                let mut previous = core::mem::replace(&mut self.key_stream, new_stream);
                 previous.zeroize();
                 self.increment_counter();
                 self.used = 0;
@@ -271,10 +271,7 @@ fn sha256_key(key: &[u8], secret: &[u8]) -> Zeroizing<[u8; OBFUSCATED2_KEY_BYTES
     output
 }
 
-fn create_streams(
-    init: &[u8; OBFUSCATED2_HEADER_BYTES],
-    secret: &[u8],
-) -> (CtrStream, CtrStream) {
+fn create_streams(init: &[u8; OBFUSCATED2_HEADER_BYTES], secret: &[u8]) -> (CtrStream, CtrStream) {
     debug_assert!(secret.is_empty() || secret.len() == OBFUSCATED2_SECRET_KEY_BYTES);
     let mut encrypt_key = Zeroizing::new([0_u8; OBFUSCATED2_KEY_BYTES]);
     let mut encrypt_iv = Zeroizing::new([0_u8; OBFUSCATED2_IV_BYTES]);
@@ -370,7 +367,10 @@ mod tests {
     impl RandomSource for SliceRandom<'_> {
         fn fill_bytes(&mut self, output: &mut [u8]) -> Result<(), RandomSourceError> {
             self.calls += 1;
-            let end = self.offset.checked_add(output.len()).ok_or(RandomSourceError)?;
+            let end = self
+                .offset
+                .checked_add(output.len())
+                .ok_or(RandomSourceError)?;
             if end > self.bytes.len() {
                 return Err(RandomSourceError);
             }
@@ -408,8 +408,7 @@ mod tests {
         let init = fixed_hex::<64>(GOTD_INIT);
         let secret = fixed_hex::<16>(GOTD_SECRET);
         let mut random = SliceRandom::new(&init);
-        let (mut client, header) =
-            Obfuscated2::handshake(&mut random, [0xdd; 4], 2, &secret)?;
+        let (mut client, header) = Obfuscated2::handshake(&mut random, [0xdd; 4], 2, &secret)?;
         assert_eq!(header, fixed_hex::<64>(GOTD_HEADER));
         assert_eq!(random.calls, 1);
 
@@ -442,8 +441,7 @@ mod tests {
         let init = [b'a'; 64];
         let secret = [0xaa; 16];
         let mut random = SliceRandom::new(&init);
-        let (mut client, header) =
-            Obfuscated2::handshake(&mut random, [0xdd; 4], 2, &secret)?;
+        let (mut client, header) = Obfuscated2::handshake(&mut random, [0xdd; 4], 2, &secret)?;
         let mut expected_header = [b'a'; 64];
         expected_header[56..].copy_from_slice(&fixed_hex::<8>("ab4162424f66fddc"));
         assert_eq!(header, expected_header);
@@ -499,8 +497,7 @@ mod tests {
         let mut first_random = SliceRandom::new(&init);
         let (mut whole, _) = Obfuscated2::handshake(&mut first_random, [0xdd; 4], 2, &secret)?;
         let mut second_random = SliceRandom::new(&init);
-        let (mut chunked, _) =
-            Obfuscated2::handshake(&mut second_random, [0xdd; 4], 2, &secret)?;
+        let (mut chunked, _) = Obfuscated2::handshake(&mut second_random, [0xdd; 4], 2, &secret)?;
 
         let mut whole_bytes = [0_u8; 37];
         for (index, byte) in whole_bytes.iter_mut().enumerate() {
@@ -531,8 +528,7 @@ mod tests {
         let init = fixed_hex::<64>(GOTD_INIT);
         let secret = fixed_hex::<16>(GOTD_SECRET);
         let mut random = SliceRandom::new(&init);
-        let (mut client, header) =
-            Obfuscated2::handshake(&mut random, [0xdd; 4], 2, &secret)?;
+        let (mut client, header) = Obfuscated2::handshake(&mut random, [0xdd; 4], 2, &secret)?;
         let (mut server, metadata) = Obfuscated2::accept(&header, &secret, [0xdd; 4])?;
         assert_eq!(metadata.protocol, [0xdd; 4]);
         assert_eq!(metadata.dc, 2);
