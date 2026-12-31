@@ -18,6 +18,7 @@ pub mod faketls_transport;
 pub mod message_id;
 pub mod mtproto;
 pub mod mtproxy;
+pub mod nested;
 pub mod obfuscated2;
 pub mod reconcile;
 pub mod record;
