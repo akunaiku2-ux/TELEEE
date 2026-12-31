@@ -249,8 +249,8 @@ pub fn parse_secret(input: &[u8]) -> Result<MtProxySecret, MtProxyError> {
         len if len > 17 => {
             let tag = input[0];
             validate_tag(tag)?;
-            let host = core::str::from_utf8(&input[17..])
-                .map_err(|_| MtProxyError::InvalidCloakHost)?;
+            let host =
+                core::str::from_utf8(&input[17..]).map_err(|_| MtProxyError::InvalidCloakHost)?;
             if host.is_empty()
                 || host.len() > MAX_CLOAK_HOST_BYTES
                 || host
@@ -374,10 +374,7 @@ fn set_component(
 
 fn parse_port(component: &Zeroizing<Vec<u8>>) -> Result<u16, MtProxyError> {
     let text = core::str::from_utf8(component.as_slice()).map_err(|_| MtProxyError::InvalidPort)?;
-    if text.is_empty()
-        || text.len() > 5
-        || !text.bytes().all(|byte| byte.is_ascii_digit())
-    {
+    if text.is_empty() || text.len() > 5 || !text.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err(MtProxyError::InvalidPort);
     }
     let mut value = 0_u32;

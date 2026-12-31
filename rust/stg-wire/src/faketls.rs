@@ -163,8 +163,8 @@ pub fn decode_record(input: &[u8]) -> Result<Option<(TlsRecord<'_>, usize)>, Fak
     if input.len() < TLS_RECORD_HEADER_BYTES {
         return Ok(None);
     }
-    let version = TlsVersion::from_bytes([input[1], input[2]])
-        .ok_or(FakeTlsError::UnsupportedVersion)?;
+    let version =
+        TlsVersion::from_bytes([input[1], input[2]]).ok_or(FakeTlsError::UnsupportedVersion)?;
     let data_len = usize::from(u16::from_be_bytes([input[3], input[4]]));
     let record_len = TLS_RECORD_HEADER_BYTES
         .checked_add(data_len)
@@ -270,9 +270,8 @@ pub fn verify_client_hello_digest(
     }
 
     let mut original = [0_u8; CLIENT_RANDOM_BYTES];
-    original.copy_from_slice(
-        &record[CLIENT_RANDOM_OFFSET..CLIENT_RANDOM_OFFSET + CLIENT_RANDOM_BYTES],
-    );
+    original
+        .copy_from_slice(&record[CLIENT_RANDOM_OFFSET..CLIENT_RANDOM_OFFSET + CLIENT_RANDOM_BYTES]);
     let mut zeroed = zeroizing_copy(record)?;
     zeroed[CLIENT_RANDOM_OFFSET..CLIENT_RANDOM_OFFSET + CLIENT_RANDOM_BYTES].fill(0);
     let mac = hmac_sha256(secret, &[zeroed.as_slice()])?;
@@ -344,9 +343,8 @@ pub fn verify_server_hello(
         return Err(FakeTlsError::InvalidServerHello);
     }
     let mut original = [0_u8; CLIENT_RANDOM_BYTES];
-    original.copy_from_slice(
-        &packet[SERVER_RANDOM_OFFSET..SERVER_RANDOM_OFFSET + CLIENT_RANDOM_BYTES],
-    );
+    original
+        .copy_from_slice(&packet[SERVER_RANDOM_OFFSET..SERVER_RANDOM_OFFSET + CLIENT_RANDOM_BYTES]);
     let mut zeroed = zeroizing_copy(packet)?;
     zeroed[SERVER_RANDOM_OFFSET..SERVER_RANDOM_OFFSET + CLIENT_RANDOM_BYTES].fill(0);
     let mac = hmac_sha256(secret, &[&client_random[..], zeroed.as_slice()])?;
@@ -402,14 +400,24 @@ mod tests {
         assert_eq!(consumed, encoded.len());
         let mut output = Vec::new();
         assert_eq!(
-            encode_record(TlsRecordType::Application, TlsVersion::V12, b"abcd", &mut output)?,
+            encode_record(
+                TlsRecordType::Application,
+                TlsVersion::V12,
+                b"abcd",
+                &mut output
+            )?,
             encoded.len()
         );
         assert_eq!(output, encoded);
 
         let large = [0x61_u8; 20_000];
         let mut output = Vec::new();
-        encode_record(TlsRecordType::Application, TlsVersion::V12, &large, &mut output)?;
+        encode_record(
+            TlsRecordType::Application,
+            TlsVersion::V12,
+            &large,
+            &mut output,
+        )?;
         let (record, consumed) = decode_record(&output)?.expect("large test record");
         assert_eq!(record.data, &large[..]);
         assert_eq!(consumed, output.len());
@@ -423,8 +431,7 @@ mod tests {
             &mut maximum_output,
         )?;
         assert_eq!(written, MAX_TLS_RECORD_BYTES);
-        let (record, consumed) =
-            decode_record(&maximum_output)?.expect("maximum test record");
+        let (record, consumed) = decode_record(&maximum_output)?.expect("maximum test record");
         assert_eq!(record.data.len(), MAX_TLS_RECORD_DATA_BYTES);
         assert_eq!(consumed, maximum_output.len());
 
@@ -438,8 +445,13 @@ mod tests {
         );
         let too_large = alloc::vec![0_u8; MAX_TLS_RECORD_DATA_BYTES + 1];
         assert_eq!(
-            encode_record(TlsRecordType::Application, TlsVersion::V12, &too_large, &mut Vec::new())
-                .err(),
+            encode_record(
+                TlsRecordType::Application,
+                TlsVersion::V12,
+                &too_large,
+                &mut Vec::new()
+            )
+            .err(),
             Some(FakeTlsError::RecordTooLarge)
         );
         Ok(())
@@ -486,7 +498,10 @@ mod tests {
     fn independent_server_hello_vector_and_tamper_checks() -> Result<(), FakeTlsError> {
         let packet = hex(SERVER_PACKET);
         let client_random = fixed_hex::<32>(CLIENT_RANDOM);
-        assert_eq!(verify_server_hello(&packet, client_random, SECRET)?, packet.len());
+        assert_eq!(
+            verify_server_hello(&packet, client_random, SECRET)?,
+            packet.len()
+        );
         assert_eq!(
             verify_server_hello(&packet, [0_u8; 32], SECRET).err(),
             Some(FakeTlsError::DigestMismatch)
@@ -534,19 +549,45 @@ mod tests {
 
         let mut packet = Vec::new();
         let first_data = [0x02_u8; 38];
-        encode_record(TlsRecordType::Handshake, TlsVersion::V12, &first_data, &mut packet)?;
+        encode_record(
+            TlsRecordType::Handshake,
+            TlsVersion::V12,
+            &first_data,
+            &mut packet,
+        )?;
         for _ in 0..=MAX_FAKE_TLS_HANDSHAKE_RECORDS {
-            encode_record(TlsRecordType::Handshake, TlsVersion::V12, &[0x0b], &mut packet)?;
+            encode_record(
+                TlsRecordType::Handshake,
+                TlsVersion::V12,
+                &[0x0b],
+                &mut packet,
+            )?;
         }
-        encode_record(TlsRecordType::ChangeCipherSpec, TlsVersion::V12, &[1], &mut packet)?;
-        encode_record(TlsRecordType::Application, TlsVersion::V12, &[0x14], &mut packet)?;
+        encode_record(
+            TlsRecordType::ChangeCipherSpec,
+            TlsVersion::V12,
+            &[1],
+            &mut packet,
+        )?;
+        encode_record(
+            TlsRecordType::Application,
+            TlsVersion::V12,
+            &[0x14],
+            &mut packet,
+        )?;
         assert!(verify_server_hello(&packet, [0_u8; 32], SECRET).is_err());
 
         let unknown = [0x99, 0x03, 0x03, 0, 0];
         let (record, _) = decode_record(&unknown)?.expect("unknown type remains typed");
         assert_eq!(record.record_type, TlsRecordType::Unknown(0x99));
         assert_eq!(
-            encode_record(record.record_type, record.version, record.data, &mut Vec::new()).err(),
+            encode_record(
+                record.record_type,
+                record.version,
+                record.data,
+                &mut Vec::new()
+            )
+            .err(),
             Some(FakeTlsError::UnsupportedRecordType)
         );
         Ok(())

@@ -3542,7 +3542,7 @@ name = "stg-wire"
 version = "0.1.0"
 dependencies = [
  "aes",
- "base64",
+ "base64 0.22.1",
  "crc32fast",
  "hmac",
  "miniz_oxide",
