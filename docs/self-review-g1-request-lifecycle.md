@@ -1,6 +1,6 @@
 # Self-review BAB 28.7 — request lifecycle and bounded retry (non-live)
 
-**Status: source and deterministic tests written; exact-head remote CI pending. Not G1 complete, live-verified, physical-device verified, released, or `core-wave1-ready`.**
+**Status: implementation and deterministic tests written; code head `c57fa92164708732b86891aa25e9dcbe65075251` has exact-head remote CI SUCCESS. Final documentation-head evidence is tracked separately in PR #41. Not G1 complete, live-verified, physical-device verified, released, or `core-wave1-ready`.**
 
 Date: 2026-12-29 UTC. Branch: `arena/1214e927-teleee`.
 This review covers `rust/stg-wire/src/request.rs`, its export in `lib.rs`, deterministic
