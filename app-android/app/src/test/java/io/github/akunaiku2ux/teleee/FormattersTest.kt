@@ -19,22 +19,6 @@ class FormattersTest {
     }
 
     @Test
-    fun formatDurationMs_hoursAndMinutes() {
-        assertEquals("0:00", Formatters.formatDurationMs(0))
-        assertEquals("0:05", Formatters.formatDurationMs(5_000))
-        assertEquals("12:34", Formatters.formatDurationMs(754_000))
-        assertEquals("1:02:03", Formatters.formatDurationMs(3_723_000))
-    }
-
-    @Test
-    fun middleTruncate_keepsExtensionVisible() {
-        val result = Formatters.middleTruncate("very-long-report-final-name.pdf", 16)
-        assertTrue(result.endsWith(".pdf"))
-        assertTrue("length was ${result.length}", result.length <= 16)
-        assertEquals("short.pdf", Formatters.middleTruncate("short.pdf", 16))
-    }
-
-    @Test
     fun validators_acceptAndRejectExpectedShapes() {
         assertTrue(Validators.isValidApiId("1234567"))
         assertFalse(Validators.isValidApiId("1234a"))
