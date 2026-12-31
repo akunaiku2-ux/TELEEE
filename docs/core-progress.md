@@ -640,4 +640,8 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
 - Repair checkpoint: head `a0a9b38…` mempunyai core run `53049122023` gagal pada Clippy
   `collapsible_if` dan test-only `E0716` karena encoded buffer sementara. APK run `53049127253`
   pada head lama tetap historical. Repair menyimpan encoded buffer sebelum decoding dan
-  merapikan classifier; exact-head CI repair belum diklaim sampai read-back selesai.
+  merapikan classifier. Core run `53049600751` pada `bd25c1f…` kemudian menemukan prefix
+  non-UTF-8 dapat salah diklasifikasikan sebagai nama migrasi; FFI `53049603433` dan APK
+  `53049606366` pada head itu hanya historical. Repair berikutnya mewajibkan nama migrasi
+  ASCII graphic agar input non-UTF-8 tetap `Other` dengan raw bytes utuh; exact-head CI repair
+  belum diklaim sampai read-back selesai.

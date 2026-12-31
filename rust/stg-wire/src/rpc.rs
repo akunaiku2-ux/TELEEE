@@ -129,7 +129,9 @@ fn parse_migrate(bytes: &[u8]) -> Option<RpcErrorKind<'_>> {
         .windows(MIGRATE_MARKER.len())
         .rposition(|window| window == MIGRATE_MARKER)?;
     let name = &bytes[..index];
-    if name.is_empty() {
+    // Only an ASCII graphic token can be a recognized migration name. A
+    // non-UTF-8 prefix remains `Other` with its original bytes intact.
+    if name.is_empty() || !name.iter().all(|byte| byte.is_ascii_graphic()) {
         return None;
     }
     let parameter = parse_decimal(&bytes[index + MIGRATE_MARKER.len()..])?;
