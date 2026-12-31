@@ -566,3 +566,43 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   production storage dan key management, `stg-net`, Lab/probe/core/FFI integration, deterministic
   mock-server end-to-end, serta live/device/release gates. Live Test DC memerlukan
   `STG_TEST_DC_ONLY=1` plus separate explicit approval; merge memerlukan explicit **Continue**.
+
+## Post-merge follow-up — PR #52
+
+- PR #52 di-merge setelah otorisasi eksplisit pengguna (`silahkan merge`) pada commit merge
+  `93df234c4e704662b5a7bc347a6cc600e814404b` (`2026-12-31T21:47:54Z`); jangan ulangi merge itu.
+  Exact-head CI `2a9532a882803a73bd57a1cfb3400000b82cacdd` tetap **SUCCESS** (core
+  `53041863472`, FFI `53041863653`, APK `53041863701`). Post-merge `push` CI pada commit merge
+  juga **SUCCESS**: core `53043602488`, FFI `53043602502`, APK `53043602490`.
+- Checkout CORE lokal telah fast-forward ke commit merge tersebut. Tujuh entri UI/docs yang
+  sudah ada tetap unstaged dan hash-preserved; tidak ada path UI-owned dalam PR #52. Hasil CI
+  tersebut adalah bukti remote, bukan build native lokal, live Test DC, physical-device
+  verification, release, G1 completion, atau `core-wave1-ready` claim.
+
+## G1 nested wrapper dispatch plan — source checkpoint
+
+- Increment baru menambahkan `rust/stg-wire/src/dispatch.rs` dan export `stg_wire::dispatch`.
+  `plan_nested_dispatch` mengomposisikan codec manual `rpc_result`, `msg_copy`, `msg_container`,
+  dan `gzip_packed` dengan `decode_application_object`, lalu menyimpan body application yang
+  sudah tervalidasi beserta metadata dan korelasi request. `NestedDispatchPlan::dispatch` /
+  `dispatch_application_body` memanggil handler hanya setelah seluruh pohon lolos validasi.
+- Hasil `rpc_result` harus berupa satu application `Object`; wrapper manual di dalamnya ditolak,
+  bukan ditebak. Container bersarang yang tersembunyi oleh `msg_copy`/`rpc_result` ditolak; nested
+  RPC result tidak boleh menimpa korelasi request. Batas tambahan: depth 64, 8.192 wire body, dan 32 MiB
+  akumulasi wire/decompressed input. Batas body/container/TL/gzip yang sudah ada tetap berlaku.
+- Test deterministik mencakup direct object, RPC metadata, container/`msg_copy`, fixture gzip
+  independen, sibling malformed tanpa callback, nested-container/RPC rejection, depth/budget,
+  context invalid, dan constructor service non-application. SHA-256 fixture dan keputusan dicatat
+  di ADR-0120 serta `docs/self-review-g1-nested-dispatch.md`.
+- Increment ini belum mengubah replay/duplicate suppression, ACK, `SessionOwner`, autentikasi,
+  atau storage. Caller wajib menerapkan kebijakan replay sebelum dispatch. Tidak ada local
+  native Rust build/test, Clippy, Android cross-build, live Test DC, physical-device
+  verification, tag, release, merge, G1-completion, atau `core-wave1-ready` claim. Exact-head CI
+  harus dijalankan dan dicatat untuk SHA aktual; Live Test DC memerlukan `STG_TEST_DC_ONLY=1`
+  plus separate explicit approval.
+- Repair checkpoint: fixture gzip awal memakai CRC32 naïf `0xc8422306`; generator TL yang
+  menormalkan punctuation/whitespace menghasilkan ID kanonik `0xe725d44f`. Fixture telah
+  diregenerasi dan hash ADR-0120 diperbarui. Core run `53044416698` pada head `41aa581…`
+  juga menemukan diff rustfmt dan Clippy `derivable_impls`; keduanya diperbaiki. FFI/APK run
+  sebelumnya hanya bukti head lama. WASM rustfmt dan verifikasi Python/hash fixture adalah
+  static/editing checks, bukan build native; exact-head CI repair dilacak terpisah di PR #54.

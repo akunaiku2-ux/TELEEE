@@ -13,6 +13,7 @@
 
 extern crate alloc;
 
+pub mod dispatch;
 pub mod faketls;
 pub mod faketls_transport;
 pub mod message_id;
