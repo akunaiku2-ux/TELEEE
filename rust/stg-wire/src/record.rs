@@ -26,10 +26,13 @@ use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use zeroize::Zeroize;
 
+use crate::message_id::MessageIdError;
 use crate::mtproto::{
     MAX_MESSAGE_BODY_BYTES, MtprotoError, ReceiveOutcome, ReplayDecision, ReplayTracker,
     is_content_related,
 };
+
+pub use crate::message_id::{SERVER_TIME_FUTURE_WINDOW_SECONDS, SERVER_TIME_PAST_WINDOW_SECONDS};
 
 pub const AUTH_KEY_BYTES: usize = 256;
 pub const AUTH_KEY_ID_BYTES: usize = 8;
@@ -44,8 +47,6 @@ pub const MIN_RECORD_PLAINTEXT_BYTES: usize = RECORD_INNER_HEADER_BYTES + 4 + MI
 pub const MAX_RECORD_PLAINTEXT_BYTES: usize =
     MAX_MESSAGE_BODY_BYTES + RECORD_INNER_HEADER_BYTES + MAX_PADDING_BYTES;
 pub const MAX_RECORD_ENVELOPE_BYTES: usize = RECORD_HEADER_BYTES + MAX_RECORD_PLAINTEXT_BYTES;
-pub const SERVER_TIME_PAST_WINDOW_SECONDS: i64 = 300;
-pub const SERVER_TIME_FUTURE_WINDOW_SECONDS: i64 = 30;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RecordDirection {
@@ -123,6 +124,23 @@ impl fmt::Display for RecordError {
 impl From<MtprotoError> for RecordError {
     fn from(error: MtprotoError) -> Self {
         Self::Protocol(error)
+    }
+}
+
+impl From<MessageIdError> for RecordError {
+    fn from(error: MessageIdError) -> Self {
+        match error {
+            MessageIdError::InvalidMessageId
+            | MessageIdError::InvalidMessageType
+            | MessageIdError::UnknownYield(_)
+            | MessageIdError::MessageIdOverflow
+            | MessageIdError::MessageIdExhausted => Self::InvalidMessageId,
+            MessageIdError::InvalidTime | MessageIdError::TimeNotInitialized => {
+                Self::TimeNotSynchronized
+            }
+            MessageIdError::TimeOverflow => Self::TimeOverflow,
+            MessageIdError::MessageOutsideTimeWindow => Self::MessageOutsideTimeWindow,
+        }
     }
 }
 
@@ -774,17 +792,7 @@ pub fn validate_received_record(
     if server_now < 0 {
         return Err(RecordError::TimeNotSynchronized);
     }
-    let msg_time =
-        i64::try_from((record.msg_id as u64) >> 32).map_err(|_| RecordError::TimeOverflow)?;
-    let earliest = server_now
-        .checked_sub(SERVER_TIME_PAST_WINDOW_SECONDS)
-        .ok_or(RecordError::TimeOverflow)?;
-    let latest = server_now
-        .checked_add(SERVER_TIME_FUTURE_WINDOW_SECONDS)
-        .ok_or(RecordError::TimeOverflow)?;
-    if msg_time < earliest || msg_time > latest {
-        return Err(RecordError::MessageOutsideTimeWindow);
-    }
+    crate::message_id::validate_server_message_id(record.msg_id, server_now)?;
     let replay = tracker.observe(record.msg_id)?;
     if replay == ReplayDecision::TooOld {
         return Err(RecordError::ReplayTooOld);
@@ -1294,6 +1302,21 @@ mod tests {
         )?;
         assert!(duplicate.acknowledge);
         assert_eq!(duplicate.replay, ReplayDecision::Duplicate);
+
+        // Both server yield values are accepted by the shared message-id gate.
+        let from_server = server_record((high | 3) as i64);
+        let mut from_server_tracker = ReplayTracker::new()?;
+        assert!(
+            validate_received_record(
+                &from_server,
+                42,
+                RecordTime::Synchronized {
+                    server_now_unix_seconds: server_now,
+                },
+                &mut from_server_tracker,
+            )
+            .is_ok()
+        );
 
         for (delta, accepted) in [(-300, true), (-301, false), (30, true), (31, false)] {
             let mut boundary_tracker = ReplayTracker::new()?;

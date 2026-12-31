@@ -144,3 +144,22 @@ Tidak ada klaim live Test DC, physical device, GitHub Release, G1–G5 completio
 `core-wave1-ready`. Obfuscated2, handshake permanen/temporary, PFS/SRP, session/network,
 constructor policy integration, dan live gates tetap terbuka. ADR ditinjau ulang jika
 rumus MTProto, versi dependensi, aturan bootstrap waktu, atau kebijakan replay berubah.
+
+## Addendum — shared server msg_id/time policy (2026-12-29)
+
+Increment ADR-0032 menambahkan `stg-wire::message_id` untuk yield server `01` dan
+`11`, decoding waktu fraksi, allocator server monotonic, `ServerTime`, dan validasi
+jendela `[-300s,+30s]` pada nanosecond precision. `record::validate_received_record`
+kini mendelegasikan validasi server ID/waktu ke modul bersama sebelum
+`ReplayTracker::observe`; nama publik konstanta jendela di `record` tetap tersedia
+melalui re-export. Deskripsi detik tinggi 32 bit di atas adalah status historis
+record-layer asli, bukan implementasi validator terbaru.
+
+Perubahan ini tidak mengubah allocator client, constructor-specific `seq_no`, ACK
+batching, retransmit planner, atau aturan duplikat/ACK parity. Integrasi `ServerTime`
+dengan session owner dan syarat record yang sudah diverifikasi sebelum observasi
+bootstrap tetap terbuka. Code head ADR-0032
+`281fefeead17738a2e90b0b4cb27b4613d3cb5d3` telah mempunyai batch core/FFI/APK
+**SUCCESS** (`52977304652`, `52977304634`, `52977304564`); checkpoint dokumentasi-only
+berikutnya tidak mewarisi hasil tersebut untuk SHA-nya. Live Test DC, physical-device,
+release, G1 completion, dan `core-wave1-ready` tetap tidak diklaim.

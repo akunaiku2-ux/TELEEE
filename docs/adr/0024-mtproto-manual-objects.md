@@ -116,3 +116,20 @@ pada integrasi, perbedaan batas container 1.020 versus resmi 1.024, verifikasi
 integrasi bad salt/resend, PFS/SRP, encrypted transport, dan integrasi
 `stg-net`/`stg-lab`/`stg-probe`. Tidak ada `core-wave1-ready`, GitHub Release,
 atau klaim G1–G5 selesai dari ADR ini.
+
+## Addendum — server msg_id/time policy (2026-12-29)
+
+ADR-0032 menambahkan primitive Sans-I/O untuk yield server `01`/`11`, monotonic
+server allocator, `ServerTime` bootstrap/offset, dan validasi jendela waktu pada
+nanosecond precision. `record::validate_received_record` memakai validator bersama
+sebelum replay; allocator client dan policy `seq_no`/ACK/retransmit tidak diubah.
+Pernyataan “yield-bit server-side dan jendela waktu/bootstrap” di daftar terbuka di
+atas adalah status historis checkpoint `fcbf49d…`, bukan status increment ADR-0032.
+
+Integrasi allocator/clock dengan session owner, verifikasi record yang diverifikasi
+sebelum observasi bootstrap, deterministic server mock/replay/ACK end-to-end,
+auth-key/PFS/SRP, socket/network, Lab/probe/core/FFI, physical-device, live Test DC,
+release, dan G1 completion tetap terbuka. Code head ADR-0032
+`281fefeead17738a2e90b0b4cb27b4613d3cb5d3` telah mempunyai batch core/FFI/APK
+**SUCCESS** (`52977304652`, `52977304634`, `52977304564`); checkpoint dokumentasi-only
+berikutnya tidak mewarisi hasil tersebut untuk SHA-nya.
