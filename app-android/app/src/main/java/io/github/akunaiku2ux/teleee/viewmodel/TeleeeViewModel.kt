@@ -1,6 +1,5 @@
 package io.github.akunaiku2ux.teleee.viewmodel
 
-import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
