@@ -406,6 +406,14 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   physical-device, release, G1 completion, atau `core-wave1-ready` claim. Live Test DC
   memerlukan `STG_TEST_DC_ONLY=1` plus separate explicit approval.
 
+### G1 bounded disconnect reconciliation planner — source checkpoint
+
+- ADR-0035 menambahkan `stg_wire::reconcile::plan_disconnect` sebagai planner Sans-I/O read-only atas `RequestTracker`. Plan mempertahankan urutan pending request, membatasi alokasi/action dengan `max_actions`, dan melaporkan `remaining_pending`/`truncated`; session ID harus nonzero dan cocok dengan tracker.
+- Action caller-owned adalah `SendInitial`, `ResendRequired`, `ReconcileRandomId`, `HoldForAnswer`, dan `RetryExhausted`. Request idempoten dengan budget tersisa dapat direncanakan untuk resend, sedangkan request non-idempoten tanpa outcome selalu meminta lookup `random_id` terlebih dahulu—bahkan saat budget habis. `Found` menghasilkan hold untuk answer; hanya `NotFound` dengan budget tersisa yang menghasilkan resend dengan stable `random_id` yang sama.
+- Planner tidak memanggil `authorize_retry`, melakukan lookup, mengalokasikan header, mengirim packet, mereset/migrasi session, menyimpan body, atau melakukan durable recovery. Caller tetap harus menggunakan authorization satu-use, fresh `msg_id`/`seq_no` dari session owner, send aktual, dan `mark_sent`. Terminal records tidak menghasilkan action; tidak ada global receipt monotonicity.
+- Test deterministik ditulis untuk initial send, plan tanpa authorization implisit, stable/mismatch random ID, `Found`/`NotFound`, budget habis tetapi unreconciled write, `Acked`, `WriteOperation::Other`, terminal records, session/bound validation, truncation, dan redaction. Formatter WASM dan `git diff --check` hanya static checks; tidak ada local Cargo/Rustc build/test.
+- Remote exact-head CI untuk increment ini **pending pada checkpoint sumber ini** dan harus dicatat dengan SHA/run ID yang tepat setelah dijalankan. Audit terbuka sebelumnya—tanggal ADR-0034, same-outcome reconciliation, pemetaan operasi/`Other`, batas `SessionOwner::seq_no`, durable-storage boundaries, dan ambiguous errors—tidak ditutup oleh planner. Browser/socket/DNS, auth-key/PFS/SRP, constructor-specific seq_no/ACK/bad-message end-to-end, `stg-store-api` session traits, `stg-net` paths, Lab/probe/core/FFI surfaces, deterministic mock-server end-to-end, physical-device/release gates, dan live Test DC tetap terbuka. Live Test DC memerlukan `STG_TEST_DC_ONLY=1` plus separate explicit approval. Tidak ada merge, G1 completion, release, atau `core-wave1-ready` claim.
+
 ## G2 — Storage, PQC, cloud drive, and synchronization
 
 In progress as scaffold/primitives only; not complete. Account/session isolation,
