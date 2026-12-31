@@ -18,8 +18,9 @@ device, GitHub Release, or `core-ready-v1.0.0` claim is made here.
 - Brand `TELEEE`; Android applicationId `io.github.akunaiku2ux.teleee`; Rust `1.89.0`;
   local TL pin `237`; Android `arm64-v8a` / `aarch64-linux-android`, minimum API 26.
 - ADR `0001`–`0031` are the current core decision set. ADR-0031 records the
-  FakeTLS Sans-I/O transport checkpoint; code head `ef3c67c…` is CI PASSED and
-  documentation-head evidence is tracked separately; ADR-0028 records the
+  FakeTLS Sans-I/O transport checkpoint and its streaming ServerHello reader
+  addendum; the original code head `ef3c67c…` is CI PASSED and the new increment's
+  exact-head evidence is tracked separately; ADR-0028 records the
   merged Obfuscated2 transport checkpoint and its remaining MTProxy/FakeTLS/live
   gates; ADR-0029 records the separate pure-Rust DC wire-ID policy boundary;
   ADR-0023 records the G0/G3
@@ -258,6 +259,26 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   made by this checkpoint. APK annotations include UI-owned lint warnings despite
   the successful aggregate job; they are recorded as a caveat, not clean evidence.
 
+### G1 FakeTLS streaming ServerHello reassembly checkpoint — 2026-12-29
+
+- `FakeTlsServerHelloReader` now reassembles bounded ServerHello packets across
+  arbitrary record fragmentation. `feed` returns a consumed count relative to its
+  input and leaves a suffix after the complete packet unconsumed; `next_packet`
+  returns the complete packet or `false` while more input is required.
+- The reader mirrors the existing ServerHello record structure, uses checked
+  arithmetic and `MAX_SERVER_HELLO_PACKET_BYTES`, zeroizes internal temporary
+  state, and poisons after structural, bound, arithmetic, or allocation errors.
+  HMAC verification remains in `FakeTlsHandshake::complete`; no socket, DNS,
+  browser profile, auth-key/PFS/SRP, session, or live Test DC operation is added.
+- Source tests cover one-byte fragments, a partial prefix plus coalesced chunk,
+  suffix preservation, invalid initial records, and poisoning. ADR-0031 has an
+  addendum, `docs/self-review-g1-faketls-server-hello-stream.md` records the BAB
+  28 static review, and `docs/mtproxy-faketls-vectors.md` records the independent
+  Python model. Formatter WASM and `git diff --check` are static checks only.
+- Exact-head remote CI for this new increment is pending and must be verified
+  through REST; no result is inferred from PR #31 or another SHA. Live Test DC,
+  physical-device, release, G1 completion, and `core-wave1-ready` remain open.
+
 ## G2 — Storage, PQC, cloud drive, and synchronization
 
 In progress as scaffold/primitives only; not complete. Account/session isolation,
@@ -327,10 +348,12 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
 - This documentation-only checkpoint uses `[skip ci]`; no new CI result is claimed for its
   SHA. Status Board #2 is authoritative for the current documentation SHA and any run
   results.
-- PR #31 contains the ADR-0031 FakeTLS Sans-I/O transport increment and remains
-  **OPEN**, not merged. Its code head `ef3c67c…` is CI PASSED; the following
-  documentation-only checkpoint uses `[skip ci]`, with documentation-head evidence
-  tracked separately. It is not a completed G1 increment.
+- PR #31 was externally **MERGED** at `003ab484b13641af5f6e36a2c2be229248d99ea9`
+  (head `ca06f33…`); this checkpoint does not claim an agent-performed merge.
+  Its code/documentation-head batches and the post-merge `main` batch were SUCCESS:
+  core `52962662267`, FFI `52962662385`, and APK `52962662355` on the merge commit.
+  The following streaming ServerHello reader increment is a new, unmerged source
+  checkpoint and does not claim G1 completion.
 - Live Test DC was not run and requires `STG_TEST_DC_ONLY=1` plus explicit authorization.
   Physical-device, R8/JNA release, GitHub Release, `core-wave1-ready`, and
   `core-ready-v1.0.0` claims remain unverified.

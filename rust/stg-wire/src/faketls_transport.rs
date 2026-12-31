@@ -19,8 +19,9 @@ use zeroize::{Zeroize, Zeroizing};
 
 use crate::faketls::{
     CLIENT_RANDOM_BYTES, CLIENT_RANDOM_OFFSET, FakeTlsError, HANDSHAKE_TYPE_CLIENT_HELLO,
-    MAX_TLS_RECORD_BYTES, MAX_TLS_RECORD_DATA_BYTES, TLS_RECORD_HEADER_BYTES, TlsRecordType,
-    TlsVersion, decode_record, encode_record, hmac_sha256, validate_secret, verify_server_hello,
+    MAX_FAKE_TLS_HANDSHAKE_RECORDS, MAX_SERVER_HELLO_PACKET_BYTES, MAX_TLS_RECORD_BYTES,
+    MAX_TLS_RECORD_DATA_BYTES, TLS_RECORD_HEADER_BYTES, TlsRecordType, TlsVersion, decode_record,
+    encode_record, hmac_sha256, validate_secret, verify_server_hello,
 };
 use crate::mtproxy::{MtProxySecret, SecretType};
 use crate::obfuscated2::{Obfuscated2, Obfuscated2Error};
@@ -323,6 +324,196 @@ impl FakeTlsHandshake {
     }
 }
 
+/// Returns the exact ServerHello packet boundary, or `None` when more wire
+/// bytes are required. The packet consists of the first Handshake record,
+/// subsequent Handshake records through ChangeCipherSpec, and one Application
+/// record. This mirrors `verify_server_hello`'s structure without authenticating
+/// the packet or consuming bytes after that Application record.
+fn server_hello_packet_len(input: &[u8]) -> Result<Option<usize>, FakeTlsError> {
+    let (first, first_len) = match decode_record(input)? {
+        Some(record) => record,
+        None => return Ok(None),
+    };
+    if first.record_type != TlsRecordType::Handshake || first.data.len() < 38 {
+        return Err(FakeTlsError::InvalidServerHello);
+    }
+
+    let mut offset = first_len;
+    for _ in 0..MAX_FAKE_TLS_HANDSHAKE_RECORDS {
+        let (record, record_len) = match decode_record(&input[offset..])? {
+            Some(record) => record,
+            None => return Ok(None),
+        };
+        offset = offset
+            .checked_add(record_len)
+            .ok_or(FakeTlsError::InvalidRecordLength)?;
+        match record.record_type {
+            TlsRecordType::Handshake => {}
+            TlsRecordType::ChangeCipherSpec => {
+                let (application, application_len) = match decode_record(&input[offset..])? {
+                    Some(record) => record,
+                    None => return Ok(None),
+                };
+                if application.record_type != TlsRecordType::Application {
+                    return Err(FakeTlsError::UnexpectedRecordType);
+                }
+                offset = offset
+                    .checked_add(application_len)
+                    .ok_or(FakeTlsError::InvalidRecordLength)?;
+                if offset > MAX_SERVER_HELLO_PACKET_BYTES {
+                    return Err(FakeTlsError::PacketTooLarge);
+                }
+                return Ok(Some(offset));
+            }
+            _ => return Err(FakeTlsError::UnexpectedRecordType),
+        }
+    }
+    Err(FakeTlsError::MissingChangeCipherSpec)
+}
+
+/// Incremental, bounded ServerHello packet reassembly.
+///
+/// `feed` consumes a prefix of `input` and returns the number of bytes consumed.
+/// If a complete packet ends before the end of `input`, the remaining suffix is
+/// not consumed or buffered; the caller must pass that suffix to the next
+/// protocol layer. A return value of zero with non-empty input means that a
+/// completed packet is already waiting in `next_packet` (or that `input` is
+/// empty). Call `next_packet` to take that packet before feeding more bytes.
+///
+/// The internal buffer is limited to `MAX_SERVER_HELLO_PACKET_BYTES`. Structural
+/// errors and allocation/bound failures poison the reader. HMAC verification is
+/// deliberately left to `FakeTlsHandshake::complete` with the reassembled packet.
+pub struct FakeTlsServerHelloReader {
+    buffer: Zeroizing<Vec<u8>>,
+    failed: bool,
+}
+
+impl fmt::Debug for FakeTlsServerHelloReader {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("FakeTlsServerHelloReader { redacted }")
+    }
+}
+
+impl Default for FakeTlsServerHelloReader {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl FakeTlsServerHelloReader {
+    pub fn new() -> Self {
+        Self {
+            buffer: Zeroizing::new(Vec::new()),
+            failed: false,
+        }
+    }
+
+    /// Consumes as much of `input` as possible without consuming a suffix after
+    /// a complete ServerHello packet. The return value is relative to this
+    /// call's `input`, not to bytes buffered by earlier calls.
+    pub fn feed(&mut self, input: &[u8]) -> Result<usize, FakeTlsTransportError> {
+        if self.failed {
+            return Err(FakeTlsTransportError::Failed);
+        }
+        match server_hello_packet_len(&self.buffer) {
+            Ok(Some(_)) => return Ok(0),
+            Ok(None) => {}
+            Err(error) => {
+                self.failed = true;
+                return Err(error.into());
+            }
+        }
+
+        let feed_start_len = self.buffer.len();
+        let mut consumed = 0_usize;
+        while consumed < input.len() {
+            let available = match MAX_SERVER_HELLO_PACKET_BYTES.checked_sub(self.buffer.len()) {
+                Some(available) => available,
+                None => {
+                    self.failed = true;
+                    return Err(FakeTlsTransportError::InputTooLarge);
+                }
+            };
+            if available == 0 {
+                self.failed = true;
+                return Err(FakeTlsTransportError::InputTooLarge);
+            }
+            let take = core::cmp::min(input.len() - consumed, available);
+            let end = match consumed.checked_add(take) {
+                Some(end) => end,
+                None => {
+                    self.failed = true;
+                    return Err(FakeTlsTransportError::InputTooLarge);
+                }
+            };
+            if self.buffer.try_reserve_exact(take).is_err() {
+                self.failed = true;
+                return Err(FakeTlsTransportError::AllocationFailed);
+            }
+            self.buffer.extend_from_slice(&input[consumed..end]);
+            consumed = end;
+
+            match server_hello_packet_len(&self.buffer) {
+                Ok(Some(packet_len)) => {
+                    // Only bytes through the packet belong to this reader. Any
+                    // bytes appended beyond it came from the unconsumed suffix.
+                    let current_consumed = match packet_len.checked_sub(feed_start_len) {
+                        Some(current) if current <= consumed => current,
+                        _ => {
+                            self.failed = true;
+                            return Err(FakeTlsError::InvalidRecordLength.into());
+                        }
+                    };
+                    self.buffer[packet_len..].fill(0);
+                    self.buffer.truncate(packet_len);
+                    return Ok(current_consumed);
+                }
+                Ok(None) => {}
+                Err(error) => {
+                    self.failed = true;
+                    return Err(error.into());
+                }
+            }
+        }
+        Ok(consumed)
+    }
+
+    /// Appends one complete ServerHello packet to `output`, or returns `false`
+    /// when more input is required. The packet is removed only after a successful
+    /// append; trailing wire bytes are never included in the returned packet.
+    pub fn next_packet(&mut self, output: &mut Vec<u8>) -> Result<bool, FakeTlsTransportError> {
+        if self.failed {
+            return Err(FakeTlsTransportError::Failed);
+        }
+        let packet_len = match server_hello_packet_len(&self.buffer) {
+            Ok(Some(packet_len)) => packet_len,
+            Ok(None) => return Ok(false),
+            Err(error) => {
+                self.failed = true;
+                return Err(error.into());
+            }
+        };
+        // `feed` truncates at the packet boundary, so the reader has exactly one
+        // packet here. Keep this check explicit to prevent accidental suffix loss.
+        if packet_len != self.buffer.len() {
+            self.failed = true;
+            return Err(FakeTlsError::InvalidRecordLength.into());
+        }
+        if output.try_reserve_exact(packet_len).is_err() {
+            self.failed = true;
+            return Err(FakeTlsTransportError::AllocationFailed);
+        }
+        output.extend_from_slice(&self.buffer[..packet_len]);
+        self.buffer[..packet_len].fill(0);
+        self.buffer.clear();
+        Ok(true)
+    }
+
+    pub const fn is_failed(&self) -> bool {
+        self.failed
+    }
+}
+
 /// Incremental FakeTLS record codec used by the nested transport. It accepts
 /// arbitrary fragmentation and skips ChangeCipherSpec records while reading.
 struct FakeTlsCodec {
@@ -577,6 +768,16 @@ mod tests {
             .collect()
     }
 
+    fn valid_server_packet(
+        client_random: &[u8; CLIENT_RANDOM_BYTES],
+    ) -> Result<Vec<u8>, FakeTlsTransportError> {
+        let mut server = hex(SERVER_PACKET);
+        server[11..43].fill(0);
+        let mac = Zeroizing::new(hmac_sha256(SECRET, &[&client_random[..], &server[..]])?);
+        server[11..43].copy_from_slice(&mac[..]);
+        Ok(server)
+    }
+
     struct SliceRandom<'a> {
         bytes: &'a [u8],
         offset: usize,
@@ -766,6 +967,61 @@ mod tests {
         assert!(transport.decrypt_next(&mut decrypted)?);
         assert_eq!(decrypted, b"pong");
         Ok(())
+    }
+
+    #[test]
+    fn server_hello_reader_fragmentation_and_suffix() -> Result<(), FakeTlsTransportError> {
+        let session: Vec<u8> = (0x40..=0x5f).collect();
+        let mut begin_random = SliceRandom::new(&session);
+        let (handshake, _) =
+            FakeTlsHandshake::begin(&mut begin_random, "google.com", SECRET, NOW_UNIX)?;
+        let server = valid_server_packet(&handshake.client_random)?;
+
+        // One-byte fragments must not cause verification or packet delivery
+        // before the final Application record is complete.
+        let mut reader = FakeTlsServerHelloReader::new();
+        let mut packet = Vec::new();
+        for byte in &server {
+            assert_eq!(reader.feed(core::slice::from_ref(byte))?, 1);
+            if reader.next_packet(&mut packet)? {
+                break;
+            }
+        }
+        assert_eq!(packet, server);
+
+        // A coalesced input may contain the next protocol bytes. Only the
+        // ServerHello prefix is consumed and returned by this reader.
+        let trailing = [0x16, 0x03, 0x03, 0x00];
+        let prefix = 20;
+        let mut reader = FakeTlsServerHelloReader::new();
+        assert_eq!(reader.feed(&server[..prefix])?, prefix);
+        let mut coalesced = server[prefix..].to_vec();
+        coalesced.extend_from_slice(&trailing);
+        let consumed = reader.feed(&coalesced)?;
+        assert_eq!(consumed, server.len() - prefix);
+        assert_eq!(reader.feed(&coalesced[consumed..])?, 0);
+        let mut packet = Vec::new();
+        assert!(reader.next_packet(&mut packet)?);
+        assert_eq!(packet, server);
+        assert_eq!(reader.feed(&coalesced[consumed..])?, trailing.len());
+        assert!(!reader.next_packet(&mut Vec::new())?);
+        Ok(())
+    }
+
+    #[test]
+    fn server_hello_reader_rejects_invalid_structure_and_poisons() {
+        let mut reader = FakeTlsServerHelloReader::new();
+        let invalid_alert = [0x15, 0x03, 0x03, 0x00, 0x00];
+        assert!(reader.feed(&invalid_alert).is_err());
+        assert!(reader.is_failed());
+        assert_eq!(
+            reader.feed(&invalid_alert),
+            Err(FakeTlsTransportError::Failed)
+        );
+        assert_eq!(
+            reader.next_packet(&mut Vec::new()),
+            Err(FakeTlsTransportError::Failed)
+        );
     }
 
     #[test]

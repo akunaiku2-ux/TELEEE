@@ -107,6 +107,20 @@ profile is not a browser/uTLS fingerprint or a live handshake. The following
 documentation-only checkpoint uses `[skip ci]`; its exact-head evidence is tracked
 externally in PR #31/Status Board #2.
 
+## Streaming ServerHello reassembly addendum
+
+`FakeTlsServerHelloReader` uses the same 111-byte packet fixture. Its boundary walk
+accepts the first Handshake record, the additional Handshake record, ChangeCipherSpec,
+and the final Application record, ending at byte 111. A separate Python model walked
+those records and reproduced the ServerRandom HMAC. It also simulated one-byte
+fragments, a 20-byte partial prefix followed by a coalesced chunk, and a suffix after
+the packet; the model preserved the suffix and reported the expected consumed count.
+
+Rust source tests cover the same fragmentation/coalescing cases plus invalid initial
+record rejection and poisoning. Formatter WASM and `git diff --check` are static
+checks only. This addendum does not claim Rust test execution, socket/DNS transport,
+a browser fingerprint, or a live handshake; exact-head CI is tracked separately.
+
 ## Verification boundary
 
 The Python model passed as a static independent check. Remote code head
