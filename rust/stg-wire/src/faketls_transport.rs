@@ -726,7 +726,7 @@ mod tests {
         assert_eq!(header_wire[0], 0x14);
         assert_eq!(header_wire[6], 0x17);
         assert_eq!(
-            u16::from_be_bytes([header_wire[8], header_wire[9]]) as usize + 11,
+            u16::from_be_bytes([header_wire[9], header_wire[10]]) as usize + 11,
             header_wire.len()
         );
         // The Application payload is the 64-byte Obfuscated2 header. A mock
