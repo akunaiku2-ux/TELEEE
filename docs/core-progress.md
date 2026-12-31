@@ -621,3 +621,27 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   dan key management, `stg-net`, Lab/probe/core/FFI integration, deterministic mock-server coverage,
   serta live/device/release gates tetap terbuka. Live Test DC memerlukan `STG_TEST_DC_ONLY=1`
   plus separate explicit approval.
+
+## G1 bounded RPC error codec — source checkpoint
+
+- Increment bounded ini menambahkan `rust/stg-wire/src/rpc.rs` dan export `stg_wire::rpc`.
+  Codec `rpc_error` memakai batas body MTProto yang sama, memeriksa constructor/field/padding dan
+  exact consumption, serta mempertahankan raw `TlString` termasuk non-UTF-8. `RpcErrorKind` mem-parse
+  `FLOOD_WAIT_<n>` dan `<name>_MIGRATE_<n>` dengan checked `u32`; nama tak dikenal, suffix malformed,
+  dan overflow tetap `Other` tanpa truncation. Debug output ter-redact.
+- ADR-0122 dan `docs/self-review-g1-rpc-error.md` mencatat batas bukti statis. Modul ini tidak
+  menambahkan `rpc_error` ke outgoing `CONSTRUCTOR_POLICIES`, tidak mengubah `decode_application_object`,
+  `plan_nested_dispatch`, replay/ACK, `SessionOwner`, schema, atau UI-owned paths. RPC response
+  registration/dispatch integration tetap merupakan gate terpisah.
+- WASM rustfmt dan `git diff --check` hanya static/editing checks; exact-head CI harus dijalankan
+  dan dicatat untuk SHA aktual. Tidak ada build native lokal, live Test DC, physical-device
+  verification, tag, release, merge, G1 completion, atau `core-wave1-ready` claim. Live Test DC
+  memerlukan `STG_TEST_DC_ONLY=1` plus separate explicit approval.
+- Repair checkpoint: head `a0a9b38…` mempunyai core run `53049122023` gagal pada Clippy
+  `collapsible_if` dan test-only `E0716` karena encoded buffer sementara. APK run `53049127253`
+  pada head lama tetap historical. Repair menyimpan encoded buffer sebelum decoding dan
+  merapikan classifier. Core run `53049600751` pada `bd25c1f…` kemudian menemukan prefix
+  non-UTF-8 dapat salah diklasifikasikan sebagai nama migrasi; FFI `53049603433` dan APK
+  `53049606366` pada head itu hanya historical. Repair berikutnya mewajibkan nama migrasi
+  ASCII graphic agar input non-UTF-8 tetap `Other` dengan raw bytes utuh; exact-head CI repair
+  belum diklaim sampai read-back selesai.
