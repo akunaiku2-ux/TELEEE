@@ -21,6 +21,7 @@ pub mod mtproxy;
 pub mod obfuscated2;
 pub mod record;
 pub mod service;
+pub mod session;
 
 use alloc::vec::Vec;
 use core::fmt;

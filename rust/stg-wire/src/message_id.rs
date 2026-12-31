@@ -130,8 +130,9 @@ pub fn message_creation_nanos(msg_id: i64) -> Result<i64, MessageIdError> {
 /// Validates a server response/from-server ID and its inclusive receive window.
 ///
 /// `server_now_unix_seconds` must come from a synchronized server clock. The
-/// accepted interval is `[server_now - 300s, server_now + 30s]`; it is evaluated
-/// at nanosecond precision rather than silently discarding the ID fraction.
+/// accepted interval is `[server_now - 300s, server_now + 30s]`. This existing
+/// seconds-based API retains its original validation order; new session owners
+/// should use `validate_server_message_id_nanos` to retain clock fractions.
 pub fn validate_server_message_id(
     msg_id: i64,
     server_now_unix_seconds: i64,
@@ -149,10 +150,40 @@ pub fn validate_server_message_id(
     let server_now = server_now_unix_seconds
         .checked_mul(NANOS_PER_SECOND)
         .ok_or(MessageIdError::TimeOverflow)?;
-    let earliest = server_now
+    validate_server_message_window(created, server_now)
+}
+
+/// Validates a server ID against a synchronized Unix-nanosecond clock.
+///
+/// Unlike the seconds API, this entry point does not truncate the current
+/// server time. The accepted interval remains inclusive at
+/// `[server_now - 300s, server_now + 30s]`; invalid types, negative time, and
+/// arithmetic overflow fail closed.
+pub fn validate_server_message_id_nanos(
+    msg_id: i64,
+    server_now_unix_nanos: i64,
+) -> Result<i64, MessageIdError> {
+    if !matches!(
+        message_type(msg_id)?,
+        MessageType::ServerResponse | MessageType::FromServer
+    ) {
+        return Err(MessageIdError::InvalidMessageType);
+    }
+    if server_now_unix_nanos < 0 {
+        return Err(MessageIdError::InvalidTime);
+    }
+    let created = message_creation_nanos(msg_id)?;
+    validate_server_message_window(created, server_now_unix_nanos)
+}
+
+fn validate_server_message_window(
+    created: i64,
+    server_now_unix_nanos: i64,
+) -> Result<i64, MessageIdError> {
+    let earliest = server_now_unix_nanos
         .checked_sub(SERVER_TIME_PAST_WINDOW_NANOS)
         .ok_or(MessageIdError::TimeOverflow)?;
-    let latest = server_now
+    let latest = server_now_unix_nanos
         .checked_add(SERVER_TIME_FUTURE_WINDOW_NANOS)
         .ok_or(MessageIdError::TimeOverflow)?;
     if created < earliest || created > latest {

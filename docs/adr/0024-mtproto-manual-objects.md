@@ -133,3 +133,11 @@ release, dan G1 completion tetap terbuka. Code head ADR-0032
 `281fefeead17738a2e90b0b4cb27b4613d3cb5d3` telah mempunyai batch core/FFI/APK
 **SUCCESS** (`52977304652`, `52977304634`, `52977304564`); checkpoint dokumentasi-only
 berikutnya tidak mewarisi hasil tersebut untuk SHA-nya.
+
+## Addendum — session owner composition (2026-12-29)
+
+ADR-0033 kini mengimplementasikan composisi Sans-I/O allocator/clock/replay/ACK dalam
+`stg-wire::session::SessionOwner`, termasuk validasi metadata verified record sebelum
+observasi bootstrap. Pernyataan integrasi session owner di atas adalah status historis;
+body dispatch end-to-end, retransmit/reset/reconciliation, transport/auth, Lab/probe/core/FFI,
+physical-device, live Test DC, release, dan G1 completion tetap terbuka.
