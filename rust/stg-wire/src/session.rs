@@ -638,7 +638,7 @@ mod tests {
             first_id,
             2,
             service_body(NEW_SESSION_CREATED_CONSTRUCTOR_ID, &created_fields)?,
-        );
+        )?;
         let created_result = owner.receive_service_record(
             &created,
             NEW_SESSION_CREATED_CONSTRUCTOR_ID,
@@ -658,7 +658,7 @@ mod tests {
             ping_id,
             1,
             service_body(PING_CONSTRUCTOR_ID, &7_i64.to_le_bytes())?,
-        );
+        )?;
         let ping_result = owner.receive_service_record(&ping, PING_CONSTRUCTOR_ID, LOCAL_NOW)?;
         assert!(!ping_result.acknowledge);
         assert_eq!(owner.pending_ack_len(), 0);
@@ -710,7 +710,7 @@ mod tests {
             msg_id,
             2,
             service_body(NEW_SESSION_CREATED_CONSTRUCTOR_ID, &[])?,
-        );
+        )?;
         assert!(matches!(
             owner.receive_service_record(&malformed, NEW_SESSION_CREATED_CONSTRUCTOR_ID, LOCAL_NOW),
             Err(SessionError::Service(_))
@@ -731,7 +731,7 @@ mod tests {
             msg_id,
             2,
             service_body(NEW_SESSION_CREATED_CONSTRUCTOR_ID, &fields)?,
-        );
+        )?;
         let result =
             owner.receive_service_record(&valid, NEW_SESSION_CREATED_CONSTRUCTOR_ID, LOCAL_NOW)?;
         assert_eq!(result.replay, ReplayDecision::Accepted);
