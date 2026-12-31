@@ -113,10 +113,13 @@ Rust compilation or test evidence.
 
 The initial `5070cfe` core run `53033677099` failed because the new module omitted
 the `MSGS_ACK_CONSTRUCTOR_ID` import; the resulting unreachable-match warnings and
-E0425 errors are repair history, not a passing result. The repair adds that import
-and is subject to a new exact-head batch. FFI `53033676937` succeeded on the initial
-head, while APK `53033676961` was still running during this diagnosis; neither is
-inherited as evidence for the repair SHA.
+E0425 errors are repair history, not a passing result. Repair `10e863f` imported it
+from `service`, but core run `53034278382` then correctly reported E0603 because the
+constant is defined in `mtproto` and is not publicly re-exported by `service`.
+The next repair imports it from `mtproto`; both failed runs remain history. FFI
+`53033676937` and `53034278368` succeeded on their respective earlier heads, while
+APK `53033676961` was cancelled by the later batch. None is inherited as evidence
+for the next repair SHA.
 
 The exact-head remote CI batch and its actual job/run conclusions must be recorded
 in PR #47 and Status Board #2 after dispatch. A green run for another SHA is not
