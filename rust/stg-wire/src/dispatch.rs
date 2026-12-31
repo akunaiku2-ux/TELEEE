@@ -563,6 +563,21 @@ mod tests {
         }
     }
 
+    struct StopAfterTwo {
+        calls: Vec<i64>,
+    }
+
+    impl NestedApplicationHandler<&'static str> for StopAfterTwo {
+        fn handle<'a>(&mut self, application: NestedApplication<'a>) -> Result<(), &'static str> {
+            self.calls.push(application.msg_id);
+            if self.calls.len() == 2 {
+                Err("stop")
+            } else {
+                Ok(())
+            }
+        }
+    }
+
     fn dispatch_collect(
         plan: &NestedDispatchPlan,
         collector: &mut Collector,
@@ -724,6 +739,65 @@ mod tests {
             budget.consume_body(4)?;
         }
         assert_eq!(budget.consume_body(4), Err(ServiceError::TooManyIds));
+        Ok(())
+    }
+
+    #[test]
+    fn malformed_wrapper_sibling_prevents_every_callback() -> Result<(), ServiceError> {
+        let app = scope(&[], 0)?;
+        let invalid = [0x11; 4];
+        let copy = encode_message_copy(&MessageCopy {
+            orig_message: Message::new(20, 2, &invalid),
+        })?;
+        let container =
+            MessageContainer::new(vec![Message::new(10, 1, &app), Message::new(30, 3, &copy)]);
+        let body = encode_message_container(&container)?;
+        let mut collector = Collector::default();
+        let result: Result<(), NestedDispatchError<()>> =
+            dispatch_application_body(context()?, &body, &mut collector);
+        assert!(matches!(result, Err(NestedDispatchError::Protocol(_))));
+        assert!(collector.constructors.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn container_rpc_correlation_and_metadata_are_preserved() -> Result<(), ServiceError> {
+        let app = scope(&[], 0)?;
+        let rpc = encode_rpc_result(&RpcResult::new(77, &app))?;
+        let container =
+            MessageContainer::new(vec![Message::new(10, 1, &app), Message::new(20, 2, &rpc)]);
+        let body = encode_message_container(&container)?;
+        let plan = plan_nested_dispatch(context()?, &body)?;
+        assert_eq!(plan.len(), 2);
+        assert_eq!(plan.messages()[0].msg_id(), 10);
+        assert_eq!(plan.messages()[0].seqno(), 1);
+        assert_eq!(plan.messages()[0].request_id(), None);
+        assert_eq!(plan.messages()[1].msg_id(), 20);
+        assert_eq!(plan.messages()[1].seqno(), 2);
+        assert_eq!(plan.messages()[1].request_id(), Some(77));
+
+        let mut collector = Collector::default();
+        dispatch_collect(&plan, &mut collector)?;
+        assert_eq!(collector.msg_ids, vec![10, 20]);
+        assert_eq!(collector.seqnos, vec![1, 2]);
+        assert_eq!(collector.requests, vec![None, Some(77)]);
+        Ok(())
+    }
+
+    #[test]
+    fn handler_error_stops_later_callbacks_without_rollback() -> Result<(), ServiceError> {
+        let app = scope(&[], 0)?;
+        let container = MessageContainer::new(vec![
+            Message::new(10, 1, &app),
+            Message::new(20, 2, &app),
+            Message::new(30, 3, &app),
+        ]);
+        let body = encode_message_container(&container)?;
+        let plan = plan_nested_dispatch(context()?, &body)?;
+        let mut handler = StopAfterTwo { calls: Vec::new() };
+        let result = plan.dispatch(&mut handler);
+        assert_eq!(result, Err(NestedDispatchError::Handler("stop")));
+        assert_eq!(handler.calls, vec![10, 20]);
         Ok(())
     }
 

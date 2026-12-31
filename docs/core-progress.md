@@ -606,3 +606,18 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   juga menemukan diff rustfmt dan Clippy `derivable_impls`; keduanya diperbaiki. FFI/APK run
   sebelumnya hanya bukti head lama. WASM rustfmt dan verifikasi Python/hash fixture adalah
   static/editing checks, bukan build native; exact-head CI repair dilacak terpisah di PR #54.
+
+## G1 nested dispatch verification matrix — source checkpoint
+
+- Increment bounded ini menambahkan tiga regression test di `rust/stg-wire/src/dispatch.rs` tanpa
+  mengubah production code: malformed application object di belakang `msg_copy` mencegah seluruh
+  callback, korelasi `rpc_result` dalam container tetap mempertahankan inner `msg_id`/`seqno` dan
+  `req_msg_id`, serta handler error menghentikan callback berikutnya tanpa klaim rollback.
+- ADR-0121 dan `docs/self-review-g1-nested-dispatch-verification.md` mencatat batas bukti statis.
+  WASM rustfmt dan `git diff --check` hanya membantu editing/static review; exact-head CI harus
+  dijalankan dan dicatat untuk SHA aktual. Tidak ada build native lokal, live Test DC,
+  physical-device verification, tag, release, merge, G1 completion, atau `core-wave1-ready` claim.
+- Replay/ACK integration, application/service constructor integration, durable production storage
+  dan key management, `stg-net`, Lab/probe/core/FFI integration, deterministic mock-server coverage,
+  serta live/device/release gates tetap terbuka. Live Test DC memerlukan `STG_TEST_DC_ONLY=1`
+  plus separate explicit approval.
