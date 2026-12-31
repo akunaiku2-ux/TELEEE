@@ -61,6 +61,10 @@ Pemeriksaan statis lokal terbatas pada `git diff --check`, pembacaan source pin,
 dan review manual; tidak ada Cargo/Rustc lokal yang diklaim. Commit checkpoint
 menggunakan `[skip ci]`. Satu batch consolidated exact-head akan dijalankan melalui
 GitHub Actions setelah PR dibuat; Run ID dan hasil dicatat di Status Board #2.
+Batch pertama pada head `f3be38c` (`ci-core` `52949107253`) menemukan dua lint
+manual range dan dua diff rustfmt di `dc.rs`; perbaikan hanya menerapkan range
+`contains` dan format yang diminta CI. FFI/APK pada head tersebut tetap dicatat
+sebagai history repair, bukan bukti untuk head repair berikutnya.
 
 Belum ada merge, tag, release, physical-device, live Test DC, G1–G5 completion, atau
 `core-wave1-ready` claim dari review ini. Menurut aturan repository, merge PR aktif

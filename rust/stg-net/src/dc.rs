@@ -22,12 +22,8 @@ pub enum DcWireError {
 impl fmt::Display for DcWireError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let text = match self {
-            Self::InvalidDataCenter => {
-                "DC wire ID must be a nonzero signed 16-bit value"
-            }
-            Self::Overflow => {
-                "DC wire ID transformation exceeds the signed 16-bit wire range"
-            }
+            Self::InvalidDataCenter => "DC wire ID must be a nonzero signed 16-bit value",
+            Self::Overflow => "DC wire ID transformation exceeds the signed 16-bit wire range",
         };
         f.write_str(text)
     }
@@ -42,7 +38,7 @@ pub struct DcWireId(i32);
 
 impl DcWireId {
     pub fn new(value: i32) -> Result<Self, DcWireError> {
-        if value == 0 || value < MIN_WIRE_DC || value > MAX_WIRE_DC {
+        if value == 0 || !(MIN_WIRE_DC..=MAX_WIRE_DC).contains(&value) {
             return Err(DcWireError::InvalidDataCenter);
         }
         Ok(Self(value))
@@ -88,7 +84,7 @@ impl DcWireId {
         if adjusted == 0 {
             return Err(DcWireError::InvalidDataCenter);
         }
-        if adjusted < MIN_WIRE_DC || adjusted > MAX_WIRE_DC {
+        if !(MIN_WIRE_DC..=MAX_WIRE_DC).contains(&adjusted) {
             return Err(DcWireError::Overflow);
         }
         Ok(Self(adjusted))
@@ -136,14 +132,8 @@ mod tests {
     #[test]
     fn invalid_and_overflowing_ids_fail_closed() {
         assert_eq!(DcWireId::new(0), Err(DcWireError::InvalidDataCenter));
-        assert_eq!(
-            DcWireId::new(32_768),
-            Err(DcWireError::InvalidDataCenter)
-        );
-        assert_eq!(
-            DcWireId::new(-32_769),
-            Err(DcWireError::InvalidDataCenter)
-        );
+        assert_eq!(DcWireId::new(32_768), Err(DcWireError::InvalidDataCenter));
+        assert_eq!(DcWireId::new(-32_769), Err(DcWireError::InvalidDataCenter));
 
         let maximum = DcWireId::new(32_767).unwrap();
         assert_eq!(
