@@ -5,10 +5,17 @@ import io.github.akunaiku2ux.teleee.core.ErrorMessageKey
 import io.github.akunaiku2ux.teleee.core.ErrorMetaUi
 import io.github.akunaiku2ux.teleee.core.UiError
 import io.github.akunaiku2ux.teleee.core.toGatewayFailure
+import io.github.akunaiku2ux.teleee.core.toLoginResultUi
 import io.github.akunaiku2ux.teleee.core.toUiError
+import io.github.akunaiku2ux.teleee.core.toUiLoginChallenge
+import io.github.akunaiku2ux.teleee.core.toUiQrChallenge
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import uniffi.stg_ffi.Authenticated as FfiAuthenticated
 import uniffi.stg_ffi.FfiErrorInfo
+import uniffi.stg_ffi.LoginChallenge as FfiLoginChallenge
+import uniffi.stg_ffi.LoginOutcome
+import uniffi.stg_ffi.QrChallenge as FfiQrChallenge
 import uniffi.stg_ffi.StgException
 
 /**
@@ -73,6 +80,38 @@ class ErrorMappingTest {
         assertEquals(
             "FFI_INTERNAL_7",
             ErrorLocalizer.codeFor(native.toUiError(), native.toGatewayFailure().meta),
+        )
+    }
+
+    @Test
+    fun authChallengeAndQrMapToUiTypes() {
+        assertEquals(
+            io.github.akunaiku2ux.teleee.core.LoginChallenge(id = "chal-9"),
+            FfiLoginChallenge(id = "chal-9").toUiLoginChallenge(),
+        )
+        assertEquals(
+            io.github.akunaiku2ux.teleee.core.QrChallenge(
+                loginUrl = "https://t.me/example",
+                expiresInSeconds = 120,
+            ),
+            FfiQrChallenge(loginUrl = "https://t.me/example", expiresInSeconds = 120u)
+                .toUiQrChallenge(),
+        )
+    }
+
+    @Test
+    fun authOutcomesMapToLoginResultUi() {
+        assertEquals(
+            LoginResultUi.PasswordRequired,
+            LoginOutcome.PasswordRequired.toLoginResultUi(),
+        )
+        assertEquals(
+            LoginResultUi.Authenticated(accountRef = "acct-7"),
+            LoginOutcome.Authenticated(accountRef = "acct-7").toLoginResultUi(),
+        )
+        assertEquals(
+            LoginResultUi.Authenticated(accountRef = "acct-8"),
+            FfiAuthenticated(accountRef = "acct-8").toLoginResultUi(),
         )
     }
 

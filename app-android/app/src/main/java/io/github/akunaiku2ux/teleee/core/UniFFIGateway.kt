@@ -2,9 +2,13 @@ package io.github.akunaiku2ux.teleee.core
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import uniffi.stg_ffi.Authenticated as FfiAuthenticated
+import uniffi.stg_ffi.FfiErrorInfo
+import uniffi.stg_ffi.LoginChallenge as FfiLoginChallenge
+import uniffi.stg_ffi.LoginOutcome
+import uniffi.stg_ffi.QrChallenge as FfiQrChallenge
 import uniffi.stg_ffi.StgEngine
 import uniffi.stg_ffi.StgException
-import uniffi.stg_ffi.FfiErrorInfo
 
 /**
  * Production gateway over the generated UniFFI 0.32.2 bindings.
@@ -118,21 +122,24 @@ class UniFFIGateway : SovereignGateway {
 
     // --- Operations not present in the G0 contract yet (BAB 2.2 waves). ---
 
-    // Auth operations follow the challenge-based target signatures
-    // (ui-handoff-map §3). The 0.3.0 FFI surface has no auth methods yet,
-    // so production returns typed NotImplemented(NI-G1) — never a fake
-    // success, and secrets are never touched beyond the call boundary.
+    // Auth is wired to the G1 FFI surface merged in PR #18 (main
+    // 483de64). The core implementation behind it is still an honest
+    // NotImplemented stub, so today these calls surface typed NI-G1
+    // failures (with native metadata preserved by call{}) exactly like
+    // before — through the real boundary, ready to go live when core
+    // fills in. Secrets/code are passed only for the duration of the
+    // call and never retained or logged by the gateway.
     override suspend fun startPhoneLogin(phone: PhoneInput): GatewayResult<LoginChallenge> =
-        GatewayResult.Failure(UiError.NotImplemented("start_phone_login", "G1"))
+        call { it.startPhoneLogin(phone.e164).toUiLoginChallenge() }
 
     override suspend fun verifyLoginCode(challenge: LoginChallenge, code: CodeInput): GatewayResult<LoginResultUi> =
-        GatewayResult.Failure(UiError.NotImplemented("verify_login_code", "G1"))
+        call { it.verifyLoginCode(challenge.id, code.code).toLoginResultUi() }
 
     override suspend fun submitLoginPassword(challenge: LoginChallenge, password: SecretInput): GatewayResult<LoginResultUi> =
-        GatewayResult.Failure(UiError.NotImplemented("submit_login_password", "G1"))
+        call { it.submitLoginPassword(challenge.id, password.reveal()).toLoginResultUi() }
 
     override suspend fun startQrLogin(): GatewayResult<QrChallenge> =
-        GatewayResult.Failure(UiError.NotImplemented("start_qr_login", "G1"))
+        call { it.startQrLogin().toUiQrChallenge() }
 
     override suspend fun dialogs(): GatewayResult<List<DialogUi>> =
         GatewayResult.Failure(UiError.NotImplemented("dialogs", "G3"))
@@ -166,6 +173,20 @@ class UniFFIGateway : SovereignGateway {
  * stable metadata is preserved into [GatewayResult.Failure.meta]; nothing is
  * guessed from the calling screen (ui-handoff-map §2, ADR 0106).
  */
+internal fun FfiLoginChallenge.toUiLoginChallenge(): LoginChallenge =
+    LoginChallenge(id = id)
+
+internal fun LoginOutcome.toLoginResultUi(): LoginResultUi = when (this) {
+    is LoginOutcome.PasswordRequired -> LoginResultUi.PasswordRequired
+    is LoginOutcome.Authenticated -> LoginResultUi.Authenticated(accountRef = accountRef)
+}
+
+internal fun FfiAuthenticated.toLoginResultUi(): LoginResultUi =
+    LoginResultUi.Authenticated(accountRef = accountRef)
+
+internal fun FfiQrChallenge.toUiQrChallenge(): QrChallenge =
+    QrChallenge(loginUrl = loginUrl, expiresInSeconds = expiresInSeconds.toInt())
+
 internal fun StgException.toGatewayFailure(): GatewayResult.Failure =
     GatewayResult.Failure(error = toUiError(), meta = toMeta())
 
