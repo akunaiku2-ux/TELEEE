@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Warning
@@ -143,11 +143,10 @@ fun LoadingState(modifier: Modifier = Modifier) {
 fun errorMessage(error: UiError): String {
     return when (ErrorLocalizer.keyFor(error)) {
         ErrorMessageKey.NETWORK -> stringResource(R.string.err_network)
-        ErrorMessageKey.RATE_LIMIT -> pluralStringResource(
-            R.plurals.rate_limit_seconds,
-            (error as UiError.RateLimit).seconds.toInt(),
-            (error as UiError.RateLimit).seconds,
-        )
+        ErrorMessageKey.RATE_LIMIT -> {
+            val seconds = (error as UiError.RateLimit).seconds
+            pluralStringResource(R.plurals.rate_limit_seconds, seconds.toInt(), seconds)
+        }
         ErrorMessageKey.AUTHENTICATION -> stringResource(R.string.err_authentication)
         ErrorMessageKey.PERMISSION -> stringResource(R.string.err_permission)
         ErrorMessageKey.NOT_FOUND -> stringResource(R.string.err_not_found)
@@ -248,7 +247,7 @@ fun SettingRow(
             }
             if (showChevron) {
                 Icon(
-                    Icons.Filled.ArrowForward,
+                    Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

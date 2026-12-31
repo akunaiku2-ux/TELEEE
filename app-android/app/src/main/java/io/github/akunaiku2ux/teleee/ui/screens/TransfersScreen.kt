@@ -10,7 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -114,7 +114,7 @@ fun TransfersScreen(vm: TeleeeViewModel) {
             when (val state = jobs) {
                 UiState.Loading -> LoadingState()
                 UiState.Empty -> EmptyState(
-                    icon = Icons.Filled.List,
+                    icon = Icons.AutoMirrored.Filled.List,
                     title = stringResource(R.string.transfers_empty_title),
                     body = stringResource(
                         if (prefs.readOnly) R.string.err_read_only else R.string.transfers_empty_body,
