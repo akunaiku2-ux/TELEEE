@@ -33,6 +33,7 @@ object CatalogPager {
         require(maxPages >= 1) { "maxPages must be >= 1" }
         require(pageSize >= 1) { "pageSize must be >= 1" }
         val items = mutableListOf<CatalogItemUi>()
+        val seenCursors = mutableSetOf<String?>(null)
         var cursor: String? = null
         var pagesFetched = 0
         while (true) {
@@ -44,11 +45,14 @@ object CatalogPager {
             pagesFetched++
             val next = page.nextCursor
                 ?: return GatewayResult.Success(CatalogCollection(items, truncated = false))
-            if (pagesFetched >= maxPages || next == cursor) {
-                // Work bound reached, or a stuck cursor: stop honestly
-                // instead of looping or claiming completeness.
+            if (pagesFetched >= maxPages || next in seenCursors) {
+                // Work bound reached, or a stuck/cycling cursor: stop
+                // honestly instead of looping, fetching a page twice,
+                // or claiming completeness (the seen-set also covers
+                // the immediate-repeat case next == cursor).
                 return GatewayResult.Success(CatalogCollection(items, truncated = true))
             }
+            seenCursors += next
             cursor = next
         }
     }
