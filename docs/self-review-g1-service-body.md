@@ -119,7 +119,11 @@ constant is defined in `mtproto` and is not publicly re-exported by `service`.
 The next repair imports it from `mtproto`; both failed runs remain history. FFI
 `53033676937` and `53034278368` succeeded on their respective earlier heads, while
 APK `53033676961` was cancelled by the later batch. None is inherited as evidence
-for the next repair SHA.
+for the next repair SHA. Core run `53034678968` then compiled, but two session
+tests failed with `Record(InvalidPadding)` because their service fixtures reused
+12-byte padding for different body lengths. The fixture helper now derives padding
+with `padding_len_for(body.len(), 0)`; record validation was not relaxed. That run
+is also repair history and is not evidence for the next SHA.
 
 The exact-head remote CI batch and its actual job/run conclusions must be recorded
 in PR #47 and Status Board #2 after dispatch. A green run for another SHA is not

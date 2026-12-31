@@ -478,24 +478,32 @@ mod tests {
         SessionOwner::with_ack_config(42, server_time, 0, 2, 2_000)
     }
 
-    fn record_with_body(
-        session_id: i64,
-        msg_id: i64,
-        seqno: i32,
-        body: Vec<u8>,
-    ) -> DecryptedRecord {
+    fn record(session_id: i64, msg_id: i64, seqno: i32) -> DecryptedRecord {
         DecryptedRecord {
             salt: 1,
             session_id,
             msg_id,
             seqno,
-            body,
+            body: vec![0x11; 4],
             padding_len: 12,
         }
     }
 
-    fn record(session_id: i64, msg_id: i64, seqno: i32) -> DecryptedRecord {
-        record_with_body(session_id, msg_id, seqno, vec![0x11; 4])
+    fn service_record(
+        session_id: i64,
+        msg_id: i64,
+        seqno: i32,
+        body: Vec<u8>,
+    ) -> Result<DecryptedRecord, RecordError> {
+        let padding_len = crate::record::padding_len_for(body.len(), 0)?;
+        Ok(DecryptedRecord {
+            salt: 1,
+            session_id,
+            msg_id,
+            seqno,
+            body,
+            padding_len,
+        })
     }
 
     fn service_body(constructor_id: u32, fields: &[u8]) -> Result<Vec<u8>, ServiceError> {
@@ -625,7 +633,7 @@ mod tests {
         created_fields.extend_from_slice(&first_id.to_le_bytes());
         created_fields.extend_from_slice(&1_i64.to_le_bytes());
         created_fields.extend_from_slice(&2_i64.to_le_bytes());
-        let created = record_with_body(
+        let created = service_record(
             42,
             first_id,
             2,
@@ -645,7 +653,7 @@ mod tests {
 
         let ping_id =
             ServerMessageIdAllocator::new().next(LOCAL_NOW, 4, MessageType::FromServer)?;
-        let ping = record_with_body(
+        let ping = service_record(
             42,
             ping_id,
             1,
@@ -697,7 +705,7 @@ mod tests {
     fn malformed_service_body_does_not_commit_receive_state() -> Result<(), SessionError> {
         let msg_id = id_at(LOCAL_NOW, MessageType::FromServer)?;
         let mut owner = owner(ServerTime::new())?;
-        let malformed = record_with_body(
+        let malformed = service_record(
             42,
             msg_id,
             2,
@@ -718,7 +726,7 @@ mod tests {
         fields.extend_from_slice(&msg_id.to_le_bytes());
         fields.extend_from_slice(&1_i64.to_le_bytes());
         fields.extend_from_slice(&2_i64.to_le_bytes());
-        let valid = record_with_body(
+        let valid = service_record(
             42,
             msg_id,
             2,
