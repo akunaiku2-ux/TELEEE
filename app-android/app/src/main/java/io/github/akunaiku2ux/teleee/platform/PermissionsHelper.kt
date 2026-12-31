@@ -17,7 +17,9 @@ import androidx.core.content.ContextCompat
  */
 object PermissionsHelper {
 
-    fun isGranted(context: Context, permission: String): Boolean =
+    // Internal building block of the status checks below; no external
+    // caller — keep the public surface to the named status queries.
+    private fun isGranted(context: Context, permission: String): Boolean =
         ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
     fun notificationsGranted(context: Context): Boolean =

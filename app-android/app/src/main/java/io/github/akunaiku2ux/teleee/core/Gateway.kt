@@ -48,8 +48,14 @@ sealed interface LoginResultUi {
     /** Engine requires the 2FA password next, on the SAME challenge. */
     data object PasswordRequired : LoginResultUi
 
-    /** Authenticated; [accountRef] is the opaque engine account reference. */
-    data class Authenticated(val accountRef: String) : LoginResultUi
+    /**
+     * Authenticated; [accountRef] is the opaque engine account reference.
+     * Redacted in [toString] like every other auth carrier (G0.7): the
+     * native side redacts its Debug output the same way (PR #18).
+     */
+    data class Authenticated(val accountRef: String) : LoginResultUi {
+        override fun toString(): String = "Authenticated(REDACTED)"
+    }
 }
 
 interface SovereignGateway {
