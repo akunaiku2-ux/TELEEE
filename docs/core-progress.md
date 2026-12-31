@@ -17,8 +17,9 @@ device, GitHub Release, or `core-ready-v1.0.0` claim is made here.
   1,998 lines plus final newline. The prompt itself is not edited by this work.
 - Brand `TELEEE`; Android applicationId `io.github.akunaiku2ux.teleee`; Rust `1.89.0`;
   local TL pin `237`; Android `arm64-v8a` / `aarch64-linux-android`, minimum API 26.
-- ADR `0001`–`0028` are the current core decision set. ADR-0028 records the
-  Obfuscated2 transport checkpoint and its remaining MTProxy/FakeTLS/live gates;
+- ADR `0001`–`0029` are the current core decision set. ADR-0028 records the
+  merged Obfuscated2 transport checkpoint and its remaining MTProxy/FakeTLS/live
+  gates; ADR-0029 records the separate pure-Rust DC wire-ID policy boundary;
   ADR-0023 records the G0/G3
   DoD boundary, the non-compliant historical tag, and the new contract-version rule;
   ADR-0024 records the separate manual MTProto object codec and its remaining gates;
@@ -134,10 +135,11 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   all **SUCCESS**. Earlier runs `52851202776` and `52852002248` are repair history,
   not final evidence. The following documentation-only `[skip ci]` checkpoint has
   no new CI result inferred for its SHA.
-- Obfuscated2, auth-key handshakes, PFS/SRP, session/network integration, and live
-  Test DC remain open. Live Test DC still requires `STG_TEST_DC_ONLY=1` and explicit
-  authorization. No `core-wave1-ready`, release, physical-device, or G1–G5
-  completion claim is made.
+- At that record-layer checkpoint, Obfuscated2 and the later auth-key/PFS/SRP,
+  session/network integration, and live Test DC gates were still open. Obfuscated2
+  Sans-I/O has since been merged separately in PR #24. Live Test DC still requires
+  `STG_TEST_DC_ONLY=1` and explicit authorization. No `core-wave1-ready`, release,
+  physical-device, or G1–G5 completion claim is made.
 
 ### G1 Lab session-store merged checkpoint — 2026-12-31
 
@@ -150,9 +152,9 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   trait, implement encryption or persistence, expose native login, open sockets, or
   contact a Test DC. Its tests are deterministic. Exact-head and post-merge CI
   evidence is recorded in Status Board #2; no CI result is inferred for later
-  documentation-only commits. Obfuscated2, auth-key/PFS/SRP, network integration,
-  Lab/probe live operations, core/FFI login, and the full replay/ACK audit remain
-  open. No `core-wave1-ready` or release claim is made.
+  documentation-only commits. At that checkpoint, Obfuscated2, auth-key/PFS/SRP,
+  network integration, Lab/probe live operations, core/FFI login, and the full
+  replay/ACK audit remain open. No `core-wave1-ready` or release claim is made.
 
 ### G1 FFI auth surface — merged checkpoint — 2026-12-31
 
@@ -171,10 +173,10 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   post-merge CI evidence is recorded in Status Board #2; no CI result is inferred for
   later documentation-only commits.
 - UI wiring is a separate UI-owned batch (PR #19); this CORE checkpoint contains no
-  `app-android/**` changes. Obfuscated2, auth-key/PFS/SRP, real session/network
-  integration, Lab/probe live operations, deterministic mock-server coverage, and the
-  full replay/ACK audit remain open. No `core-wave1-ready`, release, physical-device,
-  or live Test DC claim is made.
+  `app-android/**` changes. At that checkpoint, Obfuscated2, auth-key/PFS/SRP, real
+  session/network integration, Lab/probe live operations, deterministic mock-server
+  coverage, and the full replay/ACK audit remain open. No `core-wave1-ready`, release,
+  physical-device, or live Test DC claim is made.
 
 ### G1 Obfuscated2 Sans-I/O checkpoint — 2026-12-29
 
@@ -182,16 +184,31 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   AES-256-CTR directional streams, injected CSPRNG, empty or exactly parsed
   16-byte MTProxy secret handling, zeroization, deterministic vectors, and typed
   fail-closed errors without Telegram/gotd wrappers or socket I/O.
-- PR #24 remains **open and unmerged**. Exact code head
-  `5463dd97d7d27a23fb287617335cb909577e09e0` has CI PASSED: `ci-core` run
+- PR #24 is **MERGED** at `1e476fdf206699c36d72876961e4be62c70ebeee`. Exact code
+  head `5463dd97d7d27a23fb287617335cb909577e09e0` has CI PASSED: `ci-core` run
   `52934580070`, `ci-android-ffi` run `52934580066`, and `ci-android-apk` run
-  `52934580050` are all **SUCCESS**. Runs on `8e2acd7` and `1dfe25b` are repair
-  history, not final evidence. The following documentation-only `[skip ci]`
-  checkpoint has no new CI result inferred for its SHA.
+  `52934580050` are all **SUCCESS**. Documentation head `2b70805` was separately
+  verified by `workflow_dispatch` runs `52939765278`, `52939765222`, and
+  `52939765511`; post-merge `main` runs `52940745035`, `52940744987`, and
+  `52940744994` are also **SUCCESS**. Runs on `8e2acd7` and `1dfe25b` are repair
+  history, not final evidence.
 - Socket I/O, MTProxy link parsing, FakeTLS/`ee`, authorization-key/PFS/SRP,
-  session/network integration, DC offsets/media-only/CDN policy, and live Test DC
-  verification remain outside this increment. No `core-wave1-ready` or release
-  claim is made.
+  session/network integration, and live Test DC verification remain outside the
+  original Obfuscated2 increment. No `core-wave1-ready` or release claim is made.
+
+### G1 DC wire-ID policy checkpoint — 2026-12-29
+
+- `stg-net::dc::DcWireId` provides a separate signed, nonzero signed-16-bit wire
+  representation and explicit `mtproxy_media_only` and
+  `plain_obfuscated_handshake` transformations, with typed invalid/overflow errors
+  and deterministic boundary tests. Existing `DcId` logical/account behavior is
+  preserved through the shared `TEST_DC_OFFSET` constant.
+- ADR-0029 and `docs/self-review-g1-dc-wire-id.md` record the gotd source paths and
+  the deliberate exclusion of CDN candidate selection, sockets, auth-key/PFS/SRP,
+  session/network integration, and live Test DC. PR #26 is this policy checkpoint;
+  its current state, exact-head CI evidence, and repair history are tracked in
+  PR #26 and Status Board #2. No local Rust compilation, merge, or live verification
+  is claimed by this file.
 
 ## G2 — Storage, PQC, cloud drive, and synchronization
 
