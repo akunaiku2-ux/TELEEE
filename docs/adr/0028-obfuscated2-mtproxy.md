@@ -1,6 +1,6 @@
 # ADR-0028: Obfuscated2 dan batas MTProxy
 
-- Status: **OBFUSCATED2 CODE CHECKPOINT — CI PASSED on code head `5463dd97d7d27a23fb287617335cb909577e09e0`; PR #24 open, not merged, not G1 complete.**
+- Status: **MERGED CHECKPOINT — PR #24 merged at `1e476fdf206699c36d72876961e4be62c70ebeee`; exact-head CI passed; not G1 complete or live-verified.**
 - Tanggal: 2026-12-29 UTC.
 - Scope: Sans-I/O Obfuscated2 header and directional AES-CTR streams in `stg-wire`.
   Socket I/O, MTProxy link parsing, FakeTLS, auth-key/PFS/SRP, session/network
@@ -127,8 +127,14 @@ OpenSSL. Code head `5463dd97d7d27a23fb287617335cb909577e09e0` lulus:
 
 Run `52933457264` (head `8e2acd7`) dan `52934108353` (head `1dfe25b`) adalah
 history repair untuk mutability/format dan CTR counter block; keduanya bukan bukti
-final. Commit dokumentasi-only ini memakai `[skip ci]` dan tidak mewarisi hasil
-CI ke SHA dokumentasi tersebut.
+final. Head dokumentasi-only `2b70805` memakai `[skip ci]`; verifikasi terpisah
+pada SHA itu melalui `workflow_dispatch` juga **SUCCESS**: core `52939765278`,
+FFI `52939765222`, dan APK `52939765511`.
+
+PR #24 di-merge sebagai `1e476fdf206699c36d72876961e4be62c70ebeee`. Post-merge
+`main` CI pada merge commit tersebut **SUCCESS**: core `52940745035`, FFI
+`52940744987`, dan APK `52940744994`. Hasil ini tidak menginferensikan CI untuk
+commit dokumentasi atau code berikutnya.
 
 Belum ada klaim live Test DC, physical-device, release, G1 completion, atau
 `core-wave1-ready`. ADR ditinjau ulang jika source pin, KDF/CTR, secret parsing,

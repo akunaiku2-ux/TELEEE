@@ -8,6 +8,12 @@
 
 use std::sync::Arc;
 
+pub mod dc;
+pub use dc::{DcWireError, DcWireId};
+
+/// Offset used by the pinned gotd Test DC key-exchange and Obfuscated2 paths.
+pub const TEST_DC_OFFSET: i32 = 10_000;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DcId {
     logical: i32,
@@ -52,10 +58,10 @@ impl DcId {
 
     /// gotd's MTProto connection options use DC + 10000 for every Test DC key
     /// exchange. Keep this separate from the logical ID used for account scope.
-    /// Media-only/negative DC IDs are outside this G0 configuration type.
+    /// Media-only/negative wire IDs are handled separately by `dc::DcWireId`.
     pub const fn key_exchange_id(self) -> i32 {
         if self.test {
-            10_000 + self.logical
+            TEST_DC_OFFSET + self.logical
         } else {
             self.logical
         }
@@ -65,7 +71,7 @@ impl DcId {
     /// Plain test connections and production connections use the logical ID.
     pub const fn obfuscated_handshake_id(self, obfuscated: bool) -> i32 {
         if self.test && obfuscated {
-            10_000 + self.logical
+            TEST_DC_OFFSET + self.logical
         } else {
             self.logical
         }
