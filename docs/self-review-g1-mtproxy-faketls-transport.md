@@ -1,9 +1,9 @@
 # Self-review BAB 28: FakeTLS transport dan nested Obfuscated2
 
-Status: **DRAFT untuk remote CI; belum CI-verified, belum live-verified, dan bukan
-G1 completion**. Review statis dilakukan terhadap working tree setelah PR #28
-merge. Tidak ada Cargo/Rustc lokal, live Test DC, physical-device, release, atau
-G1-completion check yang diklaim dijalankan.
+Status: **READY untuk PR review; code head `ef3c67c5a7cd146585cfdd75854102f6a2f20b99`
+CI PASSED, bukan live-verified dan bukan G1 completion**. Review statis dilakukan
+terhadap working tree setelah PR #28 merge. Tidak ada Cargo/Rustc lokal, live Test
+DC, physical-device, release, atau G1-completion check yang diklaim dijalankan.
 
 ## 1. Ruang lingkup dan gate
 
@@ -85,8 +85,18 @@ atau salinan dependency.
 - Rust source tests mencakup exact ClientHello vector, parsed-secret adapter,
   invalid host/secret/RNG, fragmentation dan CCS skipping, handshake/alert
   rejection, nested bidirectional mock exchange, dan poisoning after invalid
-  record. Tes tersebut belum dijalankan secara lokal; hasil remote harus dicatat
-  dari run aktual setelah CI.
+  record. Code head `ef3c67c…` lulus remote: `ci-core` run `52960557243`
+  (host `163972125774`, supply-chain `163972126112`, no_std `163972126129`),
+  `ci-android-ffi` run `52960559984` (job `163972135823`), dan `ci-android-apk`
+  run `52960563095` (job `163972146143`), semuanya **SUCCESS**.
+- Head awal `4795644…` gagal core `52960105969` pada assertion offset record
+  tes; FFI `52960109033` dan APK `52960112198` saat itu SUCCESS. Repair
+  `ef3c67c…` adalah satu-line correction dan batch final di atas adalah bukti
+  code head. Log job tidak dapat diambil karena EOF yang diketahui; conclusion
+  dan job diverifikasi melalui REST, bukan dari log yang diasumsikan.
+- Annotation APK final memuat notice `CI-EVIDENCE` dengan test/lint/asm success,
+  tetapi juga failure-level lint deprecation pada path UI-owned. Job agregat
+  SUCCESS; annotation tersebut dicatat sebagai caveat, bukan evidence bersih.
 
 ## 5. Review findings yang diperbaiki
 
@@ -119,10 +129,11 @@ atau salinan dependency.
 - Auth-key/PFS/SRP, MTProto session/`seq_no`, ACK/retransmit, `stg-net`
   integration, Lab/probe/core/FFI integration, deterministic replay/ACK tests,
   physical-device, dan live Test DC tetap menjadi gate berikutnya.
-- CI remote harus diverifikasi pada exact code head sebelum status berubah ke
-  `CI PASSED`. Dokumentasi-only checkpoint berikutnya memakai `[skip ci]`; tidak
-  ada run ID yang diinferensikan.
+- Code head `ef3c67c…` telah mempunyai CI PASSED seperti dicatat di atas.
+  Dokumentasi-only checkpoint berikutnya memakai `[skip ci]`; evidence head
+  dokumentasi diverifikasi/di-record terpisah di PR #31/Status Board #2 dan tidak
+  diinferensikan dari code head.
 
-Keputusan reviewer: **DRAFT — lengkap sebagai source/test/documentation
-increment, menunggu CI remote**. Bukan `G1 complete`, bukan live-verified, dan
-bukan release-ready. Merge PR baru memerlukan explicit **Continue**.
+Keputusan reviewer: **READY untuk PR review; code-head CI PASSED**. Bukan
+`G1 complete`, bukan live-verified, dan bukan release-ready. Merge PR #31
+memerlukan explicit **Continue**.

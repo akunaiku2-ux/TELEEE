@@ -148,5 +148,7 @@ merupakan increment berikutnya yang harus fail-closed.
 
 Checkpoint berikutnya dicatat terpisah di ADR-0031: `faketls_transport` menambahkan
 Sans-I/O FakeTLS dan nested Obfuscated2 dengan minimal reference ClientHello.
-Pernyataan di atas tetap menjelaskan scope PR #24/PR #28; ADR-0031 tidak mengklaim
-browser-compatible production transport, live Test DC, atau G1 completion.
+Pernyataan di atas tetap menjelaskan scope PR #24/PR #28; ADR-0031 mencatat code
+head `ef3c67c…` CI PASSED dan tidak mengklaim browser-compatible production
+transport, live Test DC, atau G1 completion. Evidence documentation-only
+checkpoint diverifikasi/di-record terpisah di PR #31/Status Board #2.

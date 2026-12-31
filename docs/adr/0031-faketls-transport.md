@@ -1,6 +1,6 @@
 # ADR-0031: FakeTLS Sans-I/O transport dan nested Obfuscated2
 
-- Status: **DRAFT — source, deterministic tests, and documentation written; remote CI is pending. Not live-verified, not a complete browser-compatible transport, and not G1 complete.**
+- Status: **CI PASSED pada code head `ef3c67c5a7cd146585cfdd75854102f6a2f20b99`; documentation-only checkpoint uses `[skip ci]`. Not live-verified, not a complete browser-compatible transport, and not G1 complete.**
 - Tanggal: 2026-12-29 UTC.
 - Scope: `stg-wire::faketls_transport` sebagai increment Sans-I/O berikutnya setelah ADR-0028/0030. Modul ini tidak membuka socket, melakukan DNS, atau menghubungi Test DC.
 
@@ -85,8 +85,20 @@ verification; profil browser produksi tetap merupakan gate terpisah.
   `pong` server→client setelah header.
 - Rust tests ditulis untuk vektor referensi, parsed-secret adapter, invalid
   host/secret/RNG, fragmentasi/CCS, record type rejection, nested mock exchange,
-  dan poisoning setelah record invalid. Tes Rust dan CI remote belum dijalankan
-  pada working tree ini; run ID akan dicatat hanya setelah hasil aktual tersedia.
+  dan poisoning setelah record invalid. Code head `ef3c67c…` telah diverifikasi
+  melalui REST: `ci-core` run `52960557243` (host `163972125774`, supply-chain
+  `163972126112`, no_std `163972126129`), `ci-android-ffi` run `52960559984`
+  (job `163972135823`), dan `ci-android-apk` run `52960563095` (job
+  `163972146143`) semuanya **SUCCESS**.
+- Head awal `4795644…` mempunyai core `52960105969` **FAILURE** karena assertion
+  test record offset; FFI `52960109033` dan APK `52960112198` saat itu SUCCESS.
+  Repair `ef3c67c…` mengoreksi offset dan batch final di atas adalah bukti code
+  head, bukan klaim untuk documentation-only checkpoint berikutnya.
+- Annotation APK final memuat `CI-EVIDENCE run=52960563095 test=success
+  lint=success asmDebug=success asmRelease=success`, tetapi juga entry
+  `failure`-level untuk lint deprecation pada file UI-owned. Job agregat tetap
+  SUCCESS; annotation tersebut tidak dianggap sebagai evidence review yang
+  bersih dan tidak diubah oleh increment CORE ini.
 
 ## Konsekuensi dan batas bukti
 

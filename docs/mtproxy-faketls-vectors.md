@@ -86,7 +86,7 @@ certificate Application record. Rust tests additionally cover tampering, wrong
 client random, wrong secret, truncation, trailing bytes, missing ChangeCipherSpec,
 and excessive handshake records.
 
-## FakeTLS transport increment (working tree; Rust CI pending)
+## FakeTLS transport increment (code head CI passed; documentation checkpoint [skip ci])
 
 The new `faketls_transport` module uses the same 103-byte ClientHello record
 above, now constructed with an explicit four-byte handshake header before the
@@ -97,10 +97,15 @@ and timestamp `1286736061`.
 For the nested mock exchange, Python/OpenSSL independently modeled a 64-byte
 Obfuscated2 header with random byte `0x11`, protocol `dd dd dd dd`, and DC wire
 `10002`. The client `ping` and server `pong` payloads recovered in the correct
-directions after the header consumed 64 CTR bytes. These are static independent
-checks only; the new Rust tests and remote CI have not yet been run for this
-working tree. The minimal ClientHello profile is not a browser/uTLS fingerprint
-or a live handshake.
+directions after the header consumed 64 CTR bytes. Code head
+`ef3c67c5a7cd146585cfdd75854102f6a2f20b99` subsequently passed `ci-core` run
+`52960557243`, `ci-android-ffi` run `52960559984`, and `ci-android-apk` run
+`52960563095`; all three are **SUCCESS**. The initial `4795644…` core failure was
+the test record-offset repair described in ADR-0031. These Python/OpenSSL checks
+remain static independent checks, not live verification. The minimal ClientHello
+profile is not a browser/uTLS fingerprint or a live handshake. The following
+documentation-only checkpoint uses `[skip ci]`; its exact-head evidence is tracked
+externally in PR #31/Status Board #2.
 
 ## Verification boundary
 

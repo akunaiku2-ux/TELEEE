@@ -17,8 +17,9 @@ device, GitHub Release, or `core-ready-v1.0.0` claim is made here.
   1,998 lines plus final newline. The prompt itself is not edited by this work.
 - Brand `TELEEE`; Android applicationId `io.github.akunaiku2ux.teleee`; Rust `1.89.0`;
   local TL pin `237`; Android `arm64-v8a` / `aarch64-linux-android`, minimum API 26.
-- ADR `0001`–`0031` are the current core decision set. ADR-0031 is a DRAFT
-  FakeTLS Sans-I/O transport checkpoint with remote CI pending; ADR-0028 records the
+- ADR `0001`–`0031` are the current core decision set. ADR-0031 records the
+  FakeTLS Sans-I/O transport checkpoint; code head `ef3c67c…` is CI PASSED and
+  documentation-head evidence is tracked separately; ADR-0028 records the
   merged Obfuscated2 transport checkpoint and its remaining MTProxy/FakeTLS/live
   gates; ADR-0029 records the separate pure-Rust DC wire-ID policy boundary;
   ADR-0023 records the G0/G3
@@ -232,7 +233,7 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   claim is made. Any future live probe still requires `STG_TEST_DC_ONLY=1` plus
   explicit authorization.
 
-### G1 FakeTLS Sans-I/O transport draft — 2026-12-29
+### G1 FakeTLS Sans-I/O transport checkpoint — 2026-12-29
 
 - `stg-wire::faketls_transport` now contains a minimal reference ClientHello
   generator, incremental FakeTLS payload records, nested Obfuscated2 handshake,
@@ -245,9 +246,17 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   and live verification remain open.
 - ADR-0031, `docs/self-review-g1-mtproxy-faketls-transport.md`, and the updated
   vector document record the source review and independent Python/OpenSSL model
-  checks. Rust tests are written but have not run locally; remote CI is pending
-  for this working tree. No CI result, merge, live result, release, or
-  `core-wave1-ready` claim is made by this draft.
+  checks. Code head `ef3c67c5a7cd146585cfdd75854102f6a2f20b99` has CI PASSED:
+  `ci-core` run `52960557243` (host `163972125774`, supply-chain `163972126112`,
+  no_std `163972126129`), `ci-android-ffi` run `52960559984` (job
+  `163972135823`), and `ci-android-apk` run `52960563095` (job `163972146143`)
+  are all **SUCCESS**. Initial head `4795644…` core run `52960105969` was a
+  test-offset repair; its FFI/APK runs were successful. The following
+  documentation-only `[skip ci]` checkpoint has no new CI result inferred for its
+  SHA; final documentation-head evidence is tracked in PR #31/Status Board #2.
+- No merge, live result, release, G1-completion, or `core-wave1-ready` claim is
+  made by this checkpoint. APK annotations include UI-owned lint warnings despite
+  the successful aggregate job; they are recorded as a caveat, not clean evidence.
 
 ## G2 — Storage, PQC, cloud drive, and synchronization
 
@@ -318,9 +327,10 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
 - This documentation-only checkpoint uses `[skip ci]`; no new CI result is claimed for its
   SHA. Status Board #2 is authoritative for the current documentation SHA and any run
   results.
-- The current working tree also contains the ADR-0031 FakeTLS Sans-I/O transport
-  draft. Its source/tests/docs are written, but remote CI and any PR/merge state
-  must be recorded separately; it is not a completed G1 increment.
+- PR #31 contains the ADR-0031 FakeTLS Sans-I/O transport increment and remains
+  **OPEN**, not merged. Its code head `ef3c67c…` is CI PASSED; the following
+  documentation-only checkpoint uses `[skip ci]`, with documentation-head evidence
+  tracked separately. It is not a completed G1 increment.
 - Live Test DC was not run and requires `STG_TEST_DC_ONLY=1` plus explicit authorization.
   Physical-device, R8/JNA release, GitHub Release, `core-wave1-ready`, and
   `core-ready-v1.0.0` claims remain unverified.

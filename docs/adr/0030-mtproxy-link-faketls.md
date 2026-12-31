@@ -108,7 +108,8 @@ kompatibilitas live, atau otorisasi probe Test DC.
   session/network integration, live Test DC, physical-device, release, G1
   completion, atau `core-wave1-ready`.
 
-ADR-0031 mencatat increment working-tree berikutnya untuk `faketls_transport`:
+ADR-0031 mencatat increment berikutnya untuk `faketls_transport`:
 minimal reference ClientHello, FakeTLS payload records, dan nested Obfuscated2
-Sans-I/O. Scope historis ADR-0030 tetap berlaku; transport baru belum memiliki
-CI result pada working tree dan tidak mengubah batas live/G1 di atas.
+Sans-I/O. Scope historis ADR-0030 tetap berlaku; code head `ef3c67c…` telah CI
+PASSED, tetapi documentation-only checkpoint tidak memiliki run ID yang
+diinferensikan dan batas live/G1 di atas tetap berlaku.
