@@ -2,11 +2,11 @@
 
 //! Sans-I/O FakeTLS record framing and HMAC digest verification.
 //!
-//! This module implements the bounded TLS record codec and the digest checks
-//! used by the pinned gotd FakeTLS tests. It does not generate a browser-like
-//! ClientHello, perform TLS handshake I/O, resolve a cloak host, or nest
-//! Obfuscated2 over a socket. Callers must provide complete record bytes and an
-//! injected Unix timestamp; unsupported structures fail closed.
+//! This module implements the bounded TLS record codec and digest checks used
+//! by the pinned gotd FakeTLS tests. The companion `faketls_transport` module
+//! contains the minimal reference ClientHello profile and Sans-I/O transport.
+//! This module does not perform socket I/O, resolve a cloak host, or claim a
+//! complete browser fingerprint; unsupported structures fail closed.
 
 use alloc::vec::Vec;
 use core::fmt;
@@ -211,7 +211,7 @@ pub fn encode_record(
     Ok(record_len)
 }
 
-fn validate_secret(secret: &[u8]) -> Result<(), FakeTlsError> {
+pub(crate) fn validate_secret(secret: &[u8]) -> Result<(), FakeTlsError> {
     if secret.len() == 16 {
         Ok(())
     } else {
@@ -219,7 +219,7 @@ fn validate_secret(secret: &[u8]) -> Result<(), FakeTlsError> {
     }
 }
 
-fn hmac_sha256(secret: &[u8], parts: &[&[u8]]) -> Result<[u8; 32], FakeTlsError> {
+pub(crate) fn hmac_sha256(secret: &[u8], parts: &[&[u8]]) -> Result<[u8; 32], FakeTlsError> {
     validate_secret(secret)?;
     let mut mac = <Hmac<Sha256> as KeyInit>::new_from_slice(secret)
         .map_err(|_| FakeTlsError::InvalidSecretLength)?;
