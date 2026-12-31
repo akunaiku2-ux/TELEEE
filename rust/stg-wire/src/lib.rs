@@ -24,6 +24,7 @@ pub mod obfuscated2;
 pub mod reconcile;
 pub mod record;
 pub mod request;
+pub mod rpc;
 pub mod service;
 pub mod service_body;
 pub mod session;
