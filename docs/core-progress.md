@@ -17,7 +17,9 @@ device, GitHub Release, or `core-ready-v1.0.0` claim is made here.
   1,998 lines plus final newline. The prompt itself is not edited by this work.
 - Brand `TELEEE`; Android applicationId `io.github.akunaiku2ux.teleee`; Rust `1.89.0`;
   local TL pin `237`; Android `arm64-v8a` / `aarch64-linux-android`, minimum API 26.
-- ADR `0001`–`0027` are the current core decision set. ADR-0023 records the G0/G3
+- ADR `0001`–`0028` are the current core decision set. ADR-0028 records the
+  Obfuscated2 transport checkpoint and its remaining MTProxy/FakeTLS/live gates;
+  ADR-0023 records the G0/G3
   DoD boundary, the non-compliant historical tag, and the new contract-version rule;
   ADR-0024 records the separate manual MTProto object codec and its remaining gates;
   ADR-0026 records the Lab-only session-store semantics and its security boundary;
@@ -173,6 +175,23 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   integration, Lab/probe live operations, deterministic mock-server coverage, and the
   full replay/ACK audit remain open. No `core-wave1-ready`, release, physical-device,
   or live Test DC claim is made.
+
+### G1 Obfuscated2 Sans-I/O checkpoint — 2026-12-29
+
+- `stg-wire::obfuscated2` implements 64-byte handshake headers, independent
+  AES-256-CTR directional streams, injected CSPRNG, empty or exactly parsed
+  16-byte MTProxy secret handling, zeroization, deterministic vectors, and typed
+  fail-closed errors without Telegram/gotd wrappers or socket I/O.
+- PR #24 remains **open and unmerged**. Exact code head
+  `5463dd97d7d27a23fb287617335cb909577e09e0` has CI PASSED: `ci-core` run
+  `52934580070`, `ci-android-ffi` run `52934580066`, and `ci-android-apk` run
+  `52934580050` are all **SUCCESS**. Runs on `8e2acd7` and `1dfe25b` are repair
+  history, not final evidence. The following documentation-only `[skip ci]`
+  checkpoint has no new CI result inferred for its SHA.
+- Socket I/O, MTProxy link parsing, FakeTLS/`ee`, authorization-key/PFS/SRP,
+  session/network integration, DC offsets/media-only/CDN policy, and live Test DC
+  verification remain outside this increment. No `core-wave1-ready` or release
+  claim is made.
 
 ## G2 — Storage, PQC, cloud drive, and synchronization
 
