@@ -41,6 +41,13 @@ class AuthTypesTest {
     }
 
     @Test
+    fun authenticatedResultNeverLeaksAccountRef() {
+        val done = LoginResultUi.Authenticated(accountRef = "acct-secret-99")
+        assertFalse(done.toString().contains("acct-secret-99"))
+        assertEquals("Authenticated(REDACTED)", done.toString())
+    }
+
+    @Test
     fun challengeTypesCarryOpaqueValues() {
         assertEquals("+62123", PhoneInput("+62123").e164)
         assertEquals("12345", CodeInput("12345").code)
