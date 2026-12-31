@@ -6,7 +6,9 @@
 //! session owner observes time, replay, or ACK state. It deliberately does not
 //! dispatch an application `Object`: nested objects in `rpc_result`, `msg_copy`,
 //! containers, and gzip payloads remain a separate constructor-aware dispatch
-//! gate. The existing bounded MTProto codecs own container/gzip limits.
+//! gate. The existing bounded MTProto codecs own container/gzip limits. The
+//! separate `crate::nested` caller gate decodes a complete application Object;
+//! it does not change this wrapper-validation boundary.
 
 use stg_tl::{Reader, TL_VECTOR_CONSTRUCTOR_ID, TlError};
 

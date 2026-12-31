@@ -540,3 +540,29 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   session traits, `stg-net` connection/multiplexer/pool/migration/login/retry/proxy, Lab/probe/
   core/FFI integration, deterministic mock-server end-to-end, dan independent physical-device/
   live/release gates. Live Test DC memerlukan `STG_TEST_DC_ONLY=1` plus separate explicit approval.
+
+## G1 nested application Object caller gate — 2026-12-29
+
+- Increment berbatas menambahkan `rust/stg-wire/src/nested.rs` dan export `stg_wire::nested`.
+  `decode_application_object` memakai registry `stg-tl` untuk decode satu application `Object`
+  lengkap, termasuk nested generated objects/vectors, dengan batas 1 MiB dan kedalaman 64 serta
+  penolakan trailing bytes. API mengembalikan `TlValue` yang borrows input; ia tidak memanggil
+  application handler atau mengubah `SessionOwner`.
+- Dynamic `Object` tetap menolak constructor function. Caller dengan kontrak function/generic
+  eksplisit harus memakai `Reader::read_value_with_generics`; tidak ada fallback permisif.
+- `validate_service_body` dan behavior receive PR #50 tidak diubah. Wrapper manual `rpc_result`,
+  `msg_copy`, container, dan gzip tetap opaque di layer tersebut; caller harus mengekstrak setiap
+  nested body dan memanggil gate ini sebelum dispatch. Increment ini bukan klaim recursive
+  wrapper dispatch atau constructor-by-constructor end-to-end Issue #9. ADR-0119 dan
+  `docs/self-review-g1-nested-object.md` mencatat keputusan dan batas scope.
+- Test deterministik menulis kasus nested object/vector, unknown nested constructor,
+  truncation/empty input, trailing bytes, depth limit, dan oversized input. Rejection function
+  constructor diwarisi dari decoder dynamic `Object` dan diaudit statis tanpa fixture profil.
+  `git diff --check` adalah static check; tidak ada local native Rust build/test, Clippy,
+  Android cross-build, live Test DC, physical-device verification, tag, release, atau merge.
+  Exact-head CI harus dituliskan untuk SHA aktual di PR/Status Board #2; hasil PR #50 tidak
+  diwariskan. UI-owned worktree entries tetap berada di luar commit CORE ini.
+- Masih terbuka: automatic wrapper-specific nested dispatch/application integration, durable
+  production storage dan key management, `stg-net`, Lab/probe/core/FFI integration, deterministic
+  mock-server end-to-end, serta live/device/release gates. Live Test DC memerlukan
+  `STG_TEST_DC_ONLY=1` plus separate explicit approval; merge memerlukan explicit **Continue**.
