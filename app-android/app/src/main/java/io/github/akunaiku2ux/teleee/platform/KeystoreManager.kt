@@ -47,7 +47,7 @@ class KeystoreManager(context: Context) {
                     val wrapped = cipher.doFinal(masterKey)
                     // Atomic publish: a crash mid-write must not leave a
                     // corrupt blob that bricks every later unwrap attempt.
-                    val tmpFile = File(context.filesDir, wrappedFile.name + ".tmp")
+                    val tmpFile = File(wrappedFile.parentFile, wrappedFile.name + ".tmp")
                     try {
                         tmpFile.writeBytes(cipher.iv + wrapped)
                         if (!tmpFile.renameTo(wrappedFile)) return false
