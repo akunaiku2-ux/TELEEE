@@ -111,9 +111,7 @@ impl From<CoreLoginOutcome> for LoginOutcome {
     fn from(value: CoreLoginOutcome) -> Self {
         match value {
             CoreLoginOutcome::PasswordRequired => Self::PasswordRequired,
-            CoreLoginOutcome::Authenticated { account_ref } => {
-                Self::Authenticated { account_ref }
-            }
+            CoreLoginOutcome::Authenticated { account_ref } => Self::Authenticated { account_ref },
         }
     }
 }
@@ -362,10 +360,7 @@ impl StgEngine {
 
     /// Starts the typed G1 phone-login surface. The current implementation is
     /// an honest `NotImplemented` stub and never opens a network connection.
-    pub fn start_phone_login(
-        &self,
-        phone_e164: String,
-    ) -> Result<LoginChallenge, StgError> {
+    pub fn start_phone_login(&self, phone_e164: String) -> Result<LoginChallenge, StgError> {
         let phone_e164 = Zeroizing::new(phone_e164);
         boundary(move || {
             self.with_engine(move |engine| engine.start_phone_login(phone_e164))
@@ -398,10 +393,8 @@ impl StgEngine {
         let challenge = Zeroizing::new(challenge);
         let password = Zeroizing::new(password);
         boundary(move || {
-            self.with_engine(move |engine| {
-                engine.submit_login_password(challenge, password)
-            })
-            .map(Into::into)
+            self.with_engine(move |engine| engine.submit_login_password(challenge, password))
+                .map(Into::into)
         })
     }
 
@@ -470,10 +463,8 @@ mod tests {
             "verify_login_code",
         );
         assert_auth_stub(
-            engine.submit_login_password(
-                "opaque-challenge".to_owned(),
-                "password-canary".to_owned(),
-            ),
+            engine
+                .submit_login_password("opaque-challenge".to_owned(), "password-canary".to_owned()),
             "submit_login_password",
         );
         assert_auth_stub(engine.start_qr_login(), "start_qr_login");
