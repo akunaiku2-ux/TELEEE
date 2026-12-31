@@ -142,9 +142,11 @@ client `msg_id`; setiap attempt memerlukan reconciliasi baru. `seq_no` dan monot
 global tetap dialokasikan oleh session owner. `pending_requests` mendukung review disconnect
 dan `purge_terminal` hanya melepaskan record terminal secara eksplisit. Tracker tidak
 melakukan lookup, socket, resend, reset, migrasi session, atau persistensi body. Ini adalah primitive Sans-I/O, bukan
-bukti exactly-once atau reconciliasi end-to-end. Exact-head CI masih harus diverifikasi;
-tidak ada live Test DC, physical-device, release, G1 completion, atau `core-wave1-ready`
-claim.
+bukti exactly-once atau reconciliasi end-to-end. Code head `c57fa92164708732b86891aa25e9dcbe65075251`
+memiliki exact-head **SUCCESS**: core `53017568000`, FFI `53017567979`, APK `53017567938`
+(APK retaining the `CI-EVIDENCE` caveat). Head dokumentasi-only diverifikasi terpisah dan
+dicatat di PR #41/Status Board; hasil tidak diwariskan lintas head. Tidak ada live Test DC,
+physical-device, release, G1 completion, atau `core-wave1-ready` claim.
 
 ## Transport framing G1 (draft)
 

@@ -101,8 +101,12 @@ were written before the consolidated remote CI batch. The final source was parse
 formatted with WASM rustfmt and checked with `git diff --check`; these are not Rust
 compilation or test evidence.
 
-Exact-head `ci-core`, `ci-android-ffi`, and `ci-android-apk` results must be recorded in
-the implementing PR and Status Board before any CI PASSED claim. Live Test DC still
+Code head `c57fa92164708732b86891aa25e9dcbe65075251` has exact-head remote SUCCESS:
+`ci-core` run `53017568000` (host `164162443058`, supply-chain `164162442828`, no_std
+`164162443072`), `ci-android-ffi` run `53017567979` (job `164162442230`), and
+`ci-android-apk` run `53017567938` (job `164162443524`, with the `CI-EVIDENCE` caveat).
+The final documentation-only head requires separate verification; its results are recorded
+in PR #41/Status Board and are not inherited from the code head. Live Test DC still
 requires `STG_TEST_DC_ONLY=1` plus separate explicit approval. Physical-device, release,
 G1 completion, server reconciliation, transport migration, end-to-end mock testing, and
 `core-wave1-ready` remain unestablished. Any future active-session PR merge requires a

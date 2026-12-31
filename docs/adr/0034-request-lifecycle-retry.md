@@ -1,6 +1,6 @@
 # ADR-0034: Request lifecycle and bounded retry authorization
 
-- Status: **G1 CODE CHECKPOINT — source and deterministic tests written; exact-head remote CI is pending. Not live-verified, not G1 complete, and not released.**
+- Status: **G1 CODE CHECKPOINT — implementation and deterministic tests written. Code head `c57fa92164708732b86891aa25e9dcbe65075251` has remote CI SUCCESS (core/FFI/APK); see PR #41 for head-specific final documentation evidence. Not live-verified, not G1 complete, and not released.**
 - Tanggal: 2026-12-29 UTC.
 - Scope: `rust/stg-wire/src/request.rs`, the `request` export in `rust/stg-wire/src/lib.rs`, deterministic unit tests, this ADR, `docs/self-review-g1-request-lifecycle.md`, and CORE progress/specification notes. No dependency, lockfile, workflow, schema, `stg-net`, Lab/probe/core/FFI, or UI-owned path is changed.
 
@@ -34,4 +34,12 @@ Increment ini hanya menyediakan state machine dan authorization deterministik. I
 
 ## Verifikasi deterministik yang ditulis
 
-Test mencakup lifecycle idempoten, enumerasi pending, fresh `msg_id`, batas attempt, stable dan mismatch `random_id`, varian `SendMessage`/`SendMedia`/`ForwardMessages`, kewajiban reconciliasi non-idempoten, outcome `Found`/`NotFound` termasuk penguatan ke `Found`, retry dari `Acked`, duplicate request/random ID, invalid session/header/status/purge, cancellation yang membersihkan authorization, kegagalan RNG tanpa enqueue, batas kapasitas, dan purge terminal eksplisit. Formatter WASM telah mem-parsing/memformat source dan `git diff --check` adalah static check. Tidak ada local Cargo/Rustc build, test, Clippy, Android cross-build, atau live probe yang dijalankan. Exact-head `ci-core` dan `ci-android-ffi` serta APK harus diverifikasi pada SHA yang sama sebelum klaim CI PASSED; hasilnya dicatat di PR/Status Board.
+Test mencakup lifecycle idempoten, enumerasi pending, fresh `msg_id`, batas attempt, stable dan mismatch `random_id`, varian `SendMessage`/`SendMedia`/`ForwardMessages`, kewajiban reconciliasi non-idempoten, outcome `Found`/`NotFound` termasuk penguatan ke `Found`, retry dari `Acked`, duplicate request/random ID, invalid session/header/status/purge, cancellation yang membersihkan authorization, kegagalan RNG tanpa enqueue, batas kapasitas, dan purge terminal eksplisit. Formatter WASM telah mem-parsing/memformat source dan `git diff --check` adalah static check. Tidak ada local Cargo/Rustc build, test, Clippy, Android cross-build, atau live probe yang dijalankan.
+
+Code head `c57fa92164708732b86891aa25e9dcbe65075251` memiliki:
+
+- `ci-core` run `53017568000` **SUCCESS**: host job `164162443058`, supply-chain job `164162442828`, no_std job `164162443072`.
+- `ci-android-ffi` run `53017567979` **SUCCESS**: job `164162442230`.
+- `ci-android-apk` run `53017567938` **SUCCESS**: job `164162443524`; annotation `CI-EVIDENCE run=53017567938 test=success lint=success asmDebug=success asmRelease=success` tetap dicatat.
+
+Head dokumentasi-only berikutnya diverifikasi secara terpisah dan hasilnya dicatat di PR #41/Status Board. Tidak ada hasil CI yang diwariskan lintas head. Tidak ada live Test DC, physical-device, release, G1 completion, atau `core-wave1-ready` claim.

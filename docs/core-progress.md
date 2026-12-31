@@ -398,8 +398,11 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
 - Test deterministik mencakup lifecycle, fresh ID, budget, stable/mismatch random ID,
   outcome reconciliasi, retry dari ACK, duplicate detection, invalid transitions,
   cancellation, RNG failure, dan kapasitas. Source di-parse
-  dan diformat dengan WASM rustfmt; tidak ada local Cargo/Rustc build/test. Exact-head CI
-  masih harus diverifikasi dan dicatat di PR/Status Board. Tidak ada live Test DC,
+  dan diformat dengan WASM rustfmt; tidak ada local Cargo/Rustc build/test. Code head
+  `c57fa92164708732b86891aa25e9dcbe65075251` memiliki exact-head **SUCCESS**: core run
+  `53017568000`, FFI run `53017567979`, APK run `53017567938` (APK retaining the
+  `CI-EVIDENCE` caveat). Head dokumentasi-only diverifikasi terpisah dan dicatat di
+  PR #41/Status Board; hasil tidak diwariskan lintas head. Tidak ada live Test DC,
   physical-device, release, G1 completion, atau `core-wave1-ready` claim. Live Test DC
   memerlukan `STG_TEST_DC_ONLY=1` plus separate explicit approval.
 
