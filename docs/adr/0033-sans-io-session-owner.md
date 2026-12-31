@@ -1,6 +1,6 @@
 # ADR-0033: Sans-I/O session owner
 
-- Status: **G1 CODE CHECKPOINT — PR #36 was merged at `0fdc9ebdf30c7cca8ae5cffc2713eaf4444b9602`; its post-merge core/FFI/APK runs are SUCCESS. The code-17/session-replacement addendum below is source-only and pending exact-head CI; not live-verified, not G1 complete, and not released.**
+- Status: **G1 CODE CHECKPOINT — PR #36 was merged at `0fdc9ebdf30c7cca8ae5cffc2713eaf4444b9602`. Recovery code head `83468b47c0a278896e43e6c654ed9aea78c4f0a9` has CI PASSED (core `53013005308`, FFI `53013005331`, APK `53013005304`). Documentation-only checkpoint follows; not live-verified, not G1 complete, and not released.**
 - Tanggal: 2026-12-29 UTC.
 - Scope: `rust/stg-wire/src/session.rs`, the small metadata/nanosecond receive additions in `record.rs` and `message_id.rs`, the `session` export, and deterministic tests. No `stg-lab`, `stg-net`, `stg-probe`, `stg-core`, `stg-ffi`, workflow, schema, dependency, or lockfile change is included.
 
@@ -60,4 +60,12 @@ Implikasi API pada increment ini:
 4. `replace_with_new_session_after_bad_message` menerima hanya aksi code 17. Ia menyalin `ServerTime`, memanggil `reset_message(notification_msg_id, local_now)` dengan ID server notifikasi—bukan `bad_msg_id`—lalu memanggil replacement eksplisit. Clock dan session state lama tetap utuh pada semua error; socket disconnect, reset otomatis, dan resend tidak dilakukan.
 5. Test deterministik mencakup code 17 tanpa resend budget, penolakan replacement tanpa reconciliasi/ID sama/nol/konfigurasi invalid, atomicity state lama, reset clock dari notification ID, reset state pada session baru, fresh allocation, dan preservasi threshold ACK custom.
 
-Increment recovery ini belum memiliki hasil CI exact-head pada saat addendum ditulis. Hasil PR #36 dan post-merge `0fdc9eb…` adalah evidence untuk head sebelumnya, bukan untuk code recovery ini. Tidak ada live Test DC, physical-device, release, G1 completion, atau `core-wave1-ready` claim.
+Recovery code head `83468b47c0a278896e43e6c654ed9aea78c4f0a9` mempunyai batch exact-head **SUCCESS**:
+
+| workflow | run | result |
+| :--- | ---: | :--- |
+| `ci-core` | `53013005308` | SUCCESS (host `164147281089`, supply-chain `164147281746`, no_std `164147281429`) |
+| `ci-android-ffi` | `53013005331` | SUCCESS (job `164147266727`) |
+| `ci-android-apk` | `53013005304` | SUCCESS (job `164147272910`; annotation `CI-EVIDENCE` caveat tetap dicatat) |
+
+Hasil PR #36 dan post-merge `0fdc9eb…` tetap evidence untuk head sebelumnya. Checkpoint dokumentasi-only berikutnya tidak mewarisi hasil tersebut untuk SHA-nya; evidence head dokumentasi final dicatat di PR/Status Board. Tidak ada live Test DC, physical-device, release, G1 completion, atau `core-wave1-ready` claim.
