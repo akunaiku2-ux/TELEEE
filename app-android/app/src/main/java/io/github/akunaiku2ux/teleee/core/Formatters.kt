@@ -88,7 +88,14 @@ object Validators {
      * resolution-time validation remains the engine's job (G2).
      */
     fun isLocalOrPrivateHost(url: String): Boolean {
-        val rawHost = runCatching { URI(url.trim()).host }.getOrNull() ?: return false
+        val trimmed = url.trim()
+        val uriHost = runCatching { URI(trimmed).host }.getOrNull()
+            ?.takeIf { it.isNotBlank() }
+        // Some parsers yield no host for exotic literal forms (they treat
+        // the authority as registry-based); fall back to a deterministic
+        // manual extraction so classification never depends on that quirk
+        // (JVM vs Android libcore included).
+        val rawHost = uriHost ?: extractAuthorityHost(trimmed) ?: return false
         var host = rawHost.lowercase(Locale.US).trim().trimEnd('.')
         if (host.startsWith("[") && host.endsWith("]")) {
             host = host.substring(1, host.length - 1)
@@ -102,6 +109,27 @@ object Validators {
         }
         val octets = parseIpv4Lenient(host) ?: return false
         return isNonPublicIpv4(octets)
+    }
+
+    /**
+     * Manual authority extraction, used only when [URI] exposes no host.
+     * Strips scheme, userinfo and port; unwraps bracketed IPv6. Anything
+     * ambiguous yields null (not classified local) instead of guessing.
+     */
+    private fun extractAuthorityHost(url: String): String? {
+        var rest = url
+        val schemeEnd = rest.indexOf("://")
+        if (schemeEnd >= 0) {
+            rest = rest.substring(schemeEnd + 3)
+        }
+        val authorityEnd = rest.indexOfFirst { it == '/' || it == '?' || it == '#' }
+        val authority = if (authorityEnd >= 0) rest.substring(0, authorityEnd) else rest
+        val hostPort = authority.substringAfterLast('@', authority)
+        if (hostPort.startsWith("[")) {
+            val close = hostPort.indexOf(']')
+            return if (close > 1) hostPort.substring(1, close) else null
+        }
+        return hostPort.substringBefore(':').ifBlank { null }
     }
 
     /** Loopback + RFC1918 + link-local (169.254/16) + CGNAT (100.64/10) + 0/8. */

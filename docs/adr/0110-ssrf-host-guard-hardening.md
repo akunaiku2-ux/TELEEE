@@ -23,7 +23,13 @@ CGNAT/`0/8` checks; normalize trailing dots and case; treat
 embedded dotted-quad tails) for `::1`/`::`, ULA `fc00::/7`, link-local
 `fe80::/10`, and classify IPv4-mapped/NAT64 forms by their embedded
 address. Encoded public addresses (e.g. `134744072` = 8.8.8.8) remain
-allowed by this guard.
+allowed by this guard. Host extraction normally uses `java.net.URI`,
+with a deterministic manual authority-extraction fallback for literal
+forms some parsers refuse to expose a host for (registry-based
+authorities) — classification must not depend on JVM-vs-Android URI
+quirks. (Added after the first G2.0 CI batch failed `gradle_test`
+while lint/assembly passed; sandbox network allowlist blocks log/
+artifact download, so the fix removes the whole suspect class.)
 
 ## Limits (honest)
 
