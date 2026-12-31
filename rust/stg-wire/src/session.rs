@@ -15,8 +15,9 @@
 //! verified record can therefore bootstrap an otherwise uninitialized clock;
 //! this is not an authentication or bootstrap from an arbitrary network packet.
 //! Body constructors are not dispatched by this module. Service receive methods
-//! validate the constructor's ACK policy but still require the caller to decode
-//! and validate the body before dispatch.
+//! validate the constructor's ACK policy and complete service-body shape before
+//! committing clock, replay, or ACK changes. Nested application objects remain a
+//! separate caller dispatch gate.
 
 use core::fmt;
 
@@ -31,6 +32,7 @@ use crate::service::{
     DEFAULT_ACK_BATCH_SIZE, DEFAULT_ACK_FLUSH_MS, MessageIdAllocator, OutgoingSeqNo, ServiceError,
     plan_bad_message, validate_incoming_seq_no,
 };
+use crate::service_body::validate_service_body;
 
 const NANOS_PER_MILLISECOND: i64 = 1_000_000;
 
@@ -358,9 +360,10 @@ impl SessionOwner {
     }
 
     /// Validates and accounts for a service record using its constructor's
-    /// incoming ACK policy. The body must still be decoded and validated by the
-    /// caller before dispatch; unknown and unverified constructors fail before
-    /// clock or replay mutation.
+    /// incoming ACK policy and bounded body codec. Unknown, unverified,
+    /// mismatched, truncated, and trailing-body inputs fail before any owner
+    /// state is committed. Nested application objects still require caller
+    /// dispatch validation.
     pub fn receive_service_record(
         &mut self,
         record: &DecryptedRecord,
@@ -383,35 +386,46 @@ impl SessionOwner {
             Some(constructor_id) => Some(validate_incoming_seq_no(constructor_id, record.seqno)?),
             None => None,
         };
+        if let Some(constructor_id) = constructor_id {
+            validate_service_body(
+                &record.body,
+                constructor_id,
+                record.msg_id,
+                record.seqno,
+                record.session_id,
+            )?;
+        }
         let ack_now_ms = local_now_ms(local_now_unix_nanos)?;
 
-        // Follow the pinned receive order: a verified record observes the
-        // server clock before its window and replay are checked. Work on a
-        // clone so an invalid timestamp cannot partially update the owner.
+        // Follow the pinned receive order on clones: observe the server clock,
+        // check the synchronized window and replay, then update ACK state. No
+        // field is committed until every step succeeds, so a malformed body or
+        // a late replay/ACK error cannot partially mutate the owner.
         let mut next_time = self.server_time.clone();
         let server_time_changed = next_time.observe_message(record.msg_id, local_now_unix_nanos)?;
         let server_now = next_time.server_now(local_now_unix_nanos)?;
-        self.server_time = next_time;
-
+        let mut next_replay = self.replay.clone();
         let outcome = validate_received_record_at_nanos(
             record,
             self.session_id,
             server_now,
-            &mut self.replay,
+            &mut next_replay,
         )?;
+        let mut next_acks = self.acks.clone();
         let ack_update = match constructor_id {
-            Some(constructor_id) => self.acks.push_service(
+            Some(constructor_id) => next_acks.push_service(
                 self.session_id,
                 record.msg_id,
                 constructor_id,
                 record.seqno,
                 ack_now_ms,
             )?,
-            None => self
-                .acks
-                .push(self.session_id, record.msg_id, record.seqno, ack_now_ms)?,
+            None => next_acks.push(self.session_id, record.msg_id, record.seqno, ack_now_ms)?,
         };
         let acknowledge = service_ack.unwrap_or(outcome.acknowledge);
+        self.server_time = next_time;
+        self.replay = next_replay;
+        self.acks = next_acks;
         Ok(SessionReceive {
             replay: outcome.replay,
             acknowledge,
@@ -448,6 +462,8 @@ fn local_now_ms(local_now_unix_nanos: i64) -> Result<i64, SessionError> {
 mod tests {
     use super::*;
     use alloc::vec;
+    use alloc::vec::Vec;
+    use stg_tl::Writer;
 
     use crate::message_id::{NANOS_PER_SECOND, message_creation_nanos, message_type};
     use crate::mtproto::MSGS_ACK_CONSTRUCTOR_ID;
@@ -462,15 +478,31 @@ mod tests {
         SessionOwner::with_ack_config(42, server_time, 0, 2, 2_000)
     }
 
-    fn record(session_id: i64, msg_id: i64, seqno: i32) -> DecryptedRecord {
+    fn record_with_body(
+        session_id: i64,
+        msg_id: i64,
+        seqno: i32,
+        body: Vec<u8>,
+    ) -> DecryptedRecord {
         DecryptedRecord {
             salt: 1,
             session_id,
             msg_id,
             seqno,
-            body: vec![0x11; 4],
+            body,
             padding_len: 12,
         }
+    }
+
+    fn record(session_id: i64, msg_id: i64, seqno: i32) -> DecryptedRecord {
+        record_with_body(session_id, msg_id, seqno, vec![0x11; 4])
+    }
+
+    fn service_body(constructor_id: u32, fields: &[u8]) -> Result<Vec<u8>, ServiceError> {
+        let mut writer = Writer::new();
+        writer.write_u32(constructor_id)?;
+        writer.write_raw(fields)?;
+        Ok(writer.into_inner())
     }
 
     fn id_at(nanos: i64, kind: MessageType) -> Result<i64, SessionError> {
@@ -589,7 +621,16 @@ mod tests {
     {
         let mut owner = owner(ServerTime::with_seed(0))?;
         let first_id = id_at(LOCAL_NOW, MessageType::FromServer)?;
-        let created = record(42, first_id, 2);
+        let mut created_fields = Vec::new();
+        created_fields.extend_from_slice(&first_id.to_le_bytes());
+        created_fields.extend_from_slice(&1_i64.to_le_bytes());
+        created_fields.extend_from_slice(&2_i64.to_le_bytes());
+        let created = record_with_body(
+            42,
+            first_id,
+            2,
+            service_body(NEW_SESSION_CREATED_CONSTRUCTOR_ID, &created_fields)?,
+        );
         let created_result = owner.receive_service_record(
             &created,
             NEW_SESSION_CREATED_CONSTRUCTOR_ID,
@@ -604,7 +645,12 @@ mod tests {
 
         let ping_id =
             ServerMessageIdAllocator::new().next(LOCAL_NOW, 4, MessageType::FromServer)?;
-        let ping = record(42, ping_id, 1);
+        let ping = record_with_body(
+            42,
+            ping_id,
+            1,
+            service_body(PING_CONSTRUCTOR_ID, &7_i64.to_le_bytes())?,
+        );
         let ping_result = owner.receive_service_record(&ping, PING_CONSTRUCTOR_ID, LOCAL_NOW)?;
         assert!(!ping_result.acknowledge);
         assert_eq!(owner.pending_ack_len(), 0);
@@ -644,6 +690,77 @@ mod tests {
         let even_result = owner.receive_record(&even, LOCAL_NOW)?;
         assert!(!even_result.acknowledge);
         assert_eq!(owner.pending_ack_len(), 0);
+        Ok(())
+    }
+
+    #[test]
+    fn malformed_service_body_does_not_commit_receive_state() -> Result<(), SessionError> {
+        let msg_id = id_at(LOCAL_NOW, MessageType::FromServer)?;
+        let mut owner = owner(ServerTime::new())?;
+        let malformed = record_with_body(
+            42,
+            msg_id,
+            2,
+            service_body(NEW_SESSION_CREATED_CONSTRUCTOR_ID, &[])?,
+        );
+        assert!(matches!(
+            owner.receive_service_record(&malformed, NEW_SESSION_CREATED_CONSTRUCTOR_ID, LOCAL_NOW),
+            Err(SessionError::Service(_))
+        ));
+        assert_eq!(owner.replay_len(), 0);
+        assert_eq!(owner.pending_ack_len(), 0);
+        assert!(!owner.server_time().is_observed());
+
+        // The failed attempt did not consume the replay ID or observe the
+        // clock, so the same authenticated record can be retried with a valid
+        // body and then commits normally.
+        let mut fields = Vec::new();
+        fields.extend_from_slice(&msg_id.to_le_bytes());
+        fields.extend_from_slice(&1_i64.to_le_bytes());
+        fields.extend_from_slice(&2_i64.to_le_bytes());
+        let valid = record_with_body(
+            42,
+            msg_id,
+            2,
+            service_body(NEW_SESSION_CREATED_CONSTRUCTOR_ID, &fields)?,
+        );
+        let result =
+            owner.receive_service_record(&valid, NEW_SESSION_CREATED_CONSTRUCTOR_ID, LOCAL_NOW)?;
+        assert_eq!(result.replay, ReplayDecision::Accepted);
+        assert_eq!(owner.replay_len(), 1);
+        assert_eq!(owner.pending_ack_len(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn replay_failure_does_not_partially_commit_owner() -> Result<(), SessionError> {
+        let seconds = LOCAL_NOW / NANOS_PER_SECOND;
+        let high = (seconds as u64) << 32;
+        let mut owner = owner(ServerTime::with_seed(0))?;
+        // Keep 501 distinct IDs in the replay window. The oldest retained ID
+        // is therefore above the ID used by the rejected record below.
+        for index in 0..501_u64 {
+            let msg_id = (high | (1_001 + index * 2)) as i64;
+            owner.receive_record(&record(42, msg_id, 1), LOCAL_NOW)?;
+        }
+        let old = record(42, (high | 1) as i64, 1);
+        let before = (
+            owner.replay_len(),
+            owner.pending_ack_len(),
+            owner.server_time().offset(),
+        );
+        assert_eq!(
+            owner.receive_record(&old, LOCAL_NOW),
+            Err(SessionError::Record(RecordError::ReplayTooOld))
+        );
+        assert_eq!(
+            (
+                owner.replay_len(),
+                owner.pending_ack_len(),
+                owner.server_time().offset(),
+            ),
+            before
+        );
         Ok(())
     }
 

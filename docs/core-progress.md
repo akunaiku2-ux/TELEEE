@@ -508,3 +508,27 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
 - Live Test DC was not run and requires `STG_TEST_DC_ONLY=1` plus explicit authorization.
   Physical-device, R8/JNA release, GitHub Release, `core-wave1-ready`, and
   `core-ready-v1.0.0` claims remain unverified.
+
+## G1 service-body validation / atomic receive checkpoint — 2026-12-29
+
+- PR #47 increment menambahkan `rust/stg-wire/src/service_body.rs` dan menghubungkannya ke
+  `SessionOwner::receive_service_record`. Validator mencakup seluruh 27 constructor dalam
+  `CONSTRUCTOR_POLICIES`, pemeriksaan constructor/length/field/trailing bytes, batas vector,
+  dan reuse codec MTProto untuk container/gzip. Nested application `Object` tetap gate dispatch
+  caller; ini bukan klaim constructor-by-constructor end-to-end.
+- Receive sekarang menjalankan clock/window/replay/ACK pada clone `ServerTime`, `ReplayTracker`,
+  dan `AckBatcher`, lalu commit hanya setelah semua sukses. Behavior error yang sebelumnya dapat
+  menyimpan observasi clock diganti dengan atomic failure; urutan sukses dan kebijakan replay/time
+  tidak ditulis ulang. ADR-0033 addendum dan BAB 28.7 (`docs/self-review-g1-service-body.md`)
+  mencatat perubahan serta batas scope.
+- Test deterministik ditambahkan untuk body service valid/malformed, constructor mismatch,
+  trailing data, vector/future-salt, container/gzip, retry ID setelah body gagal, dan replay
+  `TooOld` tanpa partial state. Test service lama memakai body sesuai skema.
+- Formatter WASM dan `git diff --check` hanya static evidence. Tidak ada local native Rust
+  build/test, live Test DC, physical-device verification, tag, release, merge, G1-completion,
+  atau `core-wave1-ready` claim. Exact-head remote CI batch harus diverifikasi dan dicatat di
+  PR #47/Status Board #2 sebelum klaim CI PASS untuk SHA baru.
+- Masih terbuka: durable production pending-request/body storage dan encryption/key management,
+  session traits, `stg-net` connection/multiplexer/pool/migration/login/retry/proxy, Lab/probe/
+  core/FFI integration, deterministic mock-server end-to-end, dan independent physical-device/
+  live/release gates. Live Test DC memerlukan `STG_TEST_DC_ONLY=1` plus separate explicit approval.

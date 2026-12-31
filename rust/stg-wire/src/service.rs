@@ -24,7 +24,7 @@ use stg_tl::{Reader, TL_VECTOR_CONSTRUCTOR_ID, TlError, Writer};
 
 use crate::mtproto::{
     GZIP_PACKED_CONSTRUCTOR_ID, MSG_CONTAINER_CONSTRUCTOR_ID, MSG_COPY_CONSTRUCTOR_ID,
-    MSGS_ACK_CONSTRUCTOR_ID, RPC_RESULT_CONSTRUCTOR_ID,
+    MSGS_ACK_CONSTRUCTOR_ID, MtprotoError, RPC_RESULT_CONSTRUCTOR_ID,
 };
 
 pub const BAD_MSG_NOTIFICATION_CONSTRUCTOR_ID: u32 = 0xa7ef_f811;
@@ -77,6 +77,9 @@ pub enum ServiceError {
     InvalidConfiguration,
     RetryLimitExceeded,
     UnsupportedBadMessageCode(i32),
+    InvalidBody,
+    BodyTooLarge,
+    Protocol(MtprotoError),
 }
 
 impl fmt::Display for ServiceError {
@@ -112,6 +115,9 @@ impl fmt::Display for ServiceError {
             Self::UnsupportedBadMessageCode(code) => {
                 write!(f, "unsupported bad_msg_notification error code {code}")
             }
+            Self::InvalidBody => f.write_str("invalid or mismatched service body"),
+            Self::BodyTooLarge => f.write_str("service body exceeds its local limit"),
+            Self::Protocol(error) => write!(f, "service protocol error: {error}"),
         }
     }
 }
@@ -119,6 +125,12 @@ impl fmt::Display for ServiceError {
 impl From<TlError> for ServiceError {
     fn from(error: TlError) -> Self {
         Self::Tl(error)
+    }
+}
+
+impl From<MtprotoError> for ServiceError {
+    fn from(error: MtprotoError) -> Self {
+        Self::Protocol(error)
     }
 }
 
@@ -649,6 +661,7 @@ pub fn decode_msg_resend_req(input: &[u8]) -> Result<Vec<i64>, ServiceError> {
 /// A session-scoped ACK queue. A session change discards pending ACKs from the
 /// old session, including when the first message in the new session needs no
 /// ACK itself. Every returned batch carries its session ID.
+#[derive(Clone)]
 pub struct AckBatcher {
     session_id: i64,
     pending: Vec<i64>,

@@ -3,6 +3,9 @@
 **Status: PR #36 merged at `0fdc9ebdf30c7cca8ae5cffc2713eaf4444b9602`; recovery code head `83468b47c0a278896e43e6c654ed9aea78c4f0a9` has CI PASSED (core `53013005308`, FFI `53013005331`, APK `53013005304`). Documentation-only checkpoint follows. Not G1 complete, live-verified, physical-device verified, released, or `core-wave1-ready`.**
 
 Date: 2026-12-29 UTC. Branch: `arena/1214e927-teleee`.
+> Addendum 2026-12-29: the receive atomicity and caller-body-validation statements below are
+> historical. Current behavior and the replacement review are in
+> `docs/self-review-g1-service-body.md` and ADR-0033's service-body addendum.
 This review covers `rust/stg-wire/src/session.rs`, the metadata/nanosecond additions in
 `record.rs` and `message_id.rs`, the export, deterministic tests, ADR-0033, and progress
 notes. It is not a local Rust build, test run, or live Test DC result.
