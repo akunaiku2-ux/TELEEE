@@ -37,8 +37,9 @@ head berikutnya, dan build Android bukan uji perangkat fisik.
 
 `stg-wire` menambahkan direct dependency `base64 =0.22.1` tanpa default features
 (`alloc`) dan `hmac =0.13.0` tanpa default features (`zeroize`). Kedua paket sudah
-ada dalam `rust/Cargo.lock`; lock entry HMAC tetap memiliki dependency `digest`
-saja. Source tag `hmac-v0.13.0` commit `0236c8eb50098dd7f277a71ab89caaeb1e7314df`
+ada dalam `rust/Cargo.lock`; karena graph juga memuat `base64 0.23.1`, lock entry
+`stg-wire` menggunakan `base64 0.22.1`. Lock entry HMAC tetap memiliki dependency
+`digest` saja. Source tag `hmac-v0.13.0` commit `0236c8eb50098dd7f277a71ab89caaeb1e7314df`
 menunjukkan `zeroize = ["digest/zeroize"]`; fitur tersebut tidak menambah paket
 lock baru dan tidak menjamin temporary stack/register/compiler. `sha2/zeroize`
 sudah aktif dalam graph. Kedua dependency dipilih dengan default features dimatikan

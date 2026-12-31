@@ -220,7 +220,13 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
 - ADR-0030, `docs/mtproxy-faketls-vectors.md`, and
   `docs/self-review-g1-mtproxy-faketls.md` record the gotd/tdesktop distinction,
   independent synthetic fixtures, self-review, and remaining exclusions. A Python
-  independent static model passed; no local Rust test or new CI result is claimed.
+  independent static model passed; no local Rust compilation was performed.
+- **Code head `01cbfa2869b139c62928df4ea098c32e60486278` has CI PASSED:**
+  `ci-core` run `52955362609` (host fmt/clippy/tests, supply-chain, and no_std),
+  `ci-android-ffi` run `52955362615`, and `ci-android-apk` run `52955362638` are
+  all **SUCCESS**. Earlier `d57755f`/`c53c694` runs are repair history. The
+  following documentation-only `[skip ci]` checkpoint has no new CI result inferred
+  for its SHA; final documentation-head evidence is tracked in PR #28/Status Board #2.
 - No live Test DC, physical-device, release, G1-completion, or `core-wave1-ready`
   claim is made. Any future live probe still requires `STG_TEST_DC_ONLY=1` plus
   explicit authorization.

@@ -1,7 +1,8 @@
 # MTProxy/FakeTLS deterministic vectors
 
-Status: **synthetic fixtures and independent static model only; no live Test DC
-result and no local Rust test claim.** The secret/link examples come from the
+Status: **synthetic fixtures with an independent static model and remote Rust CI
+on code head `01cbfa2869b139c62928df4ea098c32e60486278`; no live Test DC result
+and no local Rust test claim.** The secret/link examples come from the
 pinned gotd `mtproxy/secret_test.go` and `examples/mtproxy-connect/main.go` at
 `fa000d40b71cadc554e5129ba2612ab11d46d9ea`. The ClientHello/ServerHello values
 below were generated independently with Python `hmac` and `hashlib.sha256` and
@@ -87,7 +88,11 @@ and excessive handshake records.
 
 ## Verification boundary
 
-The Python model passed as a static independent check. It is not a substitute for
-`cargo test`, `cargo clippy`, `cargo fmt --check`, no_std builds, Android FFI/APK
-builds, mock-server integration, or an explicitly authorized live Test DC probe.
-Those remain separate gates recorded in the follow-up PR and Status Board #2.
+The Python model passed as a static independent check. Remote code head
+`01cbfa2869b139c62928df4ea098c32e60486278` also passed `ci-core` run `52955362609`
+(host fmt/clippy/tests, supply-chain, and no_std), `ci-android-ffi` run
+`52955362615`, and `ci-android-apk` run `52955362638`; all three are **SUCCESS**.
+This is not a substitute for mock-server integration, physical-device verification,
+or an explicitly authorized live Test DC probe. Those remain separate gates
+recorded in the follow-up PR and Status Board #2. The documentation-only checkpoint
+uses `[skip ci]`; its own exact-head evidence is tracked externally.

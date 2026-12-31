@@ -1,6 +1,6 @@
 # ADR-0030: MTProxy link parsing dan FakeTLS primitives
 
-- Status: **READY — pure-Rust Sans-I/O source checkpoint; exact-head CI evidence is tracked in the follow-up PR and Status Board #2; not a complete FakeTLS handshake, live-verified, or G1 complete.**
+- Status: **CI PASSED pada code head `01cbfa2869b139c62928df4ea098c32e60486278` — pure-Rust Sans-I/O primitive checkpoint; not a complete FakeTLS handshake, live-verified, or G1 complete.**
 - Tanggal: 2026-12-29 UTC.
 - Scope: `stg-wire::mtproxy` dan `stg-wire::faketls` untuk parsing secret/link,
   bounded TLS record codec, ClientRandom digest/timestamp verification, dan
@@ -61,9 +61,10 @@ kompatibilitas live, atau otorisasi probe Test DC.
    maksimum 16 handshake record, ChangeCipherSpec, certificate Application record,
    HMAC atas `client_random || packet`, dan menolak trailing bytes.
 6. `hmac 0.13.0` dan `base64 0.22.1` sudah terdapat dalam lock graph. `stg-wire`
-   menambahkannya sebagai direct dependency tanpa paket baru. Fitur HMAC `zeroize`
-   meneruskan ke `digest/zeroize`; `sha2/zeroize` sudah aktif. Temporary stack,
-   register, atau salinan compiler tidak dijamin terhapus oleh fitur tersebut.
+   menambahkannya sebagai direct dependency tanpa paket baru. Karena graph juga
+   memuat `base64 0.23.1`, lock entry `stg-wire` menggunakan `base64 0.22.1`.
+   Fitur HMAC `zeroize` meneruskan ke `digest/zeroize`; `sha2/zeroize` sudah aktif.
+   Temporary stack, register, atau salinan compiler tidak dijamin terhapus oleh fitur tersebut.
 
 ## Batas dan kegagalan
 
@@ -95,10 +96,13 @@ kompatibilitas live, atau otorisasi probe Test DC.
   Model Python juga memverifikasi fixture ServerHello gotd `alexbers.hex` dan
   `mtgv2.hex`. Semua hasil model tersebut hanya pemeriksaan statis, bukan bukti
   Rust test atau live handshake.
-- Tidak ada Cargo/Rustc lokal yang dijalankan. Satu batch consolidated
-  `ci-core`, `ci-android-ffi`, dan `ci-android-apk` harus diverifikasi pada SHA
-  exact-head sebelum status `CI PASSED` digunakan; Run ID dicatat di PR dan
-  Status Board #2.
+- Tidak ada Cargo/Rustc lokal yang dijalankan. Code head
+  `01cbfa2869b139c62928df4ea098c32e60486278` telah diverifikasi melalui REST API:
+  `ci-core` run `52955362609` (host `163954902120`, supply-chain `163954901888`,
+  no_std `163954902382`), `ci-android-ffi` run `52955362615` (job
+  `163954903908`), dan `ci-android-apk` run `52955362638` (job `163954904755`)
+  semuanya **SUCCESS**. Head dokumentasi-only berikutnya menggunakan `[skip ci]`;
+  hasil exact-head-nya dicatat di PR #28 dan Status Board #2.
 - Increment ini belum mengimplementasikan ClientHello browser generation,
   FakeTLS socket handshake/nesting, DNS, CDN/candidate selection, auth-key/PFS/SRP,
   session/network integration, live Test DC, physical-device, release, G1

@@ -1,9 +1,10 @@
 # Self-review BAB 28: MTProxy parsing dan FakeTLS primitives
 
-Status: READY untuk pemeriksaan PR; **belum CI-verified dan bukan G1 completion**.
-Review dilakukan 2026-12-29 UTC terhadap source working tree. Tidak ada Cargo,
-Rustc, GitHub Actions, live Test DC, physical-device, atau release check yang
-klaim dijalankan dalam increment ini.
+Status: READY untuk PR; **code head `01cbfa2869b139c62928df4ea098c32e60486278`
+CI-verified, bukan G1 completion**. Review awal dilakukan 2026-12-29 UTC terhadap
+source working tree. Tidak ada Cargo/Rustc lokal, live Test DC, physical-device,
+or release check yang diklaim dijalankan; GitHub Actions digunakan untuk
+verifikasi remote yang dicatat di bawah.
 
 ## 1. Ruang lingkup dan gate
 
@@ -89,9 +90,14 @@ Perbedaan yang penting:
   record codec, payload 20.000 byte, batas tepat 65.535 byte dan penolakan 65.536
   byte, packet bound, HMAC vectors, tamper, wrong key, truncated, trailing, missing
   CCS, excessive records, dan unknown record type.
-- Rust tests **belum dijalankan**. Status CI baru dapat diklaim setelah satu
-  consolidated batch actual job pada commit exact-head diverifikasi melalui REST
-  API. Tidak ada Run ID baru yang diklaim dalam review ini.
+- Code head `01cbfa2869b139c62928df4ea098c32e60486278` telah diverifikasi melalui
+  REST API: `ci-core` run `52955362609` **SUCCESS** (host fmt/clippy/tests job
+  `163954902120`, supply-chain job `163954901888`, no_std job `163954902382`),
+  `ci-android-ffi` run `52955362615` **SUCCESS** (job `163954903908`), dan
+  `ci-android-apk` run `52955362638` **SUCCESS** (job `163954904755`). Host
+  `cargo test --workspace --locked` lulus pada run tersebut. Head dokumentasi-only
+  berikutnya menggunakan `[skip ci]`; hasil exact-head-nya dicatat di PR/Status
+  Board, bukan diasumsikan di review ini.
 - Synthetic vectors bukan handshake live. Test DC hanya jika `STG_TEST_DC_ONLY=1`
   dan explicit user authorization diberikan; keduanya belum dipenuhi.
 
@@ -106,8 +112,8 @@ Perbedaan yang penting:
    Import dan constructor diperbaiki sesuai tag source.
 5. Lockfile awal menambahkan `zeroize` ke paket HMAC; dikoreksi karena fitur itu
    meneruskan ke `digest/zeroize` dan Cargo.lock tetap memakai dependency `digest`.
-6. Client random dan timestamp memakai slice eksplisit (`&value[..]`) agar
-   perbandingan constant-time tidak bergantung pada trait slicing tambahan.
+6. Client random dan timestamp memakai slice untuk `ConstantTimeEq`; perbaikan
+   Clippy menghilangkan borrow berlebihan tanpa mengubah perbandingan constant-time.
 7. Output HMAC dikopikan ke array `[u8; 32]` tanpa asumsi konversi array crate.
 8. `Vec::drain` yang tidak dikonsumsi di test diganti dengan `drop(drain(...))`
    untuk menghindari warning/Clippy `-D warnings`; offset CCS diuji secara dinamis
@@ -116,6 +122,10 @@ Perbedaan yang penting:
    menggunakan `ConstantTimeEq` seperti pemeriksaan digest.
 10. Test trailing ClientHello awalnya memindahkan `record` lalu masih memakainya;
     sekarang memakai clone sehingga ownership test benar.
+11. Checkpoint CI pertama menemukan lock entry `base64` ambigu dan formatting;
+    entry dikoreksi ke `base64 0.22.1`, source diformat, dan tiga lint borrowing
+    diperbaiki. Batch final di atas adalah bukti code head, bukan klaim untuk head
+    dokumentasi-only.
 
 ## 6. Risiko sisa dan follow-up
 
@@ -125,10 +135,11 @@ Perbedaan yang penting:
   atau diverifikasi, meskipun caller source relevan sudah dibaca.
 - Zeroizing tidak menjamin semua temporary stack/register/compiler atau salinan
   di dalam dependency; batas ini dicatat, bukan diklaim hilang.
-- Tidak ada test no_std, Android FFI/APK, mock server, atau live handshake dalam
-  increment source ini. Setiap gate tersebut tetap harus dibuktikan terpisah.
+- Build no_std dan Android FFI/APK telah diverifikasi pada code head di atas;
+  ini bukan mock server, physical-device test, atau live handshake. Gate tersebut
+  tetap dibuktikan terpisah.
 - Keputusan berikutnya hanya satu increment; approval merge tidak otomatis dan
   approval PR #26 sebelumnya sudah consumed.
 
-Keputusan reviewer: **READY untuk PR review/CI checkpoint**, bukan
+Keputusan reviewer: **READY untuk PR review; code-head CI PASSED**, bukan
 `G1 complete`, bukan live-verified, dan bukan release-ready.
