@@ -1,8 +1,8 @@
 # ADR-0031: FakeTLS Sans-I/O transport dan nested Obfuscated2
 
-- Status: **CI PASSED pada code head `ef3c67c5a7cd146585cfdd75854102f6a2f20b99`; documentation-only checkpoint uses `[skip ci]`. Not live-verified, not a complete browser-compatible transport, and not G1 complete.**
+- Status: **CI PASSED pada code head `80f31f6561c654d04ebd90dcc990764f44228199` untuk increment asli + streaming ServerHello reader (core `52973537523`, FFI `52973541273`, APK `52973544958`). Not live-verified, not a complete browser-compatible transport, and not G1 complete.**
 - Tanggal: 2026-12-29 UTC.
-- Scope: `stg-wire::faketls_transport` sebagai increment Sans-I/O berikutnya setelah ADR-0028/0030. Modul ini tidak membuka socket, melakukan DNS, atau menghubungi Test DC.
+- Scope: `stg-wire::faketls_transport` sebagai increment Sans-I/O berikutnya setelah ADR-0028/0030. Modul ini tidak membuka socket, melakukan DNS, atau menghubungi Test DC. Addendum streaming reader di bawah hanya merakit packet; socket/DNS tetap belum diimplementasikan.
 
 ## Konteks dan sumber primer
 
@@ -65,9 +65,11 @@ verification; profil browser produksi tetap merupakan gate terpisah.
   `FakeTlsHandshake` dan `FakeTlsTransport` mempunyai `Debug` yang meredact.
   Output wire/plaintext yang dikembalikan ke caller tetap menjadi tanggung jawab
   caller untuk zeroization jika berisi material sensitif.
-- ServerHello verifier memerlukan packet lengkap dalam satu input bounded; socket
-  fragmentation untuk handshake belum diimplementasikan. Payload records memang
-  mendukung fragmentasi dan beberapa record melalui feed/drain berulang.
+- ServerHello verifier memerlukan packet lengkap bounded. `FakeTlsServerHelloReader`
+  pada addendum streaming merakit fragment record dan menjaga suffix setelah packet;
+  socket fragmentation untuk handshake dan socket/DNS I/O belum diimplementasikan.
+  Payload records memang mendukung fragmentasi dan beberapa record melalui feed/drain
+  berulang.
 - Error handshake mengonsumsi `FakeTlsHandshake`; error pada transport menandai
   state `failed` dan menolak operasi berikutnya dengan `Failed`. Tidak ada
   fallback ke Obfuscated2 langsung, plaintext, atau koneksi tanpa obfuscation.
@@ -110,3 +112,25 @@ deterministic server replay/ACK integration, physical-device verification, live
 Test DC, release, G1 completion, dan `core-wave1-ready` tetap terbuka. Live Test
 DC memerlukan `STG_TEST_DC_ONLY=1` plus explicit approval. Tidak ada merge PR
 baru tanpa explicit **Continue**.
+
+## Addendum — streaming ServerHello reassembly (2026-12-29)
+
+`FakeTlsServerHelloReader` menambahkan reassembly bounded untuk packet ServerHello
+sebelum verifier/HMAC. `feed` mengembalikan consumed-count relative kepada input
+panggilan itu; suffix setelah Application record tidak dikonsumsi dan tetap milik
+caller. `next_packet` mengembalikan packet lengkap atau `false` saat input belum
+cukup. Buffer memakai `MAX_SERVER_HELLO_PACKET_BYTES`, checked arithmetic, dan
+poisoning setelah structural/allocation/bound error. Packet yang telah lengkap tetap
+harus diverifikasi oleh `FakeTlsHandshake::complete`; reader tidak melakukan HMAC
+atau membuka socket.
+
+Tes source mencakup fragmentasi satu byte, prefix parsial + chunk koalesen,
+preservation suffix, invalid initial record, dan poisoning. Formatter WASM,
+`git diff --check`, dan model Python independen adalah static checks. Exact-head
+Rust CI untuk `80f31f6561c654d04ebd90dcc990764f44228199` adalah SUCCESS:
+`ci-core` `52973537523`, `ci-android-ffi` `52973541273`, dan `ci-android-apk`
+`52973544958`. Annotation APK mempunyai entry `failure` untuk `CI-EVIDENCE` walau
+test/lint/ASM dan job agregat SUCCESS; caveat ini tidak dianggap clean evidence
+review. Browser-compatible ClientHello,
+socket/DNS, auth-key/PFS/SRP, session/network integration, ACK/retransmit,
+physical-device, live Test DC, release, dan G1 completion tetap terbuka.
