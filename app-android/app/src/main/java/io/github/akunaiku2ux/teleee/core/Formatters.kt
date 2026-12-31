@@ -23,35 +23,6 @@ object Formatters {
         }
     }
 
-    /** "mm:ss" or "h:mm:ss" for media/transfer durations. */
-    fun formatDurationMs(ms: Long): String {
-        if (ms <= 0L) return "0:00"
-        val totalSeconds = ms / 1_000L
-        val hours = totalSeconds / 3_600L
-        val minutes = (totalSeconds % 3_600L) / 60L
-        val seconds = totalSeconds % 60L
-        return if (hours > 0L) {
-            String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
-        } else {
-            String.format(Locale.US, "%d:%02d", minutes, seconds)
-        }
-    }
-
-    /**
-     * Middle truncation that keeps the file extension visible (BAB 6.3).
-     * Example: middleTruncate("very-long-report-final.pdf", 12) -> "very…t.pdf"-style head/tail.
-     */
-    fun middleTruncate(name: String, maxChars: Int): String {
-        if (maxChars < 4 || name.length <= maxChars) return name
-        val ext = name.substringAfterLast('.', missingDelimiterValue = "")
-        val suffix = if (ext.isEmpty()) "" else ".$ext"
-        val budget = maxChars - suffix.length - 1 // one ellipsis char
-        if (budget < 2) return name.take(maxChars)
-        val head = budget * 2 / 3
-        val tail = budget - head
-        val body = name.removeSuffix(suffix)
-        return body.take(head) + "…" + body.takeLast(tail) + suffix
-    }
 }
 
 object Validators {
