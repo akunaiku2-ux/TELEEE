@@ -103,10 +103,7 @@ impl SessionStore for LabSessionStore {
         // The guard zeroizes this copy on every error path before it is stored.
         let encrypted = Zeroizing::new(bytes);
         let mut entries = self.lock()?;
-        if let Some(index) = entries
-            .iter()
-            .position(|entry| entry.scope == *scope)
-        {
+        if let Some(index) = entries.iter().position(|entry| entry.scope == *scope) {
             let previous = core::mem::replace(&mut entries[index].encrypted, encrypted);
             drop(previous);
             return Ok(());
@@ -124,10 +121,7 @@ impl SessionStore for LabSessionStore {
 
     fn delete_session(&self, scope: &AccountScope) -> Result<(), StoreError> {
         let mut entries = self.lock()?;
-        let Some(index) = entries
-            .iter()
-            .position(|entry| entry.scope == *scope)
-        else {
+        let Some(index) = entries.iter().position(|entry| entry.scope == *scope) else {
             return Err(StoreError::NotFound);
         };
         let entry = entries.remove(index);
@@ -160,9 +154,7 @@ mod tests {
         store.save_session(&first, &input)?;
         input[0] = 9;
 
-        let mut loaded = store
-            .load_session(&first)?
-            .ok_or(StoreError::NotFound)?;
+        let mut loaded = store.load_session(&first)?.ok_or(StoreError::NotFound)?;
         assert_eq!(loaded, vec![1, 2, 3, 4]);
         loaded[0] = 9;
         assert_eq!(store.load_session(&first)?, Some(vec![1, 2, 3, 4]));
