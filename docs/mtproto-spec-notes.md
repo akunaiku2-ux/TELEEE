@@ -115,11 +115,21 @@ budget satu attempt konservatif untuk aksi resend (termasuk kode 64) dan menolak
 aksi reset/new-session sampai ownership session diselesaikan. `bad_server_salt`
 hanya merencanakan update+resend bila `was_sent_recently=true`; aturan resmi dan
 `wasSent` tdesktop mendukung guard ini. gotd yang menyimpan salt tanpa
-pencocokan tetap dicatat sebagai divergensi yang sengaja tidak diadopsi. Mapping
-kode 16/17 mengikuti master prompt, sedangkan `failSession` gotd untuk kode 17
-tetap memerlukan uji integrasi. Tidak ada live-DC, physical-device, release, atau
-wave-ready yang diklaim. Code head `fcbf49d…` memiliki tiga run exact-head
-**SUCCESS**; commit dokumentasi-only berikutnya tidak memiliki hasil CI baru.
+pencocokan tetap dicatat sebagai divergensi yang sengaja tidak diadopsi.
+
+Addendum recovery memperbaiki mapping code 17: code 16 tetap
+`SynchronizeTimeAndResend`, sedangkan code 17 menjadi `SynchronizeTimeAndNewSession`
+dan ditolak oleh `ResendBudget::for_bad_message`. Varian ini mempertahankan kedua
+persyaratan: sinkronisasi offset sesuai master prompt dan replacement sesi sesuai
+gotd. Sumber gotd pin `fa000d40…` (`handle_bad_msg.go`)
+menunjukkan clock code 17 direset dari notification's own server `msg_id`, bukan
+`bad_msg_id`, lalu `failSession()` dipanggil; `session.go` mensyaratkan pending
+request dikirim ulang pada connection/sesi baru. `SessionOwner::replace_with_new_session`
+menyediakan boundary eksplisit dengan reconciliasi caller dan session ID baru;
+helper code-17 menggabungkan reset clock pada clone dengan replacement atomic. Ini
+bukan resend otomatis atau bukti integrasi live. Tidak ada live-DC, physical-device,
+release, atau wave-ready yang diklaim. Code head `fcbf49d…` memiliki tiga run
+exact-head **SUCCESS**; commit dokumentasi-only berikutnya tidak memiliki hasil CI baru.
 
 ## Transport framing G1 (draft)
 

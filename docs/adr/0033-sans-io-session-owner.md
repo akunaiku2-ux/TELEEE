@@ -1,6 +1,6 @@
 # ADR-0033: Sans-I/O session owner
 
-- Status: **G1 CODE CHECKPOINT — CI PASSED on repair code head `cf47ce549c5eed061dfdd85527a2484735f2fc60` (core `52980686891`, FFI `52980690266`, APK `52980759993`). Documentation-only `[skip ci]` checkpoint follows; not live-verified, not G1 complete, and not released.**
+- Status: **G1 CODE CHECKPOINT — PR #36 was merged at `0fdc9ebdf30c7cca8ae5cffc2713eaf4444b9602`. Recovery code head `83468b47c0a278896e43e6c654ed9aea78c4f0a9` has CI PASSED (core `53013005308`, FFI `53013005331`, APK `53013005304`). Documentation-only checkpoint follows; not live-verified, not G1 complete, and not released.**
 - Tanggal: 2026-12-29 UTC.
 - Scope: `rust/stg-wire/src/session.rs`, the small metadata/nanosecond receive additions in `record.rs` and `message_id.rs`, the `session` export, and deterministic tests. No `stg-lab`, `stg-net`, `stg-probe`, `stg-core`, `stg-ffi`, workflow, schema, dependency, or lockfile change is included.
 
@@ -27,7 +27,7 @@ Gotd adalah referensi perilaku, bukan wrapper Telegram, bukti live, atau otorisa
 
 ## Ownership, kegagalan, dan batas sesi
 
-- Owner adalah satu sesi. Tidak ada reset implisit, pengosongan replay/ACK, atau reset allocator untuk bypass monotonicitas. New session memerlukan reconciliasi pending request oleh caller dan owner baru; reset/new-session bad-message dan retransmit belum diotomatisasi.
+- Owner adalah satu sesi. Tidak ada reset implisit, pengosongan replay/ACK, atau reset allocator untuk bypass monotonicitas. New session memerlukan reconciliasi pending request oleh caller dan owner baru atau `replace_with_new_session` yang eksplisit; reset/new-session bad-message end-to-end dan retransmit belum diotomatisasi.
 - Metadata error tidak mengubah clock, replay, atau ACK. Outgoing allocation error tidak mengubah counter client. Clock observation mengikuti urutan referensi sebelum window/replay; error pada primitive replay/ACK tidak memberikan dispatch authorization.
 - `SessionOwner` tidak berbagi `ServerTime` secara otomatis antar-koneksi. Sharing clock lintas koneksi, migrasi session, pending-request reconciliation, body dispatch, dan integrasi transport tetap gate integrasi.
 - Body constructor tidak didekode oleh owner. `receive_service_record` hanya mengkomposisikan metadata dan ACK policy; caller wajib memvalidasi body sebelum dispatch. Ini bukan klaim unknown-constructor handling end-to-end.
@@ -43,4 +43,29 @@ Repair code head `cf47ce549c5eed061dfdd85527a2484735f2fc60` mempunyai batch exac
 
 ## Gerbang yang tetap terbuka
 
-Browser/socket/DNS transport, auth-key/PFS/SRP, constructor/body dispatch end-to-end, retransmit dan session reset/reconciliation, deterministic mock-server end-to-end, Lab/probe/core/FFI integration, physical-device/release gates, dan live Test DC tetap terbuka sesuai Issue #9. Live Test DC memerlukan `STG_TEST_DC_ONLY=1` plus separate explicit approval. PR/merge aktif-session memerlukan explicit **Continue**.
+Browser/socket/DNS transport, auth-key/PFS/SRP, constructor/body dispatch end-to-end, retransmit dan reconciliasi pending request end-to-end, deterministic mock-server end-to-end, Lab/probe/core/FFI integration, physical-device/release gates, dan live Test DC tetap terbuka sesuai Issue #9. Primitive replacement session pada addendum ini tidak mengklaim reconciliasi atau resend end-to-end. Live Test DC memerlukan `STG_TEST_DC_ONLY=1` plus separate explicit approval. PR/merge aktif-session memerlukan explicit **Continue**.
+
+## Addendum — code 17 dan replacement session eksplisit
+
+Referensi primer tambahan yang dibaca langsung pada pin gotd yang sama:
+
+- `mtproto/handle_bad_msg.go`: untuk code 17, clock direset dari **notification's own server `msg_id`**, bukan `bad_msg_id`; kemudian `failSession()` dipanggil. Code 16 adalah jalur koreksi waktu/resend, bukan alasan untuk mempertahankan sesi code 17.
+- `mtproto/session.go`: `failSession` membuat msg_id yang telah dikirim pada sesi lama tidak dapat dipakai lagi; pending request dikirim ulang pada connection/sesi baru. `resetSession` membedakan reset sesi dengan pengosongan state session-bound secara eksplisit.
+
+Implikasi API pada increment ini:
+
+1. `plan_bad_message` memetakan code 16 ke `SynchronizeTimeAndResend`, tetapi code 17 ke `SynchronizeTimeAndNewSession`. Varian tersebut mempertahankan persyaratan master prompt untuk sinkronisasi offset sekaligus kewajiban gotd untuk mengganti sesi. Code 17 tidak mendapatkan `ResendBudget`; caller harus mereconciliasi pending request dan mengganti connection/sesi, bukan mengulang dengan counter lama.
+2. `SessionOwner::replace_with_new_session` menerima session ID baru yang nonzero dan berbeda, `ServerTime` baru, waktu ACK, dan boolean `pending_requests_reconciled`. Boolean adalah input caller yang dipercayai; method tidak memiliki queue pending request dan tidak mengklaim reconciliasi nyata.
+3. Replacement dibangun terlebih dahulu lalu diassign. Jika reconciliasi belum dikonfirmasi, ID sama/nol, atau konstruksi gagal, owner lama dan seluruh state tetap utuh. Pada keberhasilan, allocator, replay, ACK, dan seq_no session-bound direset hanya pada boundary session baru; konfigurasi ACK count/time dipertahankan.
+4. `replace_with_new_session_after_bad_message` menerima hanya aksi code 17. Ia menyalin `ServerTime`, memanggil `reset_message(notification_msg_id, local_now)` dengan ID server notifikasi—bukan `bad_msg_id`—lalu memanggil replacement eksplisit. Clock dan session state lama tetap utuh pada semua error; socket disconnect, reset otomatis, dan resend tidak dilakukan.
+5. Test deterministik mencakup code 17 tanpa resend budget, penolakan replacement tanpa reconciliasi/ID sama/nol/konfigurasi invalid, atomicity state lama, reset clock dari notification ID, reset state pada session baru, fresh allocation, dan preservasi threshold ACK custom.
+
+Recovery code head `83468b47c0a278896e43e6c654ed9aea78c4f0a9` mempunyai batch exact-head **SUCCESS**:
+
+| workflow | run | result |
+| :--- | ---: | :--- |
+| `ci-core` | `53013005308` | SUCCESS (host `164147281089`, supply-chain `164147281746`, no_std `164147281429`) |
+| `ci-android-ffi` | `53013005331` | SUCCESS (job `164147266727`) |
+| `ci-android-apk` | `53013005304` | SUCCESS (job `164147272910`; annotation `CI-EVIDENCE` caveat tetap dicatat) |
+
+Hasil PR #36 dan post-merge `0fdc9eb…` tetap evidence untuk head sebelumnya. Checkpoint dokumentasi-only berikutnya tidak mewarisi hasil tersebut untuk SHA-nya; evidence head dokumentasi final dicatat di PR/Status Board. Tidak ada live Test DC, physical-device, release, G1 completion, atau `core-wave1-ready` claim.

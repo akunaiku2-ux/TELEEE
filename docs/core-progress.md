@@ -342,10 +342,38 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   APK dispatch/cancel tidak dipakai sebagai evidence. Checkpoint dokumentasi-only berikutnya
   tidak mewarisi hasil tersebut untuk SHA-nya; evidence head dokumentasi final dicatat di
   PR #36/Status Board #2. Browser/socket/DNS transport,
-  auth-key/PFS/SRP, retransmit/reset/reconciliation, end-to-end mock/body dispatch,
+  auth-key/PFS/SRP, retransmit dan reconciliasi end-to-end, end-to-end mock/body dispatch,
   Lab/probe/core/FFI integration, physical-device/release, dan live Test DC tetap terbuka.
   Live Test DC memerlukan `STG_TEST_DC_ONLY=1` plus explicit approval. Merge aktif-session
   memerlukan explicit **Continue**.
+
+### G1 bad-message recovery and explicit session replacement — source checkpoint
+
+- PR #36 telah **MERGED** di `0fdc9ebdf30c7cca8ae5cffc2713eaf4444b9602`. Post-merge
+  `main` CI **SUCCESS**: core `53012178163` (host `164144460031`, supply-chain
+  `164144459740`, no_std `164144460127`), FFI `53012178389` (job `164144459790`),
+  APK `53012178142` (job `164144459383`; annotation `CI-EVIDENCE` caveat tetap dicatat).
+- Increment recovery berikutnya mengoreksi code 17 dari mapping resend menjadi
+  `SynchronizeTimeAndNewSession`, sesuai master prompt maupun gotd
+  `handle_bad_msg.go`/`session.go`: clock harus memakai notification's own server
+  `msg_id`, sesi lama diganti, dan pending request perlu direconciliasi oleh caller.
+  Code 17 tidak mendapatkan `ResendBudget`.
+- `SessionOwner::replace_with_new_session` menambahkan boundary eksplisit dengan
+  reconciliasi caller, session ID nonzero/beda, konstruksi atomic, dan preservasi
+  konfigurasi ACK. Helper code-17 juga me-reset clock dari notification server
+  `msg_id` pada clone sebelum replacement; semua error meninggalkan owner lama utuh.
+  Test deterministik mencakup atomic failure, clock correction, fresh allocation,
+  serta threshold ACK custom. Ini bukan resend otomatis atau reconciliasi end-to-end.
+- Code recovery head `83468b47c0a278896e43e6c654ed9aea78c4f0a9` mempunyai batch exact-head
+  **SUCCESS**: core `53013005308` (host `164147281089`, supply-chain `164147281746`,
+  no_std `164147281429`), FFI `53013005331` (job `164147266727`), APK `53013005304`
+  (job `164147272910`; caveat annotation `CI-EVIDENCE` tetap dicatat). Checkpoint
+  dokumentasi-only berikutnya tidak mewarisi hasil tersebut untuk SHA-nya; evidence
+  head dokumentasi final dicatat di PR/Status Board. ADR-0033 addendum dan BAB 28.6
+  mencatat review serta batas scope. Browser/socket/DNS, auth-key/PFS/SRP, body dispatch,
+  transport/session integration, Lab/probe/core/FFI, physical-device/release, dan live
+  Test DC tetap terbuka. Live Test DC memerlukan `STG_TEST_DC_ONLY=1` plus separate
+  explicit approval.
 
 ## G2 — Storage, PQC, cloud drive, and synchronization
 

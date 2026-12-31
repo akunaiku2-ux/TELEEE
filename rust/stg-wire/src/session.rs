@@ -27,8 +27,9 @@ use crate::record::{
     validate_received_record_metadata,
 };
 use crate::service::{
-    AckBatch, AckBatchUpdate, AckBatcher, DEFAULT_ACK_BATCH_SIZE, DEFAULT_ACK_FLUSH_MS,
-    MessageIdAllocator, OutgoingSeqNo, ServiceError, validate_incoming_seq_no,
+    AckBatch, AckBatchUpdate, AckBatcher, BadMessageAction, BadMsgNotification,
+    DEFAULT_ACK_BATCH_SIZE, DEFAULT_ACK_FLUSH_MS, MessageIdAllocator, OutgoingSeqNo, ServiceError,
+    plan_bad_message, validate_incoming_seq_no,
 };
 
 const NANOS_PER_MILLISECOND: i64 = 1_000_000;
@@ -39,6 +40,7 @@ pub enum SessionError {
     Service(ServiceError),
     Clock(MessageIdError),
     InvalidConfiguration,
+    PendingRequestsUnresolved,
 }
 
 impl fmt::Display for SessionError {
@@ -48,6 +50,9 @@ impl fmt::Display for SessionError {
             Self::Service(error) => write!(f, "session service error: {error}"),
             Self::Clock(error) => write!(f, "session clock error: {error}"),
             Self::InvalidConfiguration => f.write_str("invalid session owner configuration"),
+            Self::PendingRequestsUnresolved => {
+                f.write_str("pending requests must be reconciled before replacing the session")
+            }
         }
     }
 }
@@ -106,8 +111,9 @@ enum ClientAllocation {
 /// State belonging to one MTProto session.
 ///
 /// The type is intentionally a single-session owner. Starting a genuinely new
-/// session requires caller reconciliation and a new owner; this increment does
-/// not reset counters or discard pending state implicitly. Client allocation
+/// session requires caller reconciliation and an explicit replacement through
+/// `replace_with_new_session`; counters and pending state are never reset
+/// implicitly. Client allocation
 /// uses the synchronized server clock, matching the pinned gotd default ID
 /// source. The server allocator is exposed for deterministic mock-server tests
 /// and must not be used to emit server IDs from a real client.
@@ -119,6 +125,8 @@ pub struct SessionOwner {
     server_time: ServerTime,
     replay: ReplayTracker,
     acks: AckBatcher,
+    ack_batch_size: usize,
+    ack_flush_interval_ms: i64,
 }
 
 impl SessionOwner {
@@ -157,7 +165,72 @@ impl SessionOwner {
             server_time,
             replay,
             acks,
+            ack_batch_size: batch_size,
+            ack_flush_interval_ms: flush_interval_ms,
         })
+    }
+
+    /// Replaces this owner at an explicit new-session boundary.
+    ///
+    /// The caller must first reconcile every pending request and replace the
+    /// connection as required by the bad-message policy. This method performs
+    /// no I/O and does not automatically resend anything. A nonzero, different
+    /// session ID is required so this cannot be used to bypass monotonic state
+    /// by resetting the same session. The replacement is constructed before it
+    /// is assigned; on every error the old owner and its state remain intact.
+    /// ACK count/time configuration is preserved for the new session.
+    pub fn replace_with_new_session(
+        &mut self,
+        new_session_id: i64,
+        server_time: ServerTime,
+        ack_now_unix_ms: i64,
+        pending_requests_reconciled: bool,
+    ) -> Result<(), SessionError> {
+        if !pending_requests_reconciled {
+            return Err(SessionError::PendingRequestsUnresolved);
+        }
+        if new_session_id == 0 || new_session_id == self.session_id {
+            return Err(SessionError::InvalidConfiguration);
+        }
+        let replacement = Self::with_ack_config(
+            new_session_id,
+            server_time,
+            ack_now_unix_ms,
+            self.ack_batch_size,
+            self.ack_flush_interval_ms,
+        )?;
+        *self = replacement;
+        Ok(())
+    }
+
+    /// Applies the code-17 recovery boundary without performing I/O.
+    ///
+    /// The notification's own server `msg_id`, not `bad_msg_id`, is used to
+    /// correct the clock on a clone. The corrected clock is installed only when
+    /// the explicit new-session replacement also succeeds. Other bad-message
+    /// codes, invalid notification IDs, and failed reconciliation leave this
+    /// owner unchanged. Pending requests still require caller reconciliation;
+    /// no connection replacement or resend is performed here.
+    pub fn replace_with_new_session_after_bad_message(
+        &mut self,
+        notification: &BadMsgNotification,
+        notification_msg_id: i64,
+        new_session_id: i64,
+        local_now_unix_nanos: i64,
+        pending_requests_reconciled: bool,
+    ) -> Result<(), SessionError> {
+        if plan_bad_message(notification)? != BadMessageAction::SynchronizeTimeAndNewSession {
+            return Err(SessionError::InvalidConfiguration);
+        }
+        let ack_now_unix_ms = local_now_ms(local_now_unix_nanos)?;
+        let mut server_time = self.server_time.clone();
+        server_time.reset_message(notification_msg_id, local_now_unix_nanos)?;
+        self.replace_with_new_session(
+            new_session_id,
+            server_time,
+            ack_now_unix_ms,
+            pending_requests_reconciled,
+        )
     }
 
     pub const fn session_id(&self) -> i64 {
@@ -671,6 +744,142 @@ mod tests {
                 .receive_record(&record(42, reordered, 1), LOCAL_NOW)?
                 .replay,
             ReplayDecision::Duplicate
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn explicit_session_replacement_is_reconciled_and_atomic() -> Result<(), SessionError> {
+        let msg_id = id_at(LOCAL_NOW, MessageType::FromServer)?;
+        let mut owner = owner(ServerTime::with_seed(0))?;
+        owner.receive_record(&record(42, msg_id, 1), LOCAL_NOW)?;
+        owner.allocate_api_rpc(LOCAL_NOW, 0)?;
+        let before = (
+            owner.session_id(),
+            owner.client_msg_id_last(),
+            owner.content_message_count(),
+            owner.replay_len(),
+            owner.pending_ack_len(),
+        );
+
+        assert_eq!(
+            owner.replace_with_new_session(43, ServerTime::with_seed(0), 0, false),
+            Err(SessionError::PendingRequestsUnresolved)
+        );
+        assert_eq!(
+            owner.replace_with_new_session(42, ServerTime::with_seed(0), 0, true),
+            Err(SessionError::InvalidConfiguration)
+        );
+        assert_eq!(
+            owner.replace_with_new_session(0, ServerTime::with_seed(0), 0, true),
+            Err(SessionError::InvalidConfiguration)
+        );
+        assert_eq!(
+            owner.replace_with_new_session(43, ServerTime::with_seed(0), -1, true),
+            Err(SessionError::InvalidConfiguration)
+        );
+        assert_eq!(
+            (
+                owner.session_id(),
+                owner.client_msg_id_last(),
+                owner.content_message_count(),
+                owner.replay_len(),
+                owner.pending_ack_len(),
+            ),
+            before
+        );
+
+        owner.replace_with_new_session(43, ServerTime::with_seed(0), 0, true)?;
+        assert_eq!(owner.session_id(), 43);
+        assert_eq!(owner.client_msg_id_last(), 0);
+        assert_eq!(owner.content_message_count(), 0);
+        assert_eq!(owner.replay_len(), 0);
+        assert_eq!(owner.pending_ack_len(), 0);
+        let fresh = owner.allocate_api_rpc(LOCAL_NOW, 0)?;
+        assert_eq!(fresh.session_id, 43);
+        assert_eq!(fresh.seqno, 1);
+
+        // The replacement retains the custom count threshold of two rather
+        // than silently reverting to the default ACK configuration.
+        let second_id =
+            ServerMessageIdAllocator::new().next(LOCAL_NOW, 4, MessageType::FromServer)?;
+        owner.receive_record(&record(43, msg_id, 1), LOCAL_NOW)?;
+        let second = owner.receive_record(&record(43, second_id, 1), LOCAL_NOW)?;
+        assert!(second.ack_update.batch.is_some());
+        Ok(())
+    }
+
+    #[test]
+    fn code_17_replacement_resets_clock_and_preserves_old_state_on_failure()
+    -> Result<(), SessionError> {
+        let old_msg_id = id_at(LOCAL_NOW, MessageType::FromServer)?;
+        let notification_msg_id =
+            id_at(LOCAL_NOW - 10 * NANOS_PER_SECOND, MessageType::FromServer)?;
+        let notification = BadMsgNotification::new(4, 1, 17)?;
+        let mut owner = owner(ServerTime::with_seed(0))?;
+        owner.receive_record(&record(42, old_msg_id, 1), LOCAL_NOW)?;
+        let before = (
+            owner.session_id(),
+            owner.replay_len(),
+            owner.pending_ack_len(),
+            owner.server_time().offset(),
+        );
+
+        assert_eq!(
+            owner.replace_with_new_session_after_bad_message(
+                &notification,
+                notification_msg_id,
+                43,
+                LOCAL_NOW,
+                false,
+            ),
+            Err(SessionError::PendingRequestsUnresolved)
+        );
+        let wrong_code = BadMsgNotification::new(4, 1, 16)?;
+        assert_eq!(
+            owner.replace_with_new_session_after_bad_message(
+                &wrong_code,
+                notification_msg_id,
+                43,
+                LOCAL_NOW,
+                true,
+            ),
+            Err(SessionError::InvalidConfiguration)
+        );
+        let client_id = ((LOCAL_NOW / NANOS_PER_SECOND) << 32) | 4;
+        assert_eq!(
+            owner.replace_with_new_session_after_bad_message(
+                &notification,
+                client_id,
+                43,
+                LOCAL_NOW,
+                true,
+            ),
+            Err(SessionError::Clock(MessageIdError::InvalidMessageType))
+        );
+        assert_eq!(
+            (
+                owner.session_id(),
+                owner.replay_len(),
+                owner.pending_ack_len(),
+                owner.server_time().offset(),
+            ),
+            before
+        );
+
+        owner.replace_with_new_session_after_bad_message(
+            &notification,
+            notification_msg_id,
+            43,
+            LOCAL_NOW,
+            true,
+        )?;
+        assert_eq!(owner.session_id(), 43);
+        assert_eq!(owner.replay_len(), 0);
+        assert_eq!(owner.pending_ack_len(), 0);
+        assert_eq!(
+            owner.server_time().server_now(LOCAL_NOW)?,
+            message_creation_nanos(notification_msg_id)?
         );
         Ok(())
     }

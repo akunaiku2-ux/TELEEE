@@ -1,6 +1,6 @@
 # Self-review BAB 28 — Sans-I/O session owner (non-live)
 
-**Status: static review complete; CI PASSED on repair code head `cf47ce549c5eed061dfdd85527a2484735f2fc60`. Documentation-only checkpoint follows. Not G1 complete, live-verified, physical-device verified, released, or `core-wave1-ready`.**
+**Status: PR #36 merged at `0fdc9ebdf30c7cca8ae5cffc2713eaf4444b9602`; recovery code head `83468b47c0a278896e43e6c654ed9aea78c4f0a9` has CI PASSED (core `53013005308`, FFI `53013005331`, APK `53013005304`). Documentation-only checkpoint follows. Not G1 complete, live-verified, physical-device verified, released, or `core-wave1-ready`.**
 
 Date: 2026-12-29 UTC. Branch: `arena/1214e927-teleee`.
 This review covers `rust/stg-wire/src/session.rs`, the metadata/nanosecond additions in
@@ -37,8 +37,9 @@ before any CI PASSED claim for the relevant SHA.
 ## BAB 28.2 — correctness review
 
 - `SessionOwner` owns one session and does not implicitly reset counters, replay, or
-  pending ACKs. A new session requires caller reconciliation and a new owner. The
-  existing client allocator and constructor policy table are reused, not redefined.
+  pending ACKs. A new session requires caller reconciliation and a new owner or the
+  explicit replacement boundary added in BAB 28.6. The existing client allocator and
+  constructor policy table are reused, not redefined.
 - Client outgoing allocation uses `ServerTime::server_now(local_now)`, matching the
   pinned gotd default ID source. Local time is an input to offset calculation, not an
   uninitialized-clock fallback. The two small outgoing counters are cloned and committed
@@ -129,3 +130,45 @@ Status Board #2.
 Live Test DC still requires `STG_TEST_DC_ONLY=1` plus separate explicit approval.
 Physical-device, release, G1 completion, and `core-wave1-ready` remain unestablished.
 Any future active-session PR merge requires a new explicit **Continue**.
+
+## BAB 28.6 — code-17 recovery and explicit replacement addendum
+
+The addendum changes two safety-relevant behaviors and adds one explicit owner
+boundary. It does not add a network or retransmission queue.
+
+- `service::plan_bad_message` now maps code 16 to time synchronization/resend and
+  code 17 to `SynchronizeTimeAndNewSession`. This preserves both the master
+  prompt's clock-correction requirement and the pinned gotd `handle_bad_msg.go`
+  behavior: reset from the notification's own server `msg_id` and call
+  `failSession`; `session.go` requires pending requests to be sent again in a
+  replacement session/connection. Therefore code 17 is rejected by
+  `ResendBudget::for_bad_message`, rather than receiving an in-session retry.
+- `SessionOwner::replace_with_new_session` requires caller-confirmed pending
+  request reconciliation and a nonzero, different session ID. It constructs the
+  replacement before assignment, preserving the old owner on every error. A
+  successful replacement resets only session-bound allocator/replay/ACK/seq_no
+  state and preserves the ACK count/time configuration.
+- The boolean reconciliation input is a trusted caller assertion, not proof that
+  pending requests were reconciled. The methods perform no socket operation and
+  do not resend. `replace_with_new_session_after_bad_message` accepts only the
+  code-17 action and clones/resets `ServerTime` from the notification's own
+  server `msg_id`, never `bad_msg_id`, before the same atomic replacement guard.
+- Deterministic tests cover the code-17 policy/budget distinction, unresolved
+  reconciliation, same/zero IDs, invalid ACK configuration, invalid notification
+  IDs, atomic failure, clock correction, fresh allocation after replacement, and
+  preservation of a custom ACK count threshold. No local Rust build/test was run.
+- Recovery code head `83468b47c0a278896e43e6c654ed9aea78c4f0a9` has this exact-head
+  remote evidence:
+
+  | workflow | run | result |
+  |---|---:|---|
+  | `ci-core` | `53013005308` | SUCCESS (host `164147281089`, supply-chain `164147281746`, no_std `164147281429`) |
+  | `ci-android-ffi` | `53013005331` | SUCCESS (job `164147266727`) |
+  | `ci-android-apk` | `53013005304` | SUCCESS (job `164147272910`; `CI-EVIDENCE` caveat retained) |
+
+  The following documentation-only `[skip ci]` checkpoint does not inherit a result
+  for its own SHA; final documentation-head evidence is tracked in the PR and Status
+  Board.
+- This is not end-to-end pending-request reconciliation, transport migration, or
+  live Test DC verification. Those gates, physical-device/release gates, G1
+  completion, and `core-wave1-ready` remain open.
