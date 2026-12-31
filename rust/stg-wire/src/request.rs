@@ -336,14 +336,12 @@ impl RequestTracker {
             }
             _ => {}
         }
-        if let Some(id) = random_id {
-            if self
-                .requests
+        if random_id.is_some_and(|id| {
+            self.requests
                 .iter()
                 .any(|request| request.random_id == Some(id))
-            {
-                return Err(RequestError::DuplicateRandomId);
-            }
+        }) {
+            return Err(RequestError::DuplicateRandomId);
         }
         let record = RequestRecord {
             request_id,
