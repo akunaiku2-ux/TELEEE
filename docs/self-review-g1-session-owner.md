@@ -93,6 +93,17 @@ before any CI PASSED claim.
 - No schema registry, workflow, dependency manifest, lockfile, release tag, or contract
   tag is changed. No merge is authorized by this review.
 
+## Repair-head static review — initial CI diagnostics
+
+The first exact-head batch (`52980088186`) failed on core host aggregation and pure
+`no_std`; FFI `52980088180` and APK `52980088320` succeeded. The remote annotations
+identified three source defects: a test-only `NANOS_PER_SECOND` import in production,
+an invalid `Copy` derive on `SessionReceive` (its ACK batch contains a `Vec`), and a
+`seqno` shadowing error in outgoing state assignment. The repair moves the test import,
+removes only the invalid derive, and keeps separate `seqno_state`/`seqno` bindings.
+No protocol behavior was changed by these compile repairs. This repair head again requires
+one consolidated remote CI batch; the failed run is history, not success evidence.
+
 ## BAB 28.5 — process and next batch
 
 Code, deterministic tests, ADR, this BAB 28 static review, and progress/spec notes were

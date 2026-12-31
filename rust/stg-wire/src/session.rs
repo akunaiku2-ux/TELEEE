@@ -20,9 +20,7 @@
 
 use core::fmt;
 
-use crate::message_id::{
-    MessageIdError, MessageType, NANOS_PER_SECOND, ServerMessageIdAllocator, ServerTime,
-};
+use crate::message_id::{MessageIdError, MessageType, ServerMessageIdAllocator, ServerTime};
 use crate::mtproto::{MtprotoError, ReplayDecision, ReplayTracker};
 use crate::record::{
     DecryptedRecord, RecordError, validate_received_record_at_nanos,
@@ -89,7 +87,7 @@ pub struct OutgoingHeaders {
 }
 
 /// The receive-side decisions returned after all owner state updates succeed.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SessionReceive {
     pub replay: ReplayDecision,
     /// Final ACK decision, including service-constructor exceptions.
@@ -242,18 +240,18 @@ impl SessionOwner {
         // fails, the owner retains its previous msg_id and seq_no state.
         let mut msg_ids = self.client_msg_ids.clone();
         let msg_id = msg_ids.next(server_now, jitter)?;
-        let mut seqno = self.outgoing_seqno.clone();
+        let mut seqno_state = self.outgoing_seqno.clone();
         let seqno = match allocation {
-            ClientAllocation::ApiRpc => seqno.next_api_rpc()?,
+            ClientAllocation::ApiRpc => seqno_state.next_api_rpc()?,
             ClientAllocation::Constructor(constructor_id) => {
-                seqno.next_for_constructor(constructor_id)?
+                seqno_state.next_for_constructor(constructor_id)?
             }
             ClientAllocation::ExplicitConstructor(constructor_id, content_related) => {
-                seqno.next_explicit(constructor_id, content_related)?
+                seqno_state.next_explicit(constructor_id, content_related)?
             }
         };
         self.client_msg_ids = msg_ids;
-        self.outgoing_seqno = seqno;
+        self.outgoing_seqno = seqno_state;
         Ok(OutgoingHeaders {
             session_id: self.session_id,
             msg_id,
@@ -378,7 +376,7 @@ mod tests {
     use super::*;
     use alloc::vec;
 
-    use crate::message_id::{message_creation_nanos, message_type};
+    use crate::message_id::{NANOS_PER_SECOND, message_creation_nanos, message_type};
     use crate::mtproto::MSGS_ACK_CONSTRUCTOR_ID;
     use crate::service::{
         MSG_RESEND_REQ_CONSTRUCTOR_ID, NEW_SESSION_CREATED_CONSTRUCTOR_ID, PING_CONSTRUCTOR_ID,

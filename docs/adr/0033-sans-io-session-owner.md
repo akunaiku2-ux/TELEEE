@@ -37,7 +37,7 @@ Gotd adalah referensi perilaku, bukan wrapper Telegram, bukti live, atau otorisa
 
 Test di `session.rs` mencakup vektor client gotd, server time sebagai input outgoing, atomic counter failure, clock yang belum diinisialisasi, yield server mock, bootstrap verified record, duplikat dan repair ACK, exception service ACK, unknown/unverified constructor tanpa mutasi, metadata invalid tanpa bootstrap, record terlalu tua, reordered unseen ID, batas replay 1.001 ID, serta threshold count/waktu ACK. Test record menambahkan boundary fraksi detik yang membuktikan jalur nanodetik tidak sama dengan wrapper detik.
 
-Formatter WASM telah mem-parsing source dan `git diff --check` adalah static check. Tidak ada local Cargo/Rustc build, test, Clippy, Android cross-build, atau live probe yang dijalankan. Remote exact-head CI akan dijalankan setelah code, tests, dokumentasi, dan BAB 28 static review selesai; hasil belum diklaim pada checkpoint ini.
+Formatter WASM telah mem-parsing source dan `git diff --check` adalah static check. Tidak ada local Cargo/Rustc build, test, Clippy, Android cross-build, atau live probe yang dijalankan. Batch awal `52980088186` gagal pada core karena tiga defect compile yang didiagnosis dari anotasi remote; FFI/APK awal sukses. Repair head memperbaiki import test-only, derive `Copy`, dan shadowing `seqno` tanpa mengubah protocol behavior, lalu memerlukan batch exact-head baru. Hasil repair belum diklaim pada checkpoint ini.
 
 ## Gerbang yang tetap terbuka
 

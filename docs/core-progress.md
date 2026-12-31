@@ -336,7 +336,8 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   constructor, dan threshold ACK. ADR-0033 dan `docs/self-review-g1-session-owner.md`
   berisi keputusan serta BAB 28 static review. Formatter WASM dan `git diff --check`
   hanya static checks; tidak ada local Rust build/test atau live verification.
-- Remote exact-head CI **pending** pada checkpoint ini. Browser/socket/DNS transport,
+- Batch awal core gagal karena tiga defect compile; repair head memerlukan batch baru
+  (FFI/APK awal sukses). Remote exact-head CI repair **pending**. Browser/socket/DNS transport,
   auth-key/PFS/SRP, retransmit/reset/reconciliation, end-to-end mock/body dispatch,
   Lab/probe/core/FFI integration, physical-device/release, dan live Test DC tetap terbuka.
   Live Test DC memerlukan `STG_TEST_DC_ONLY=1` plus explicit approval. Merge aktif-session
