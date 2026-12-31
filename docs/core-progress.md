@@ -320,6 +320,33 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   end-to-end mock/replay/ACK coverage, and live gates remain open. Live Test DC
   requires `STG_TEST_DC_ONLY=1` plus explicit approval.
 
+### G1 Sans-I/O session owner checkpoint — 2026-12-29
+
+- `stg-wire::session::SessionOwner` kini mengkomposisikan allocator client/server,
+  `ServerTime`, `OutgoingSeqNo`, `ReplayTracker`, dan `AckBatcher` sebagai state satu
+  sesi Sans-I/O. Outgoing client memakai synchronized server time sesuai default gotd;
+  alokasi `msg_id` + `seq_no` di-commit atomik pada counter owner. Server allocator hanya
+  untuk deterministic mock/server-side tests.
+- Receive owner memvalidasi metadata sebelum observasi clock, mengikuti urutan gotd
+  (observe time → window → replay → ACK), dan mempertahankan ACK duplikat serta exception
+  constructor. New nanodetik validator/record API mencegah truncation fraksi `server_now`;
+  API detik lama tetap tersedia.
+- Test deterministik mencakup bootstrap verified record, atomic failure, replay window,
+  reordered ID, duplicate ACK repair, service ACK exceptions, unknown/unverified
+  constructor, dan threshold ACK. ADR-0033 dan `docs/self-review-g1-session-owner.md`
+  berisi keputusan serta BAB 28 static review. Formatter WASM dan `git diff --check`
+  hanya static checks; tidak ada local Rust build/test atau live verification.
+- Repair code head `cf47ce549c5eed061dfdd85527a2484735f2fc60` mempunyai batch exact-head
+  **SUCCESS**: core `52980686891`, FFI `52980690266`, APK `52980759993` (caveat annotation
+  `CI-EVIDENCE` tetap dicatat). Batch awal core gagal karena tiga defect compile; dua run
+  APK dispatch/cancel tidak dipakai sebagai evidence. Checkpoint dokumentasi-only berikutnya
+  tidak mewarisi hasil tersebut untuk SHA-nya; evidence head dokumentasi final dicatat di
+  PR #36/Status Board #2. Browser/socket/DNS transport,
+  auth-key/PFS/SRP, retransmit/reset/reconciliation, end-to-end mock/body dispatch,
+  Lab/probe/core/FFI integration, physical-device/release, dan live Test DC tetap terbuka.
+  Live Test DC memerlukan `STG_TEST_DC_ONLY=1` plus explicit approval. Merge aktif-session
+  memerlukan explicit **Continue**.
+
 ## G2 — Storage, PQC, cloud drive, and synchronization
 
 In progress as scaffold/primitives only; not complete. Account/session isolation,

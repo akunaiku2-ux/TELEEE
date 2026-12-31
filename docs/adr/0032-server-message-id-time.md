@@ -111,3 +111,14 @@ PFS/SRP, Lab/probe/core/FFI, deterministic server mock/replay/ACK end-to-end,
 physical-device verification, live Test DC, dan release tetap menjadi gate Issue #9.
 Live Test DC memerlukan `STG_TEST_DC_ONLY=1` plus explicit approval. PR baru dan
 merge aktif-session tetap memerlukan explicit **Continue**.
+
+## Addendum — session owner composition (2026-12-29)
+
+ADR-0033 menghubungkan primitive ini dalam `stg-wire::session::SessionOwner` tanpa
+socket, auth-key, storage, atau Lab integration. Owner memvalidasi metadata verified
+record sebelum observasi clock, lalu menerapkan window nanodetik, replay, dan ACK.
+`validate_server_message_id_nanos` dan `validate_received_record_at_nanos` ditambahkan
+agar fraksi `server_now` tidak hilang; API detik lama dipertahankan. Body dispatch,
+retransmit/reset/reconciliation, transport, Lab/probe/core/FFI, physical-device, release,
+dan live Test DC tetap menjadi gerbang Issue #9. Status CI increment owner dicatat secara
+terpisah pada ADR-0033 dan self-review BAB 28-nya.

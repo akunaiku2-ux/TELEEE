@@ -83,8 +83,11 @@ Vektor fallback baru `0x6553f100fffffff8` → `0x6553f100fffffffc` →
 memenuhi aturan resmi; guard ini sengaja lebih ketat daripada fallback gotd.
 Server-side msg_id/yield handling kini mempunyai primitive Sans-I/O pada ADR-0032:
 yield `01`/`11`, monotonic server allocator, `ServerTime` bootstrap/offset, dan
-validasi jendela waktu nanosecond precision. Integrasi dengan session owner dan
-verifikasi record sebelum observasi bootstrap tetap terbuka. Code head increment
+validasi jendela waktu nanosecond precision. ADR-0033 menambahkan `SessionOwner`
+Sans-I/O yang mengkomposisikan allocator, clock, replay, seq_no, dan ACK; metadata
+record divalidasi sebelum observasi bootstrap dan jalur nanodetik mencegah truncation
+fraksi clock. Integrasi body dispatch, retransmit/reset, Lab/probe/core/FFI, serta
+verifikasi end-to-end tetap terbuka. Code head increment
 `281fefeead17738a2e90b0b4cb27b4613d3cb5d3` telah mempunyai batch core/FFI/APK
 **SUCCESS** (`52977304652`, `52977304634`, `52977304564`); checkpoint dokumentasi-only
 berikutnya tidak mewarisi hasil tersebut untuk SHA-nya.

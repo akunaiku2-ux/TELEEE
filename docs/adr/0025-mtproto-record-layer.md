@@ -163,3 +163,12 @@ bootstrap tetap terbuka. Code head ADR-0032
 **SUCCESS** (`52977304652`, `52977304634`, `52977304564`); checkpoint dokumentasi-only
 berikutnya tidak mewarisi hasil tersebut untuk SHA-nya. Live Test DC, physical-device,
 release, G1 completion, dan `core-wave1-ready` tetap tidak diklaim.
+
+## Addendum — session owner composition (2026-12-29)
+
+ADR-0033 menambahkan composisi `SessionOwner` untuk allocator, `ServerTime`, replay,
+seq_no, dan ACK, dengan validasi metadata sebelum observasi bootstrap serta jalur window
+nanodetik. Pernyataan integrasi session owner di atas adalah status historis. Record
+tetap harus berasal dari verified decryption path; body dispatch, retransmit/reset,
+transport/auth, Lab/probe/core/FFI, physical-device, live Test DC, release, dan G1
+completion tetap terbuka.

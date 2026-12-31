@@ -759,19 +759,17 @@ pub fn decrypt_record(
     })
 }
 
-/// Validates an incoming server record's session, synchronized time window,
-/// and replay state, then returns the ordinary record-layer ACK decision.
-/// Duplicate records are not dispatched again, but retain the protocol's
-/// parity-based ACK decision so a lost ACK can be repaired. `TooOld` is an
-/// error and must cause the packet to be discarded by the connection owner.
-/// Service wrappers with special ACK rules must use `AckBatcher::push_service`
-/// after their constructor has been validated separately.
-pub fn validate_received_record(
+/// Validates record metadata needed before a session owner may observe its
+/// server timestamp.
+///
+/// This checks the expected nonzero session, server direction, message ID,
+/// sequence number, body length, and padding shape. It does **not** authenticate
+/// the record: callers must supply a `DecryptedRecord` produced by the verified
+/// record decryption path. Replay and ACK state are deliberately untouched.
+pub fn validate_received_record_metadata(
     record: &DecryptedRecord,
     expected_session_id: i64,
-    time: RecordTime,
-    tracker: &mut ReplayTracker,
-) -> Result<ReceiveOutcome, RecordError> {
+) -> Result<(), RecordError> {
     if expected_session_id == 0 || record.session_id != expected_session_id {
         return Err(RecordError::InvalidSession);
     }
@@ -783,6 +781,27 @@ pub fn validate_received_record(
         record.body.len(),
         record.padding_len,
     )?;
+    Ok(())
+}
+
+/// Validates an incoming server record's session, synchronized time window,
+/// and replay state, then returns the ordinary record-layer ACK decision.
+/// Duplicate records are not dispatched again, but retain the protocol's
+/// parity-based ACK decision so a lost ACK can be repaired. `TooOld` is an
+/// error and must cause the packet to be discarded by the connection owner.
+/// Service wrappers with special ACK rules must use `AckBatcher::push_service`
+/// after their constructor has been validated separately.
+///
+/// This seconds-based entry point is retained for existing callers. A session
+/// owner with a nanosecond `ServerTime` should use
+/// `validate_received_record_at_nanos` to avoid truncating the clock.
+pub fn validate_received_record(
+    record: &DecryptedRecord,
+    expected_session_id: i64,
+    time: RecordTime,
+    tracker: &mut ReplayTracker,
+) -> Result<ReceiveOutcome, RecordError> {
+    validate_received_record_metadata(record, expected_session_id)?;
     let server_now = match time {
         RecordTime::Synchronized {
             server_now_unix_seconds,
@@ -793,6 +812,32 @@ pub fn validate_received_record(
         return Err(RecordError::TimeNotSynchronized);
     }
     crate::message_id::validate_server_message_id(record.msg_id, server_now)?;
+    observe_received_record(record, tracker)
+}
+
+/// Nanosecond-precision variant of `validate_received_record`.
+///
+/// The caller must derive `server_now_unix_nanos` from a synchronized server
+/// clock. Metadata is checked before the time window or replay state; duplicate
+/// records still return their independent parity-based ACK decision.
+pub fn validate_received_record_at_nanos(
+    record: &DecryptedRecord,
+    expected_session_id: i64,
+    server_now_unix_nanos: i64,
+    tracker: &mut ReplayTracker,
+) -> Result<ReceiveOutcome, RecordError> {
+    validate_received_record_metadata(record, expected_session_id)?;
+    if server_now_unix_nanos < 0 {
+        return Err(RecordError::TimeNotSynchronized);
+    }
+    crate::message_id::validate_server_message_id_nanos(record.msg_id, server_now_unix_nanos)?;
+    observe_received_record(record, tracker)
+}
+
+fn observe_received_record(
+    record: &DecryptedRecord,
+    tracker: &mut ReplayTracker,
+) -> Result<ReceiveOutcome, RecordError> {
     let replay = tracker.observe(record.msg_id)?;
     if replay == ReplayDecision::TooOld {
         return Err(RecordError::ReplayTooOld);
@@ -1368,6 +1413,27 @@ mod tests {
             ),
             Err(RecordError::ReplayTooOld)
         );
+        Ok(())
+    }
+
+    #[test]
+    fn nanosecond_receive_clock_preserves_the_fractional_window() -> Result<(), RecordError> {
+        let server_now = 1_700_000_000_500_000_000;
+        // This ID is inside the window produced by truncating server_now to
+        // whole seconds, but 250 ms before the actual nanosecond boundary.
+        let created = 1_699_999_700_250_000_000;
+        let msg_id = crate::message_id::ServerMessageIdAllocator::new().next(
+            created,
+            0,
+            crate::message_id::MessageType::FromServer,
+        )?;
+        let record = server_record(msg_id);
+        let mut tracker = ReplayTracker::new()?;
+        assert_eq!(
+            validate_received_record_at_nanos(&record, 42, server_now, &mut tracker),
+            Err(RecordError::MessageOutsideTimeWindow)
+        );
+        assert!(tracker.is_empty());
         Ok(())
     }
 
