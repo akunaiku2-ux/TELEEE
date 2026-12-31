@@ -17,7 +17,7 @@ device, GitHub Release, or `core-ready-v1.0.0` claim is made here.
   1,998 lines plus final newline. The prompt itself is not edited by this work.
 - Brand `TELEEE`; Android applicationId `io.github.akunaiku2ux.teleee`; Rust `1.89.0`;
   local TL pin `237`; Android `arm64-v8a` / `aarch64-linux-android`, minimum API 26.
-- ADR `0001`–`0029` are the current core decision set. ADR-0028 records the
+- ADR `0001`–`0030` are the current core decision set. ADR-0028 records the
   merged Obfuscated2 transport checkpoint and its remaining MTProxy/FakeTLS/live
   gates; ADR-0029 records the separate pure-Rust DC wire-ID policy boundary;
   ADR-0023 records the G0/G3
@@ -209,6 +209,21 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   its current state, exact-head CI evidence, and repair history are tracked in
   PR #26 and Status Board #2. No local Rust compilation, merge, or live verification
   is claimed by this file.
+
+### G1 MTProxy link/FakeTLS primitive checkpoint — 2026-12-29
+
+- `stg-wire::mtproxy` adds bounded raw/encoded secret and reference share-link
+  parsing with zeroizing key storage, redacted debug output, and typed failure.
+- `stg-wire::faketls` adds bounded TLS records and Sans-I/O ClientRandom timestamp
+  and ServerHello HMAC verification; it does not generate a browser ClientHello,
+  perform a socket handshake, or nest Obfuscated2.
+- ADR-0030, `docs/mtproxy-faketls-vectors.md`, and
+  `docs/self-review-g1-mtproxy-faketls.md` record the gotd/tdesktop distinction,
+  independent synthetic fixtures, self-review, and remaining exclusions. A Python
+  independent static model passed; no local Rust test or new CI result is claimed.
+- No live Test DC, physical-device, release, G1-completion, or `core-wave1-ready`
+  claim is made. Any future live probe still requires `STG_TEST_DC_ONLY=1` plus
+  explicit authorization.
 
 ## G2 — Storage, PQC, cloud drive, and synchronization
 
