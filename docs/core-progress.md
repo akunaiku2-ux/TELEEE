@@ -205,9 +205,10 @@ authorization and remains unverified. No `core-wave1-ready` claim is made.
   preserved through the shared `TEST_DC_OFFSET` constant.
 - ADR-0029 and `docs/self-review-g1-dc-wire-id.md` record the gotd source paths and
   the deliberate exclusion of CDN candidate selection, sockets, auth-key/PFS/SRP,
-  session/network integration, and live Test DC. The follow-up PR and its
-  exact-head CI evidence are tracked in Status Board #2; no local Rust compilation
-  or live verification is claimed.
+  session/network integration, and live Test DC. PR #26 is this policy checkpoint;
+  its current state, exact-head CI evidence, and repair history are tracked in
+  PR #26 and Status Board #2. No local Rust compilation, merge, or live verification
+  is claimed by this file.
 
 ## G2 — Storage, PQC, cloud drive, and synchronization
 

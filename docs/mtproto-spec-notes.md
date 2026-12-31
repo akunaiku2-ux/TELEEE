@@ -153,8 +153,10 @@ Obfuscated2 dipakai. `stg-net` memisahkan `key_exchange_id()` dan
 `obfuscated_handshake_id()`; ID logis tetap dipakai untuk account scope.
 ADR-0029 menambahkan `DcWireId` untuk signed wire ID dengan transformasi
 `mtproxy_media_only` dan `plain_obfuscated_handshake` yang diberi nama menurut
-source path gotd, plus validasi signed-16-bit dan test boundary. Pemilihan
-candidate CDN/media-only, DNS, socket, dan perilaku live tetap terbuka.
+source path gotd, plus validasi signed-16-bit dan test boundary. PR #26 adalah
+checkpoint kebijakan ini; status PR serta Run ID/hasil exact-head dicatat di
+PR #26/Status Board #2, bukan di-cache di file ini. Pemilihan candidate
+CDN/media-only, DNS, socket, dan perilaku live tetap terbuka.
 
 Dengan/tanpa secret proxy: source gotd pin dan Telegram Desktop pin telah
 memverifikasi layout header 64 byte, offset KDF, reverse inbound, SHA-256 dengan

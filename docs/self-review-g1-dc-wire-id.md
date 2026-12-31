@@ -1,6 +1,6 @@
 # Self-review G1 — DC wire-ID policy (non-live)
 
-**Status: READY — static source review complete; exact-head CI evidence is tracked in Status Board #2; not G1 complete or live-verified.**
+**Status: READY — static source review complete; PR #26 exact-head CI evidence is tracked in PR #26 and Status Board #2; not G1 complete or live-verified.**
 
 Date: 2026-12-29 UTC. Repository branch: `arena/1214e927-teleee`.
 Review ini mencakup `rust/stg-net/src/dc.rs`, ekspor dan konstanta di
@@ -59,12 +59,13 @@ fisik, atau release.
 Kode, test, ADR-0029, self-review, dan dokumentasi ditulis sebelum batch CI.
 Pemeriksaan statis lokal terbatas pada `git diff --check`, pembacaan source pin,
 dan review manual; tidak ada Cargo/Rustc lokal yang diklaim. Commit checkpoint
-menggunakan `[skip ci]`. Satu batch consolidated exact-head akan dijalankan melalui
-GitHub Actions setelah PR dibuat; Run ID dan hasil dicatat di Status Board #2.
-Batch pertama pada head `f3be38c` (`ci-core` `52949107253`) menemukan dua lint
-manual range dan dua diff rustfmt di `dc.rs`; perbaikan hanya menerapkan range
-`contains` dan format yang diminta CI. FFI/APK pada head tersebut tetap dicatat
-sebagai history repair, bukan bukti untuk head repair berikutnya.
+menggunakan `[skip ci]`. PR #26 dan Status Board #2 mencatat Run ID serta hasil
+batch consolidated exact-head untuk HEAD yang sedang diverifikasi; dokumen ini
+sengaja tidak meng-cache hasil CI yang berubah. Batch pertama pada head `f3be38c`
+(`ci-core` `52949107253`) menemukan dua lint manual range dan dua diff rustfmt di
+`dc.rs`; perbaikan hanya menerapkan range `contains` dan format yang diminta CI.
+Hasil FFI/APK pada head tersebut tetap history repair, bukan bukti untuk head
+berikutnya.
 
 Belum ada merge, tag, release, physical-device, live Test DC, G1–G5 completion, atau
 `core-wave1-ready` claim dari review ini. Menurut aturan repository, merge PR aktif

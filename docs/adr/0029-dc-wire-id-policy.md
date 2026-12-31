@@ -1,6 +1,6 @@
 # ADR-0029: DC wire ID dan batas media-only
 
-- Status: **READY — pure-Rust source checkpoint; exact-head CI evidence is tracked in Status Board #2; not live-verified or G1 complete.**
+- Status: **READY — pure-Rust source checkpoint; PR #26 exact-head CI evidence is tracked in PR #26 and Status Board #2; not live-verified or G1 complete.**
 - Tanggal: 2026-12-29 UTC.
 - Scope: `stg-net::dc::DcWireId` dan transformasi DC signed yang eksplisit.
   Tidak ada socket, DNS, pemilihan alamat/CDN, authorization-key, session, atau
