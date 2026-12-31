@@ -15,6 +15,7 @@ extern crate alloc;
 
 pub mod faketls;
 pub mod faketls_transport;
+pub mod dispatch;
 pub mod message_id;
 pub mod mtproto;
 pub mod mtproxy;
