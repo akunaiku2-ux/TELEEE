@@ -65,7 +65,18 @@ uses ADR-0130 and does not edit existing ADR files.
   of a server lookup. The tests do not claim exactly-once delivery, durable recovery,
   or end-to-end retry safety.
 
-## BAB 28.11.4 — verification and remaining gates
+## BAB 28.11.4 — repair review
+
+The first source checkpoint `2f5481ff9d0c39fbbc1dd26c1164c98be4be8096` was not
+accepted as CI evidence. Core run `53109303298` failed at the aggregate host gate:
+its annotations report an `unused_mut` Clippy error at the new non-idempotent test
+and a rustfmt import-order difference. The repair changes only the unnecessary
+`mut` and the import order. FFI run `53109303287` and APK run `53109303343` were
+successful on that head, but are explicitly retained as repair history rather than
+as evidence for the repaired SHA. The repaired source requires a new exact-head
+batch and read-back.
+
+## BAB 28.11.5 — verification and remaining gates
 
 The complete test additions, ADR-0130, and this review were written before
 triggering CI. WASM rustfmt and `git diff --check` are static/editing checks only,

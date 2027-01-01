@@ -66,6 +66,17 @@ verification, tag, release, merge, G1 completion, or `core-wave1-ready` claim is
 made by this ADR. Required exact-head core, Android FFI, and Android APK CI must
 be run and read back separately.
 
+## Repair history
+
+Source head `2f5481ff9d0c39fbbc1dd26c1164c98be4be8096` had core run
+`53109303298` **FAILURE** at the aggregate host gate. The job annotations identify
+an `unused_mut` Clippy error in the new non-idempotent test and a rustfmt import
+ordering difference caused by the WASM formatting aid. The repair removes the
+unnecessary `mut` and restores the CI-compatible import order. FFI run
+`53109303287` and APK run `53109303343` were successful on that failed source head,
+but they are repair history only and are not final evidence for the repaired head.
+No result is inherited across SHAs.
+
 ## Remaining gates
 
 The broader replay/ACK integration, recursive wrapper/application dispatch,

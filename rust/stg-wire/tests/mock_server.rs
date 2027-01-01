@@ -6,32 +6,35 @@
 use std::vec;
 
 use stg_tl::TlString;
+use stg_wire::Decoder;
+use stg_wire::Transport;
+use stg_wire::WireError;
 use stg_wire::encode_intermediate;
 use stg_wire::message_id::MessageIdError;
 use stg_wire::message_id::MessageType;
 use stg_wire::message_id::ServerMessageIdAllocator;
 use stg_wire::message_id::ServerTime;
-use stg_wire::mtproto::encode_gzip_packed;
-use stg_wire::mtproto::encode_rpc_result;
+use stg_wire::mtproto::GZIP_PACKED_CONSTRUCTOR_ID;
 use stg_wire::mtproto::GzipPacked;
+use stg_wire::mtproto::MAX_CONTAINER_MESSAGES;
+use stg_wire::mtproto::MSG_CONTAINER_CONSTRUCTOR_ID;
 use stg_wire::mtproto::MtprotoError;
 use stg_wire::mtproto::ReplayDecision;
 use stg_wire::mtproto::RpcResult;
-use stg_wire::mtproto::GZIP_PACKED_CONSTRUCTOR_ID;
-use stg_wire::mtproto::MAX_CONTAINER_MESSAGES;
-use stg_wire::mtproto::MSG_CONTAINER_CONSTRUCTOR_ID;
-use stg_wire::reconcile::plan_disconnect;
+use stg_wire::mtproto::encode_gzip_packed;
+use stg_wire::mtproto::encode_rpc_result;
 use stg_wire::reconcile::ReconciliationAction;
-use stg_wire::record::decrypt_record;
-use stg_wire::record::encrypt_record;
-use stg_wire::record::padding_len_for;
+use stg_wire::reconcile::plan_disconnect;
+use stg_wire::record::AUTH_KEY_BYTES;
 use stg_wire::record::AuthKey;
 use stg_wire::record::DecryptedRecord;
+use stg_wire::record::RECORD_HEADER_BYTES;
 use stg_wire::record::RecordDirection;
 use stg_wire::record::RecordError;
 use stg_wire::record::RecordMessage;
-use stg_wire::record::AUTH_KEY_BYTES;
-use stg_wire::record::RECORD_HEADER_BYTES;
+use stg_wire::record::decrypt_record;
+use stg_wire::record::encrypt_record;
+use stg_wire::record::padding_len_for;
 use stg_wire::request::RandomIdReconciliation;
 use stg_wire::request::RequestError;
 use stg_wire::request::RequestKind;
@@ -42,16 +45,13 @@ use stg_wire::request::WriteOperation;
 use stg_wire::response::ResponseDecoder;
 use stg_wire::response::ResponseError;
 use stg_wire::response::ResponseRegistry;
-use stg_wire::rpc::encode_rpc_error;
 use stg_wire::rpc::RpcError;
+use stg_wire::rpc::encode_rpc_error;
 use stg_wire::service::ServiceError;
 use stg_wire::session::OutgoingHeaders;
 use stg_wire::session::SessionError;
 use stg_wire::session::SessionOwner;
 use stg_wire::session::SessionResponseError;
-use stg_wire::Decoder;
-use stg_wire::Transport;
-use stg_wire::WireError;
 
 const SESSION_ID: i64 = 42;
 const LOCAL_NOW: i64 = 1_700_000_000_000_000_000;
@@ -460,7 +460,7 @@ fn reconnect_idempotent_retry_refreshes_response_correlation() -> Result<(), Tes
 fn reconnect_non_idempotent_retry_reconciles_random_id_each_attempt() -> Result<(), TestError> {
     const RANDOM_ID: i64 = 0x1122_3344_5566_7788;
 
-    let mut server = MockServer::new()?;
+    let server = MockServer::new()?;
     let mut session = connected_owner()?;
     let mut tracker = RequestTracker::new(SESSION_ID, 3)?;
     tracker.enqueue(
