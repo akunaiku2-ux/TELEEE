@@ -710,7 +710,9 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
 - Tidak ada production Rust, lifecycle/session replacement, automatic ACK sender,
   recursive dispatch, networking, storage, atau UI-owned path yang diubah. Tujuh
   entri UI/docs lokal tetap dipertahankan di luar commit CORE ini.
-- Belum ada klaim exact-head CI untuk SHA baru, build native lokal, live Test DC,
-  physical-device verification, release, merge, G1 completion, atau
-  `core-wave1-ready`. Exact-head core/FFI/APK harus dijalankan dan dibaca kembali
-  setelah review statis selesai; hasil head sebelumnya tidak diwariskan.
+- Source head `5239005f8e5bb92f173bea08d2cda3575117516a` telah exact-head
+  **SUCCESS**: core `53117871928`, FFI `53117871809`, dan APK `53117871789`.
+  Follow-up dokumentasi-only `[skip ci]` tidak mewariskan CI ke SHA-nya. Tidak ada
+  build native lokal, live Test DC, physical-device verification, release, merge,
+  G1 completion, atau `core-wave1-ready` claim; hasil head sebelumnya tidak
+  diwariskan.

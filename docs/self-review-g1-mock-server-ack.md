@@ -1,9 +1,10 @@
 # Self-review BAB 28.12 — mock-server ACK/replay composition
 
 **Status: test-only implementation, ADR-0132, and this review were written before
-CI. No exact-head GitHub Actions result is claimed for the new source checkpoint.
-Not G1 complete, live-verified, physical-device verified, released, merged, or
-`core-wave1-ready`.**
+CI. Source head `5239005f8e5bb92f173bea08d2cda3575117516a` has exact-head GitHub
+Actions SUCCESS for core, Android FFI, and Android APK; the documentation-only
+follow-up does not inherit that result. Not G1 complete, live-verified,
+physical-device verified, released, merged, or `core-wave1-ready`.**
 
 Branch: `arena/1214e927-teleee`.
 
@@ -70,19 +71,38 @@ ADR-0132. PR #64's external merge is not repeated.
   coverage. Constructor-by-constructor and bad-message integration remain separate
   gates.
 
-## BAB 28.12.4 — static verification and remaining gates
+## BAB 28.12.4 — exact source-head verification
+
+REST `gh run view` read-back matched source head
+`5239005f8e5bb92f173bea08d2cda3575117516a` and `success` for every job:
+
+- `ci-core` run `53117871928`: host job `164486190349` passed fmt, Clippy with
+  `-D warnings`, workspace tests, G0 contract verification, and aggregation; the
+  no-std job `164486190646` and deny/audit job `164486190656` also passed.
+- `ci-android-ffi` run `53117871809`: job `164486189436` passed the Android
+  binding build and ELF verification.
+- `ci-android-apk` run `53117871789`: job `164486188831` passed; public job
+  annotations confirm `CI-EVIDENCE run=53117871789 test=success lint=success
+  asmDebug=success asmRelease=success`, `VERIFY PASS`, `CI-SIGN PASS`, and
+  `MERGED-GATE PASS`.
+
+The APK annotations retain ten Kotlin lint diagnostics in UI-owned files and one
+Node.js 20 deprecation warning. Those nonfatal diagnostics were not edited in this
+CORE-only increment. Earlier-head results and PR mergeability are not inherited.
+
+## BAB 28.12.5 — static verification and remaining gates
 
 `git diff --check` and a lexical import-order check are static editing checks only.
-WASM formatting is not being used as CI or test evidence. No local native Rust
-build, Clippy, test, Android cross-build, live Test DC, physical-device
-verification, tag, release, merge, G1 completion, or `core-wave1-ready` claim is
-made.
+WASM formatting was used only as an editing aid and is not CI or test evidence. No
+local native Rust build, Clippy, test, Android cross-build, live Test DC,
+physical-device verification, tag, release, merge, G1 completion, or
+`core-wave1-ready` claim is made.
 
-The complete source and documentation must be reviewed before triggering one
-consolidated exact-head `ci-core`, `ci-android-ffi`, and `ci-android-apk` batch.
-The actual source SHA and all job results must be read back; results from PR #64
-or any earlier head are not inherited. A documentation-only `[skip ci]` follow-up
-will not receive inherited CI evidence.
+The complete source and documentation were reviewed before the consolidated
+`ci-core`, `ci-android-ffi`, and `ci-android-apk` batch. The actual source SHA and
+all job results were read back; results from PR #64 or any earlier head are not
+inherited. A documentation-only `[skip ci]` follow-up does not receive inherited
+CI evidence.
 
 Live Test DC requires `STG_TEST_DC_ONLY=1` plus separate explicit approval.
 Constructor-by-constructor coverage, recursive wrapper/application dispatch,

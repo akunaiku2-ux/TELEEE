@@ -1,8 +1,10 @@
 # ADR 0132 — Deterministic mock-server ACK/replay composition
 
 Status: G1 bounded test-only source checkpoint. The regression tests, this ADR,
-and BAB 28.12 were written before CI. No exact-head GitHub Actions result is
-claimed for the new source checkpoint; evidence must be read back separately.
+and BAB 28.12 were written before CI. Source head
+`5239005f8e5bb92f173bea08d2cda3575117516a` has exact-head GitHub Actions SUCCESS
+for core, Android FFI, and Android APK (run IDs below). A subsequent
+documentation-only `[skip ci]` checkpoint does not inherit that result.
 
 ## Context
 
@@ -66,9 +68,29 @@ explicit **Continue**.
 `git diff --check` and the static import-order review are editing checks only. No
 local native Rust build, Clippy, test, Android cross-build, live Test DC,
 physical-device verification, tag, release, merge, G1 completion, or
-`core-wave1-ready` claim is made by this ADR. Complete source and documentation
-must be reviewed before one consolidated exact-head `ci-core`, `ci-android-ffi`,
-and `ci-android-apk` batch. Results from earlier heads are not inherited.
+`core-wave1-ready` claim is made by this ADR. The complete source and documentation
+were reviewed before one consolidated exact-head `ci-core`, `ci-android-ffi`, and
+`ci-android-apk` batch. Results from earlier heads are not inherited.
+
+## Exact source-head verification
+
+For source head `5239005f8e5bb92f173bea08d2cda3575117516a`, REST `gh run view`
+read-back confirms `completed`/`success` for the complete batch:
+
+- core `53117871928`: host job `164486190349` passed fmt, Clippy with
+  `-D warnings`, workspace tests, G0 contract verification, and aggregation;
+  no-std job `164486190646` and deny/audit job `164486190656` also passed;
+- Android FFI `53117871809`: job `164486189436` passed the Android binding build
+  and ELF verification;
+- Android APK `53117871789`: job `164486188831` passed. Public annotations confirm
+  `CI-EVIDENCE run=53117871789 test=success lint=success asmDebug=success
+  asmRelease=success`, `VERIFY PASS`, `CI-SIGN PASS`, and `MERGED-GATE PASS`.
+
+The APK annotations retain ten Kotlin lint diagnostics in UI-owned files and one
+Node.js 20 deprecation warning. Those nonfatal diagnostics are not edited in this
+CORE-only increment. These are remote CI results only, not local native Rust
+execution, live Test DC, physical-device verification, a production release, or a
+PR merge.
 
 ## Remaining gates
 
