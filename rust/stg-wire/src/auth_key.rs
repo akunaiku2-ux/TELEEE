@@ -58,9 +58,7 @@ impl fmt::Display for AuthKeyError {
                 "unexpected auth-key constructor: expected {expected:#010x}, got {actual:#010x}"
             ),
             Self::InvalidBody => formatter.write_str("invalid or misaligned auth-key body"),
-            Self::BodyTooLarge => {
-                formatter.write_str("auth-key body exceeds its local limit")
-            }
+            Self::BodyTooLarge => formatter.write_str("auth-key body exceeds its local limit"),
             Self::InvalidPqLength => formatter.write_str("pq must be exactly 64 bits"),
             Self::TooManyFingerprints => {
                 formatter.write_str("server public-key fingerprint vector exceeds its local bound")
@@ -206,10 +204,7 @@ impl<'a> ResPq<'a> {
 
     /// Selects only the caller-requested pinned profile. Unknown rotation
     /// fingerprints are ignored when the expected key is present exactly once.
-    pub fn select_pinned_key(
-        &self,
-        profile: RsaKeyProfile,
-    ) -> Result<PinnedRsaKey, AuthKeyError> {
+    pub fn select_pinned_key(&self, profile: RsaKeyProfile) -> Result<PinnedRsaKey, AuthKeyError> {
         let expected = pinned_rsa_key(profile);
         let opposite = pinned_rsa_key(match profile {
             RsaKeyProfile::Production => RsaKeyProfile::Test,
@@ -315,13 +310,10 @@ pub fn decode_res_pq(input: &[u8]) -> Result<ResPq<'_>, AuthKeyError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use alloc::{format, vec};
-    use alloc::vec::Vec;
+    use alloc::{format, vec, vec::Vec};
     use sha2::{Digest, Sha256};
 
-    const NONCE: [u8; 16] = [
-        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
-    ];
+    const NONCE: [u8; 16] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
     const SERVER_NONCE: [u8; 16] = [
         16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
     ];
@@ -334,9 +326,7 @@ mod tests {
         writer.write_int128(&NONCE).unwrap();
         writer.write_int128(&SERVER_NONCE).unwrap();
         writer.write_bytes(pq).unwrap();
-        writer
-            .write_u32(TL_VECTOR_CONSTRUCTOR_ID)
-            .unwrap();
+        writer.write_u32(TL_VECTOR_CONSTRUCTOR_ID).unwrap();
         writer.write_vector_length(fingerprints.len()).unwrap();
         for fingerprint in fingerprints {
             writer.write_i64(*fingerprint).unwrap();
@@ -355,8 +345,8 @@ mod tests {
 
     #[test]
     fn production_response_decodes_and_selects_only_its_profile() {
-        let decoded = decode_res_pq(include_bytes!("../tests/fixtures/res-pq-production.bin"))
-            .unwrap();
+        let decoded =
+            decode_res_pq(include_bytes!("../tests/fixtures/res-pq-production.bin")).unwrap();
         assert_eq!(decoded.nonce(), &NONCE);
         assert_eq!(decoded.server_nonce(), &SERVER_NONCE);
         assert_eq!(decoded.pq(), PQ.as_slice());
@@ -368,7 +358,9 @@ mod tests {
             vec![PRODUCTION_RSA_FINGERPRINT, UNKNOWN_FINGERPRINT]
         );
         assert_eq!(
-            decoded.select_pinned_key(RsaKeyProfile::Production).unwrap(),
+            decoded
+                .select_pinned_key(RsaKeyProfile::Production)
+                .unwrap(),
             pinned_rsa_key(RsaKeyProfile::Production)
         );
         assert!(matches!(
@@ -384,9 +376,7 @@ mod tests {
             decoded.fingerprints().collect::<Vec<_>>(),
             vec![TEST_RSA_FINGERPRINT, UNKNOWN_FINGERPRINT]
         );
-        let key = decoded
-            .select_pinned_key(RsaKeyProfile::Test)
-            .unwrap();
+        let key = decoded.select_pinned_key(RsaKeyProfile::Test).unwrap();
         assert_eq!(key.profile(), RsaKeyProfile::Test);
         assert_eq!(key.fingerprint(), TEST_RSA_FINGERPRINT);
         assert!(key.pem().contains("BEGIN RSA PUBLIC KEY"));
@@ -398,27 +388,28 @@ mod tests {
 
     #[test]
     fn selection_rejects_unknown_duplicate_and_opposite_profiles() {
-        let unknown = decode_res_pq(&res_pq_bytes(&PQ, &[UNKNOWN_FINGERPRINT])).unwrap();
+        let unknown_bytes = res_pq_bytes(&PQ, &[UNKNOWN_FINGERPRINT]);
+        let unknown = decode_res_pq(&unknown_bytes).unwrap();
         assert!(matches!(
             unknown.select_pinned_key(RsaKeyProfile::Production),
             Err(AuthKeyError::UnknownFingerprint)
         ));
 
-        let duplicate = decode_res_pq(&res_pq_bytes(
+        let duplicate_bytes = res_pq_bytes(
             &PQ,
             &[PRODUCTION_RSA_FINGERPRINT, PRODUCTION_RSA_FINGERPRINT],
-        ))
-        .unwrap();
+        );
+        let duplicate = decode_res_pq(&duplicate_bytes).unwrap();
         assert!(matches!(
             duplicate.select_pinned_key(RsaKeyProfile::Production),
             Err(AuthKeyError::AmbiguousFingerprint)
         ));
 
-        let opposite = decode_res_pq(&res_pq_bytes(
+        let opposite_bytes = res_pq_bytes(
             &PQ,
             &[PRODUCTION_RSA_FINGERPRINT, TEST_RSA_FINGERPRINT],
-        ))
-        .unwrap();
+        );
+        let opposite = decode_res_pq(&opposite_bytes).unwrap();
         assert!(matches!(
             opposite.select_pinned_key(RsaKeyProfile::Production),
             Err(AuthKeyError::ProfileMismatch)
@@ -494,19 +485,10 @@ mod tests {
 
     #[test]
     fn invalid_lengths_and_oversized_input_are_rejected() {
-        assert!(matches!(
-            decode_res_pq(&[]),
-            Err(AuthKeyError::InvalidBody)
-        ));
-        assert!(matches!(
-            decode_res_pq(&[0; 3]),
-            Err(AuthKeyError::InvalidBody)
-        ));
+        assert!(matches!(decode_res_pq(&[]), Err(AuthKeyError::InvalidBody)));
+        assert!(matches!(decode_res_pq(&[0; 3]), Err(AuthKeyError::InvalidBody)));
         let oversized = vec![0; MAX_MESSAGE_BODY_BYTES + 1];
-        assert!(matches!(
-            decode_res_pq(&oversized),
-            Err(AuthKeyError::BodyTooLarge)
-        ));
+        assert!(matches!(decode_res_pq(&oversized), Err(AuthKeyError::BodyTooLarge)));
     }
 
     #[test]
@@ -515,9 +497,9 @@ mod tests {
         assert_eq!(
             Sha256::digest(production.pem().as_bytes()).as_slice(),
             [
-                0xc8, 0x1f, 0x97, 0x6f, 0x60, 0xa0, 0x29, 0x23, 0xe5, 0xc4, 0x05, 0xf6,
-                0x9a, 0x1c, 0xf6, 0x5b, 0xde, 0x8c, 0x8d, 0xc8, 0xc8, 0xaf, 0xf1, 0x89,
-                0xf9, 0x2a, 0x45, 0x92, 0x3f, 0xae, 0x73, 0x03,
+                0xc8, 0x1f, 0x97, 0x6f, 0x60, 0xa0, 0x29, 0x23, 0xe5, 0xc4, 0x05, 0xf6, 0x9a, 0x1c,
+                0xf6, 0x5b, 0xde, 0x8c, 0x8d, 0xc8, 0xc8, 0xaf, 0xf1, 0x89, 0xf9, 0x2a, 0x45, 0x92,
+                0x3f, 0xae, 0x73, 0x03,
             ]
             .as_slice()
         );
@@ -525,9 +507,9 @@ mod tests {
         assert_eq!(
             Sha256::digest(test.pem().as_bytes()).as_slice(),
             [
-                0xf1, 0x0c, 0xc4, 0xbb, 0x47, 0x00, 0x74, 0x37, 0x97, 0x76, 0x0a, 0x4d,
-                0x6d, 0x14, 0x63, 0x5e, 0xf6, 0x64, 0x73, 0x30, 0xbd, 0x3b, 0x1f, 0x1c,
-                0x0c, 0x91, 0x7c, 0xec, 0x52, 0x50, 0xf3, 0xe4,
+                0xf1, 0x0c, 0xc4, 0xbb, 0x47, 0x00, 0x74, 0x37, 0x97, 0x76, 0x0a, 0x4d, 0x6d, 0x14,
+                0x63, 0x5e, 0xf6, 0x64, 0x73, 0x30, 0xbd, 0x3b, 0x1f, 0x1c, 0x0c, 0x91, 0x7c, 0xec,
+                0x52, 0x50, 0xf3, 0xe4,
             ]
             .as_slice()
         );
@@ -535,8 +517,8 @@ mod tests {
 
     #[test]
     fn debug_output_redacts_nonces_pq_and_pem() {
-        let decoded = decode_res_pq(include_bytes!("../tests/fixtures/res-pq-production.bin"))
-            .unwrap();
+        let decoded =
+            decode_res_pq(include_bytes!("../tests/fixtures/res-pq-production.bin")).unwrap();
         let rendered = format!("{decoded:?}");
         assert!(rendered.contains("redacted"));
         assert!(!rendered.contains(&format!("{NONCE:?}")));

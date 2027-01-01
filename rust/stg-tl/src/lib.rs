@@ -907,10 +907,9 @@ mod tests {
     #[cfg(feature = "bot-worker")]
     #[test]
     fn auth_key_handshake_constructor_ids_match_pinned_schema() -> Result<(), TlError> {
-        let request = generated_constructor_by_name("req_pq_multi")
-            .ok_or(TlError::InvalidConstructor)?;
-        let response = generated_constructor_by_name("resPQ")
-            .ok_or(TlError::InvalidConstructor)?;
+        let request =
+            generated_constructor_by_name("req_pq_multi").ok_or(TlError::InvalidConstructor)?;
+        let response = generated_constructor_by_name("resPQ").ok_or(TlError::InvalidConstructor)?;
         assert_eq!(request.id, 0xbe7e_8ef1);
         assert_eq!(response.id, 0x0516_2463);
         Ok(())

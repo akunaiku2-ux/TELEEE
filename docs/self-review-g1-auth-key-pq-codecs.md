@@ -90,6 +90,10 @@ Android cross-builds remain GitHub Actions gates and have not been run locally.
 
 - `git diff --check`, source/delimiter review, fixture hashes, and the independent
   Python fingerprint reproduction are editing/static checks only.
+- Initial exact-head run `53209775577` exposed three test-only `E0716` temporary
+  buffer borrows and rustfmt differences. The repair binds each generated response
+  buffer before decoding and applies the reported formatter diff; production codec
+  logic is unchanged. Final CI results are tracked separately on the new head.
 - Commit staging will be explicit and limited to the CORE/docs paths listed above;
   protected UI/docs entries will not be staged or committed.
 - The increment has no new dependency or advisory exception and does not weaken a
