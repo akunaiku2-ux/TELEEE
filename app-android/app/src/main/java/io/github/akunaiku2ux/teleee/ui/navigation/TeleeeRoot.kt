@@ -74,6 +74,22 @@ object Routes {
     val tabRoots = setOf(CHATS, DRIVE, GALLERY, TRANSFERS, SETTINGS)
 }
 
+/**
+ * Onboarding gate (G4.19, ADR 0142): onboarding is pushed over the chats
+ * start destination until the persisted flag says setup is complete
+ * (process-death safe) — but only *from* chats, never hijacking whatever
+ * destination the user is currently on.
+ */
+internal fun shouldRedirectToOnboarding(onboardingDone: Boolean, currentRoute: String?): Boolean =
+    !onboardingDone && currentRoute == Routes.CHATS
+
+/**
+ * Bottom-bar visibility (G4.19, ADR 0142): shown only on tab roots —
+ * hidden on onboarding/auth flows, settings sub-screens, and lab.
+ */
+internal fun isTabRoute(route: String?): Boolean =
+    route != null && route in Routes.tabRoots
+
 @Composable
 fun TeleeeRoot(vm: TeleeeViewModel) {
     val prefsUi by vm.prefsUi.collectAsState()
@@ -82,17 +98,15 @@ fun TeleeeRoot(vm: TeleeeViewModel) {
     val currentRoute = backStackEntry?.destination?.route
 
     TeleeeTheme(themeMode = prefsUi.themeMode, dynamicColor = prefsUi.dynamicColor) {
-        // Onboarding is pushed over the chats start destination until the
-        // persisted flag says setup is complete (process-death safe).
         LaunchedEffect(prefsUi.onboardingDone) {
-            if (!prefsUi.onboardingDone && currentRoute == Routes.CHATS) {
+            if (shouldRedirectToOnboarding(prefsUi.onboardingDone, currentRoute)) {
                 navController.navigate(Routes.ONBOARDING) { launchSingleTop = true }
             }
         }
 
         Scaffold(
             bottomBar = {
-                if (currentRoute in Routes.tabRoots) {
+                if (isTabRoute(currentRoute)) {
                     NavigationBar {
                         val tabs = listOf(
                             Triple(Routes.CHATS, R.string.tab_chats, Icons.Filled.Email),
