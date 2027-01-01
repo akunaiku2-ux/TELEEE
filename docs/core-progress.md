@@ -637,6 +637,32 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   dan dicatat untuk SHA aktual. Tidak ada build native lokal, live Test DC, physical-device
   verification, tag, release, merge, G1 completion, atau `core-wave1-ready` claim. Live Test DC
   memerlukan `STG_TEST_DC_ONLY=1` plus separate explicit approval.
+
+## G1 bounded RPC response correlation — source checkpoint
+
+- Increment berikutnya menambahkan `rust/stg-wire/src/response.rs` serta export `stg_wire::response`.
+  `ResponseRegistry` adalah registry bounded satu sesi (maksimum 1.024 registration) yang mengambil
+  request ID dan client msg ID dari `RequestTracker` yang sudah `Sent`/`Acked`. Response decoder
+  dipilih eksplisit: `RpcError` memakai codec ADR-0122, sedangkan `ApplicationObject` tetap memakai
+  `decode_application_object` tanpa melemahkan gate dynamic Object.
+- Response `rpc_result` dikorelasikan melalui `req_msg_id`; `decode_body` hanya menerima hasil yang
+  sudah ter-delimit dan ID request eksplisit dari caller. Constructor service termasuk `rpc_error`,
+  `future_salt` bare element, dan wrapper manual ditolak pada jalur application response. Decode menerima
+  mutable `RequestTracker` sebagai batas integrasi eksplisit: setelah payload lengkap tervalidasi, sukses
+  decode mencatat request terkait `Answered` dan mengonsumsi registration. `rpc_error` tetap respons RPC
+  yang valid dengan typed error, bukan kegagalan transport. Respons malformed/mismatch/stale/wrong-session
+  tidak mengubah registration atau status tracker. Setelah retry dengan msg ID baru, caller harus
+  unregister/register ulang secara eksplisit; respons lama ditolak.
+- ADR-0125 dan `docs/self-review-g1-rpc-response.md` mencatat batas bukti statis. Increment ini tidak
+  mengubah `plan_nested_dispatch`, replay/`SessionOwner` ACK processing, outgoing `CONSTRUCTOR_POLICIES`, schema,
+  transport/storage, Lab/probe/core/FFI, atau UI-owned source. WASM rustfmt dan `git diff --check`
+  hanya static/editing checks; exact-head CI harus dijalankan dan dibaca kembali untuk SHA aktual.
+  Tidak ada build native lokal, live Test DC, physical-device verification, tag, release, merge,
+  G1 completion, atau `core-wave1-ready` claim. Live Test DC memerlukan `STG_TEST_DC_ONLY=1`
+  plus separate explicit approval.
+
+## Historical RPC error repair notes
+
 - Repair checkpoint: head `a0a9b38…` mempunyai core run `53049122023` gagal pada Clippy
   `collapsible_if` dan test-only `E0716` karena encoded buffer sementara. APK run `53049127253`
   pada head lama tetap historical. Repair menyimpan encoded buffer sebelum decoding dan
