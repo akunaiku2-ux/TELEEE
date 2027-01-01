@@ -802,3 +802,25 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   Follow-up dokumentasi-only `[skip ci]` tidak mewariskan CI ke SHA-nya.
 - Tidak ada build native lokal, live Test DC, perangkat fisik, release, merge baru,
   G1 completion, atau `core-wave1-ready` claim.
+
+## G1 bounded DC migration planner — source checkpoint
+
+- Increment Sans-I/O menambahkan `rust/stg-net/src/migration.rs` dan export-nya di
+  `rust/stg-net/src/lib.rs`: planner rantai DC terbatas, empat keluarga RPC
+  migrasi, policy sesi user/bot, marker `initConnection`, serta migrasi token QR
+  yang dipinjam dan ter-redact. Tidak ada socket, DNS, parser RPC kedua, dependensi
+  baru, lockfile, schema, workflow, atau path milik UI yang diubah.
+- `MAX_MIGRATION_HOPS = 3` dan batas token 1024 byte adalah batas resource lokal,
+  bukan konstanta server Telegram. Target harus DC logis 1..5 dan mewarisi profil
+  produksi/Test; loop, target sama, percampuran profil, token kosong/terlalu besar,
+  dan kelelahan hop ditolak tanpa menggerakkan snapshot planner.
+- ADR-0037 dan BAB 28.17 ditulis sebelum CI bersama unit test untuk seluruh keluarga
+  migrasi, offset wire/key-exchange, policy user/bot, redaction token, invalid input,
+  loop, hop bound, dan atomic rejection. Tujuh entri UI/docs lokal tetap di luar
+  commit dan tidak di-stage.
+- Gerbang verifikasi exact-head `ci-core`, `ci-android-ffi`, dan `ci-android-apk`
+  dicatat pada PR/Status Board setelah run; hasil head lain tidak diwariskan. Tidak
+  ada build native lokal, live Test DC, perangkat fisik, release, G1 completion,
+  atau `core-wave1-ready` claim pada checkpoint ini. Integrasi RPC/transport,
+  auth-key/PFS/SRP, penyimpanan sesi, socket/DC/DNS live, dan gerbang device/release
+  tetap terbuka.
