@@ -1,4 +1,8 @@
-# ADR 0136 — Mock-server service ID vector codecs and policies
+# ADR 0137 — Mock-server service ID vector codecs and policies
+
+> Renumbered from 0136 to 0137: number 0136 was already taken on main by
+> the UI lane's G4.14 ADR when PR #72 merged. Content unchanged; all
+> references updated mechanically.
 
 Status: G1 bounded test-only source checkpoint. Two regression tests, this ADR,
 BAB 28.15, and the progress entry were written before CI. Exact-source CI succeeded
@@ -17,7 +21,7 @@ for these two ID-vector constructors and their receive policies.
 PR #70 was merged at merge commit
 `c16b94f4f10e528830a4d216814fe02dd1da9c6c`. Its bad-server-salt evidence is
 historical and is not rewritten. ADR-0134 and ADR-0135 belong to earlier
-increments; this CORE increment uses ADR-0136 and BAB 28.15. No UI-owned path is
+increments; this CORE increment uses ADR-0137 and BAB 28.15. No UI-owned path is
 edited.
 
 ## Decision

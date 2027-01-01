@@ -1,6 +1,6 @@
 # Self-review BAB 28.15 — mock-server service ID vectors
 
-**Status: test-only implementation and ADR-0136 were reviewed before CI. Exact-source
+**Status: test-only implementation and ADR-0137 were reviewed before CI. Exact-source
 CI succeeded for `8e9c229d7b0431632b369509891a7ec8f4bb758e`; this documentation-only
 follow-up does not inherit CI. Not G1 complete, live-verified, physical-device
 verified, released, merged, or `core-wave1-ready`.**
@@ -13,7 +13,7 @@ Changed inputs for this increment:
 
 - `rust/stg-wire/tests/mock_server.rs`: two deterministic tests for the existing
   `msgs_state_req` and `msg_resend_req` ID-vector codecs and receive policies;
-- `docs/adr/0136-mock-server-service-id-vectors.md`: scope and verification
+- `docs/adr/0137-mock-server-service-id-vectors.md`: scope and verification
   boundary;
 - `docs/self-review-g1-mock-server-service-id-vectors.md`: this BAB 28.15 static
   review;
@@ -23,7 +23,7 @@ No production Rust module, public API, dependency, lockfile, schema, workflow,
 generated registry, credential, live endpoint, or UI-owned source file is changed.
 The seven preserved local UI/docs worktree entries remain separate and unstaged.
 ADR-0134, ADR-0135, and the merged PR #70 evidence are historical and are not
-rewritten. This increment uses ADR-0136.
+rewritten. This increment uses ADR-0137.
 
 ## BAB 28.15.2 — correctness review
 

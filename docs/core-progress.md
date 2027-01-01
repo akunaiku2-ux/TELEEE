@@ -765,7 +765,7 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   `Vector<long>` framing, outgoing/incoming seq_no dan ACK policy, serta rejection
   malformed, truncated, bare-vector, trailing, oversized, dan nonpositive input.
   Setiap rejection service diperiksa dengan snapshot session sebelum/sesudah.
-- ADR-0136 dan BAB 28.15 ditulis sebelum CI. Tidak ada production Rust, recovery,
+- ADR-0137 dan BAB 28.15 ditulis sebelum CI. Tidak ada production Rust, recovery,
   recent-send management, storage, networking, atau UI-owned path yang diubah.
   Tujuh entri UI/docs lokal tetap dipertahankan di luar commit.
 - Source `8e9c229d7b0431632b369509891a7ec8f4bb758e` telah exact-head **SUCCESS**:
