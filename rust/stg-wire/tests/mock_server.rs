@@ -876,13 +876,10 @@ fn mock_server_service_id_vectors_round_trip_and_policies() -> Result<(), TestEr
         }
 
         let mut session = owner()?;
-        for (seqno, acknowledge, pending) in
-            [(2_i32, false, 0_usize), (1_i32, true, 1_usize)]
-        {
+        for (seqno, acknowledge, pending) in [(2_i32, false, 0_usize), (1_i32, true, 1_usize)] {
             let envelope = server.envelope(&body, seqno)?;
             let record = server.decrypt(&envelope)?;
-            let received =
-                session.receive_service_record(&record, constructor_id, LOCAL_NOW)?;
+            let received = session.receive_service_record(&record, constructor_id, LOCAL_NOW)?;
             assert_eq!(received.replay, ReplayDecision::Accepted);
             assert_eq!(received.acknowledge, acknowledge);
             assert!(received.ack_update.batch.is_none());
@@ -955,17 +952,17 @@ fn mock_server_service_id_vectors_reject_bad_input_atomically() -> Result<(), Te
         let cases = [
             (malformed, unexpected_eof, unexpected_eof),
             (truncated, unexpected_eof, unexpected_eof),
-            (
-                bare_vector,
-                bad_vector_constructor,
-                bad_vector_constructor,
-            ),
+            (bare_vector, bad_vector_constructor, bad_vector_constructor),
             (
                 trailing,
                 ServiceError::Tl(TlError::TrailingBytes),
                 ServiceError::Tl(TlError::TrailingBytes),
             ),
-            (oversized, ServiceError::TooManyIds, ServiceError::TooManyIds),
+            (
+                oversized,
+                ServiceError::TooManyIds,
+                ServiceError::TooManyIds,
+            ),
             (
                 nonpositive,
                 ServiceError::InvalidMessageId,
@@ -992,9 +989,7 @@ fn mock_server_service_id_vectors_reject_bad_input_atomically() -> Result<(), Te
             let envelope = server.envelope(&body, 2)?;
             let record = server.decrypt(&envelope)?;
             let result = session.receive_service_record(&record, constructor_id, LOCAL_NOW);
-            assert!(
-                matches!(result, Err(SessionError::Service(error)) if error == service_error)
-            );
+            assert!(matches!(result, Err(SessionError::Service(error)) if error == service_error));
             assert_eq!(snapshot(&session), before);
         }
         Ok(())
