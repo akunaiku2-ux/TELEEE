@@ -5,7 +5,7 @@
 
 use std::vec;
 
-use stg_tl::{TL_VECTOR_CONSTRUCTOR_ID, TlError, TlString};
+use stg_tl::{TL_VECTOR_CONSTRUCTOR_ID, TlError, TlString, Writer};
 use stg_wire::Decoder;
 use stg_wire::Transport;
 use stg_wire::WireError;
@@ -53,8 +53,10 @@ use stg_wire::service::BadMessageAction;
 use stg_wire::service::BadMsgNotification;
 use stg_wire::service::BadServerSalt;
 use stg_wire::service::BadServerSaltAction;
+use stg_wire::service::FUTURE_SALTS_CONSTRUCTOR_ID;
 use stg_wire::service::MAX_SERVICE_IDS;
 use stg_wire::service::MSG_RESEND_REQ_CONSTRUCTOR_ID;
+use stg_wire::service::MSGS_ALL_INFO_CONSTRUCTOR_ID;
 use stg_wire::service::MSGS_STATE_REQ_CONSTRUCTOR_ID;
 use stg_wire::service::NEW_SESSION_CREATED_CONSTRUCTOR_ID;
 use stg_wire::service::PING_CONSTRUCTOR_ID;
@@ -262,6 +264,45 @@ fn service_body(constructor_id: u32, fields: &[u8]) -> Vec<u8> {
     body.extend_from_slice(&constructor_id.to_le_bytes());
     body.extend_from_slice(fields);
     body
+}
+
+fn fixture(
+    build: impl FnOnce(&mut Writer) -> Result<(), TlError>,
+) -> Result<Vec<u8>, ServiceError> {
+    let mut writer = Writer::new();
+    build(&mut writer)?;
+    Ok(writer.into_inner())
+}
+
+fn all_info_fixture() -> Result<Vec<u8>, ServiceError> {
+    fixture(|writer| {
+        writer.write_u32(MSGS_ALL_INFO_CONSTRUCTOR_ID)?;
+        writer.write_u32(TL_VECTOR_CONSTRUCTOR_ID)?;
+        writer.write_vector_length(2)?;
+        writer.write_i64(10)?;
+        writer.write_i64(20)?;
+        // Eight encoded bytes keep the complete record body 4-byte aligned.
+        writer.write_string("info")?;
+        Ok(())
+    })
+}
+
+fn future_salts_fixture() -> Result<Vec<u8>, ServiceError> {
+    fixture(|writer| {
+        writer.write_u32(FUTURE_SALTS_CONSTRUCTOR_ID)?;
+        writer.write_i64(10)?;
+        writer.write_i32(100)?;
+        // future_salts uses a bare vector of fixed-size future_salt bodies.
+        writer.write_vector_length(2)?;
+        for (valid_since, valid_until, salt) in
+            [(90_i32, 110_i32, 7_i64), (120_i32, 130_i32, 8_i64)]
+        {
+            writer.write_i32(valid_since)?;
+            writer.write_i32(valid_until)?;
+            writer.write_i64(salt)?;
+        }
+        Ok(())
+    })
 }
 
 /// Feeds one Intermediate frame one byte at a time, proving that no complete
@@ -1007,6 +1048,200 @@ fn mock_server_service_id_vectors_reject_bad_input_atomically() -> Result<(), Te
         MSG_RESEND_REQ_CONSTRUCTOR_ID,
         encode_msg_resend_req,
         decode_msg_resend_req,
+    )?;
+    Ok(())
+}
+
+#[test]
+fn mock_server_info_and_future_salts_valid_and_never_ack() -> Result<(), TestError> {
+    fn check_valid(
+        server: &mut MockServer,
+        constructor_id: u32,
+        body: &[u8],
+    ) -> Result<(), TestError> {
+        assert_eq!(seq_no_policy(constructor_id), Ok(SeqNoPolicy::Unverified));
+        assert_eq!(validate_incoming_seq_no(constructor_id, 1), Ok(false));
+        assert_eq!(validate_incoming_seq_no(constructor_id, 2), Ok(false));
+        assert_eq!(
+            validate_outgoing_seq_no(constructor_id, 1),
+            Err(ServiceError::UnverifiedConstructor(constructor_id))
+        );
+
+        let mut session = owner()?;
+        for seqno in [1_i32, 2_i32] {
+            let envelope = server.envelope(body, seqno)?;
+            let record = server.decrypt(&envelope)?;
+            let received = session.receive_service_record(&record, constructor_id, LOCAL_NOW)?;
+            assert_eq!(received.replay, ReplayDecision::Accepted);
+            assert!(!received.acknowledge);
+            assert!(received.ack_update.batch.is_none());
+            assert_eq!(session.pending_ack_len(), 0);
+        }
+        Ok(())
+    }
+
+    let all_info = all_info_fixture()?;
+    assert_eq!(all_info.len(), 36);
+    assert_eq!(&all_info[..4], &MSGS_ALL_INFO_CONSTRUCTOR_ID.to_le_bytes());
+    assert_eq!(&all_info[4..8], &TL_VECTOR_CONSTRUCTOR_ID.to_le_bytes());
+    assert_eq!(&all_info[8..12], &2_i32.to_le_bytes());
+    assert_eq!(&all_info[12..20], &10_i64.to_le_bytes());
+    assert_eq!(&all_info[20..28], &20_i64.to_le_bytes());
+    assert_eq!(&all_info[28..], &[4, b'i', b'n', b'f', b'o', 0, 0, 0]);
+
+    let future_salts = future_salts_fixture()?;
+    assert_eq!(future_salts.len(), 52);
+    assert_eq!(
+        &future_salts[..4],
+        &FUTURE_SALTS_CONSTRUCTOR_ID.to_le_bytes()
+    );
+    assert_eq!(&future_salts[4..12], &10_i64.to_le_bytes());
+    assert_eq!(&future_salts[12..16], &100_i32.to_le_bytes());
+    // The count is bare; there is no TL vector constructor at this offset.
+    assert_eq!(&future_salts[16..20], &2_i32.to_le_bytes());
+    assert_eq!(&future_salts[20..24], &90_i32.to_le_bytes());
+    assert_eq!(&future_salts[24..28], &110_i32.to_le_bytes());
+    assert_eq!(&future_salts[28..36], &7_i64.to_le_bytes());
+    assert_eq!(&future_salts[36..40], &120_i32.to_le_bytes());
+    assert_eq!(&future_salts[40..44], &130_i32.to_le_bytes());
+    assert_eq!(&future_salts[44..52], &8_i64.to_le_bytes());
+
+    let mut server = MockServer::new()?;
+    check_valid(&mut server, MSGS_ALL_INFO_CONSTRUCTOR_ID, &all_info)?;
+    check_valid(&mut server, FUTURE_SALTS_CONSTRUCTOR_ID, &future_salts)?;
+    Ok(())
+}
+
+#[test]
+fn mock_server_info_and_future_salts_reject_bad_input_atomically() -> Result<(), TestError> {
+    fn check_rejections(
+        server: &mut MockServer,
+        constructor_id: u32,
+        cases: Vec<(Vec<u8>, ServiceError)>,
+    ) -> Result<(), TestError> {
+        let mut session = owner()?;
+        let snapshot = |session: &SessionOwner| {
+            (
+                session.session_id(),
+                session.replay_len(),
+                session.pending_ack_len(),
+                session.server_time().offset(),
+                session.server_time().is_observed(),
+                session.client_msg_id_last(),
+                session.server_msg_id_last(),
+                session.content_message_count(),
+            )
+        };
+        let before = snapshot(&session);
+        for (body, expected) in cases {
+            let envelope = server.envelope(&body, 2)?;
+            let record = server.decrypt(&envelope)?;
+            let result = session.receive_service_record(&record, constructor_id, LOCAL_NOW);
+            assert!(matches!(result, Err(SessionError::Service(error)) if error == expected));
+            assert_eq!(snapshot(&session), before);
+        }
+        Ok(())
+    }
+
+    let mut server = MockServer::new()?;
+
+    let valid = all_info_fixture()?;
+    let mut missing_string = valid.clone();
+    missing_string.truncate(28);
+    let mut truncated = valid.clone();
+    truncated.truncate(20);
+    let bare_vector = fixture(|writer| {
+        writer.write_u32(MSGS_ALL_INFO_CONSTRUCTOR_ID)?;
+        writer.write_vector_length(1)?;
+        writer.write_i64(10)?;
+        writer.write_string("info")?;
+        Ok(())
+    })?;
+    let nonpositive = fixture(|writer| {
+        writer.write_u32(MSGS_ALL_INFO_CONSTRUCTOR_ID)?;
+        writer.write_u32(TL_VECTOR_CONSTRUCTOR_ID)?;
+        writer.write_vector_length(1)?;
+        writer.write_i64(0)?;
+        writer.write_string("info")?;
+        Ok(())
+    })?;
+    let oversized = fixture(|writer| {
+        writer.write_u32(MSGS_ALL_INFO_CONSTRUCTOR_ID)?;
+        writer.write_u32(TL_VECTOR_CONSTRUCTOR_ID)?;
+        writer.write_vector_length(MAX_SERVICE_IDS + 1)?;
+        writer.write_string("info")?;
+        Ok(())
+    })?;
+    let mut trailing = valid.clone();
+    trailing.extend_from_slice(&[0_u8; 4]);
+    let unexpected_eof = ServiceError::Tl(TlError::UnexpectedEof);
+    check_rejections(
+        &mut server,
+        MSGS_ALL_INFO_CONSTRUCTOR_ID,
+        vec![
+            (missing_string, unexpected_eof),
+            (truncated, unexpected_eof),
+            (
+                bare_vector,
+                ServiceError::InvalidConstructor {
+                    expected: TL_VECTOR_CONSTRUCTOR_ID,
+                    actual: 1,
+                },
+            ),
+            (nonpositive, ServiceError::InvalidMessageId),
+            (oversized, ServiceError::TooManyIds),
+            (trailing, ServiceError::Tl(TlError::TrailingBytes)),
+        ],
+    )?;
+
+    let valid = future_salts_fixture()?;
+    let missing_vector = valid[..16].to_vec();
+    let mut truncated = valid.clone();
+    truncated.truncate(truncated.len() - 4);
+    let boxed_vector = fixture(|writer| {
+        writer.write_u32(FUTURE_SALTS_CONSTRUCTOR_ID)?;
+        writer.write_i64(10)?;
+        writer.write_i32(100)?;
+        writer.write_u32(TL_VECTOR_CONSTRUCTOR_ID)?;
+        writer.write_vector_length(1)?;
+        writer.write_i32(90)?;
+        writer.write_i32(110)?;
+        writer.write_i64(7)?;
+        Ok(())
+    })?;
+    let nonpositive = fixture(|writer| {
+        writer.write_u32(FUTURE_SALTS_CONSTRUCTOR_ID)?;
+        writer.write_i64(0)?;
+        writer.write_i32(100)?;
+        writer.write_vector_length(1)?;
+        writer.write_i32(90)?;
+        writer.write_i32(110)?;
+        writer.write_i64(7)?;
+        Ok(())
+    })?;
+    let oversized = fixture(|writer| {
+        writer.write_u32(FUTURE_SALTS_CONSTRUCTOR_ID)?;
+        writer.write_i64(10)?;
+        writer.write_i32(100)?;
+        writer.write_vector_length(MAX_SERVICE_IDS + 1)?;
+        Ok(())
+    })?;
+    let mut trailing = valid.clone();
+    trailing.extend_from_slice(&[0_u8; 4]);
+    check_rejections(
+        &mut server,
+        FUTURE_SALTS_CONSTRUCTOR_ID,
+        vec![
+            (missing_vector, unexpected_eof),
+            (truncated, unexpected_eof),
+            (
+                boxed_vector,
+                ServiceError::Tl(TlError::TooManyVectorElements),
+            ),
+            (nonpositive, ServiceError::InvalidMessageId),
+            (oversized, ServiceError::TooManyIds),
+            (trailing, ServiceError::Tl(TlError::TrailingBytes)),
+        ],
     )?;
     Ok(())
 }
