@@ -54,17 +54,31 @@ class MainActivity : ComponentActivity() {
      */
     private fun handleIncomingIntent(intent: Intent?) {
         val app = application as? TeleeeApplication ?: return
-        when (intent?.action) {
-            Intent.ACTION_SEND -> {
-                val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
-                if (text.isNotEmpty()) app.offerSharedText(text)
-            }
-            Intent.ACTION_VIEW -> {
-                val data = intent.dataString?.trim().orEmpty()
-                if (data.startsWith("magnet:", ignoreCase = true)) {
-                    app.offerSharedText(data)
-                }
-            }
-        }
+        val sharedText = sharedTextFromIntent(
+            action = intent?.action,
+            extraText = intent?.getStringExtra(Intent.EXTRA_TEXT),
+            dataString = intent?.dataString,
+        )
+        if (sharedText != null) app.offerSharedText(sharedText)
     }
+}
+
+/**
+ * Pure acceptance decision for incoming share intents (G4.17, ADR 0140;
+ * extracted verbatim from `handleIncomingIntent` so the untrusted-input
+ * rules are unit-pinnable without Android classes). Returns the trimmed
+ * text to offer, or null to ignore the intent:
+ * - SEND: any non-blank EXTRA_TEXT (the dialog only previews/copies it;
+ *   length is capped downstream in `offerSharedText`).
+ * - VIEW: only `magnet:` URIs (after trimming, case-insensitive scheme).
+ * - anything else (including null action): ignored.
+ */
+internal fun sharedTextFromIntent(
+    action: String?,
+    extraText: String?,
+    dataString: String?,
+): String? = when (action) {
+    Intent.ACTION_SEND -> extraText?.trim()?.takeIf { it.isNotEmpty() }
+    Intent.ACTION_VIEW -> dataString?.trim()?.takeIf { it.startsWith("magnet:", ignoreCase = true) }
+    else -> null
 }
