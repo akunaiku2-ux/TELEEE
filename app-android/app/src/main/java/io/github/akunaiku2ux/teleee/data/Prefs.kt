@@ -61,19 +61,19 @@ internal fun Preferences.toPrefsUi(): PrefsUi {
     val defaults = PrefsUi()
     return PrefsUi(
         themeMode = runCatching {
-            ThemeMode.valueOf(this[PrefsPrefsKeys.themeMode] ?: defaults.themeMode.name)
+            ThemeMode.valueOf(this[PrefsKeys.themeMode] ?: defaults.themeMode.name)
         }.getOrDefault(defaults.themeMode),
-        dynamicColor = this[PrefsPrefsKeys.dynamicColor] ?: defaults.dynamicColor,
+        dynamicColor = this[PrefsKeys.dynamicColor] ?: defaults.dynamicColor,
         environment = runCatching {
-            Environment.valueOf(this[PrefsPrefsKeys.environment] ?: defaults.environment.name)
+            Environment.valueOf(this[PrefsKeys.environment] ?: defaults.environment.name)
         }.getOrDefault(defaults.environment),
-        readOnly = this[PrefsPrefsKeys.readOnly] ?: defaults.readOnly,
-        flagSecure = this[PrefsPrefsKeys.flagSecure] ?: defaults.flagSecure,
-        autoClearOnSwitch = this[PrefsPrefsKeys.autoClear] ?: defaults.autoClearOnSwitch,
-        cacheQuotaMb = this[PrefsPrefsKeys.cacheQuotaMb] ?: defaults.cacheQuotaMb,
-        onboardingDone = this[PrefsPrefsKeys.onboardingDone] ?: defaults.onboardingDone,
-        apiId = this[PrefsPrefsKeys.apiId] ?: defaults.apiId,
-        accountLabel = this[PrefsPrefsKeys.accountLabel] ?: defaults.accountLabel,
+        readOnly = this[PrefsKeys.readOnly] ?: defaults.readOnly,
+        flagSecure = this[PrefsKeys.flagSecure] ?: defaults.flagSecure,
+        autoClearOnSwitch = this[PrefsKeys.autoClear] ?: defaults.autoClearOnSwitch,
+        cacheQuotaMb = this[PrefsKeys.cacheQuotaMb] ?: defaults.cacheQuotaMb,
+        onboardingDone = this[PrefsKeys.onboardingDone] ?: defaults.onboardingDone,
+        apiId = this[PrefsKeys.apiId] ?: defaults.apiId,
+        accountLabel = this[PrefsKeys.accountLabel] ?: defaults.accountLabel,
     )
 }
 
