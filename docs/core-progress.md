@@ -699,3 +699,18 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   `53049606366` pada head itu hanya historical. Repair berikutnya mewajibkan nama migrasi
   ASCII graphic agar input non-UTF-8 tetap `Other` dengan raw bytes utuh; exact-head CI repair
   belum diklaim sampai read-back selesai.
+
+## G1 deterministic ACK mock-server composition — source checkpoint
+
+- Increment test-only menambahkan dua test pada `rust/stg-wire/tests/mock_server.rs`:
+  count-threshold ACK batch dan duplicate repair dengan round-trip `msgs_ack`,
+  serta pengecualian ACK `new_session_created`/`ping`, flush waktu, dan rejection
+  atomic body malformed. ADR-0132 dan BAB 28.12 ditulis sebelum CI; ADR-0131 tetap
+  menjadi milik alur UI PR #66.
+- Tidak ada production Rust, lifecycle/session replacement, automatic ACK sender,
+  recursive dispatch, networking, storage, atau UI-owned path yang diubah. Tujuh
+  entri UI/docs lokal tetap dipertahankan di luar commit CORE ini.
+- Belum ada klaim exact-head CI untuk SHA baru, build native lokal, live Test DC,
+  physical-device verification, release, merge, G1 completion, atau
+  `core-wave1-ready`. Exact-head core/FFI/APK harus dijalankan dan dibaca kembali
+  setelah review statis selesai; hasil head sebelumnya tidak diwariskan.

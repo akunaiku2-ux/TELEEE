@@ -47,7 +47,11 @@ use stg_wire::response::ResponseError;
 use stg_wire::response::ResponseRegistry;
 use stg_wire::rpc::RpcError;
 use stg_wire::rpc::encode_rpc_error;
+use stg_wire::service::NEW_SESSION_CREATED_CONSTRUCTOR_ID;
+use stg_wire::service::PING_CONSTRUCTOR_ID;
 use stg_wire::service::ServiceError;
+use stg_wire::service::decode_msgs_ack;
+use stg_wire::service::encode_msgs_ack;
 use stg_wire::session::OutgoingHeaders;
 use stg_wire::session::SessionError;
 use stg_wire::session::SessionOwner;
@@ -227,6 +231,13 @@ fn rpc_result_body(request_msg_id: i64) -> Result<Vec<u8>, TestError> {
     let error = RpcError::new(429, TlString::from_text("FLOOD_WAIT_17"));
     let error = encode_rpc_error(&error)?;
     Ok(encode_rpc_result(&RpcResult::new(request_msg_id, &error))?)
+}
+
+fn service_body(constructor_id: u32, fields: &[u8]) -> Vec<u8> {
+    let mut body = Vec::new();
+    body.extend_from_slice(&constructor_id.to_le_bytes());
+    body.extend_from_slice(fields);
+    body
 }
 
 /// Feeds one Intermediate frame one byte at a time, proving that no complete
@@ -533,5 +544,118 @@ fn reconnect_non_idempotent_retry_reconciles_random_id_each_attempt() -> Result<
         Some(RequestStatus::Sent)
     );
     assert_eq!(tracker.get(2).map(|record| record.attempts()), Some(2));
+    Ok(())
+}
+
+#[test]
+fn mock_server_ack_batch_and_duplicate_repair_round_trip() -> Result<(), TestError> {
+    let mut server = MockServer::new()?;
+    let mut session = owner()?;
+
+    let first_envelope = server.envelope(&BODY, 1)?;
+    let first = server.decrypt(&first_envelope)?;
+    let first_id = first.msg_id;
+    let first_receive = session.receive_record(&first, LOCAL_NOW)?;
+    assert_eq!(first_receive.replay, ReplayDecision::Accepted);
+    assert!(first_receive.acknowledge);
+    assert!(first_receive.ack_update.batch.is_none());
+    assert_eq!(session.pending_ack_len(), 1);
+
+    let second_envelope = server.envelope(&BODY, 1)?;
+    let second = server.decrypt(&second_envelope)?;
+    let second_id = second.msg_id;
+    let second_receive = session.receive_record(&second, LOCAL_NOW)?;
+    let batch = second_receive
+        .ack_update
+        .batch
+        .expect("two content-related records reach the count threshold");
+    let expected_ids = vec![first_id, second_id];
+    assert_eq!(batch.session_id, SESSION_ID);
+    assert_eq!(batch.msg_ids, expected_ids);
+    assert_eq!(session.pending_ack_len(), 0);
+
+    let encoded = encode_msgs_ack(&batch.msg_ids)?;
+    assert_eq!(decode_msgs_ack(&encoded)?, expected_ids);
+
+    // A duplicate is not dispatched again, but its content-related parity still
+    // queues a repair ACK after the previous batch was taken.
+    let duplicate = session.receive_record(&first, LOCAL_NOW)?;
+    assert_eq!(duplicate.replay, ReplayDecision::Duplicate);
+    assert!(duplicate.acknowledge);
+    assert_eq!(session.pending_ack_len(), 1);
+    let repair = session
+        .take_ack_batch(LOCAL_NOW)?
+        .expect("duplicate repair ACK is pending");
+    assert_eq!(repair.session_id, SESSION_ID);
+    assert_eq!(repair.msg_ids, vec![first_id]);
+    assert_eq!(session.pending_ack_len(), 0);
+    Ok(())
+}
+
+#[test]
+fn mock_server_service_ack_exceptions_and_malformed_body_are_atomic() -> Result<(), TestError> {
+    let mut server = MockServer::new()?;
+    let mut session = owner()?;
+
+    let mut created_fields = Vec::new();
+    created_fields.extend_from_slice(&1_i64.to_le_bytes());
+    created_fields.extend_from_slice(&2_i64.to_le_bytes());
+    created_fields.extend_from_slice(&3_i64.to_le_bytes());
+    let created_body = service_body(NEW_SESSION_CREATED_CONSTRUCTOR_ID, &created_fields);
+    let created_envelope = server.envelope(&created_body, 2)?;
+    let created = server.decrypt(&created_envelope)?;
+    let created_id = created.msg_id;
+    let created_receive =
+        session.receive_service_record(&created, NEW_SESSION_CREATED_CONSTRUCTOR_ID, LOCAL_NOW)?;
+    assert_eq!(created_receive.replay, ReplayDecision::Accepted);
+    assert!(created_receive.acknowledge);
+    assert!(created_receive.ack_update.batch.is_none());
+    assert_eq!(session.pending_ack_len(), 1);
+
+    // Constructor policy overrides parity: ping is never acknowledged here,
+    // even when its outer seq_no is odd.
+    let ping_body = service_body(PING_CONSTRUCTOR_ID, &7_i64.to_le_bytes());
+    let ping_envelope = server.envelope(&ping_body, 1)?;
+    let ping = server.decrypt(&ping_envelope)?;
+    let ping_receive = session.receive_service_record(&ping, PING_CONSTRUCTOR_ID, LOCAL_NOW)?;
+    assert_eq!(ping_receive.replay, ReplayDecision::Accepted);
+    assert!(!ping_receive.acknowledge);
+    assert!(ping_receive.ack_update.batch.is_none());
+    assert_eq!(session.pending_ack_len(), 1);
+
+    assert!(session.flush_due(LOCAL_NOW + 1_999_999_999)?.is_none());
+    let due = session
+        .flush_due(LOCAL_NOW + 2_000_000_000)?
+        .expect("the first pending service ACK reaches the flush interval");
+    assert_eq!(due.session_id, SESSION_ID);
+    assert_eq!(due.msg_ids, vec![created_id]);
+    assert_eq!(session.pending_ack_len(), 0);
+
+    // A malformed service body is rejected before clock, replay, ACK, or
+    // outgoing allocation state can be observed or changed.
+    let malformed_body = NEW_SESSION_CREATED_CONSTRUCTOR_ID.to_le_bytes().to_vec();
+    let malformed_envelope = server.envelope(&malformed_body, 2)?;
+    let malformed = server.decrypt(&malformed_envelope)?;
+    let before = (
+        session.replay_len(),
+        session.pending_ack_len(),
+        session.server_time().offset(),
+        session.client_msg_id_last(),
+        session.content_message_count(),
+    );
+    assert!(matches!(
+        session.receive_service_record(&malformed, NEW_SESSION_CREATED_CONSTRUCTOR_ID, LOCAL_NOW,),
+        Err(SessionError::Service(ServiceError::Tl(_)))
+    ));
+    assert_eq!(
+        (
+            session.replay_len(),
+            session.pending_ack_len(),
+            session.server_time().offset(),
+            session.client_msg_id_last(),
+            session.content_message_count(),
+        ),
+        before
+    );
     Ok(())
 }
