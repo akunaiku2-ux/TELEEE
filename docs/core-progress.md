@@ -656,10 +656,16 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
 - ADR-0125 dan `docs/self-review-g1-rpc-response.md` mencatat batas bukti statis. Increment ini tidak
   mengubah `plan_nested_dispatch`, replay/`SessionOwner` ACK processing, outgoing `CONSTRUCTOR_POLICIES`, schema,
   transport/storage, Lab/probe/core/FFI, atau UI-owned source. WASM rustfmt dan `git diff --check`
-  hanya static/editing checks; exact-head CI harus dijalankan dan dibaca kembali untuk SHA aktual.
-  Tidak ada build native lokal, live Test DC, physical-device verification, tag, release, merge,
-  G1 completion, atau `core-wave1-ready` claim. Live Test DC memerlukan `STG_TEST_DC_ONLY=1`
-  plus separate explicit approval.
+  hanya static/editing checks. Tidak ada build native lokal, live Test DC, physical-device
+  verification, tag, release, merge, G1 completion, atau `core-wave1-ready` claim. Live Test DC
+  memerlukan `STG_TEST_DC_ONLY=1` plus separate explicit approval.
+- Source head `4ed61f6a977b03056edfed40b0b35089e4e683d3` mempunyai exact-head GitHub Actions
+  **SUCCESS** yang sudah dibaca kembali: core run `53095443220` (host `164416330656`, no_std
+  `164416330818`, deny/audit `164416330831`), FFI run `53095434055` (job `164416244167`), dan APK
+  run `53095433885` (job `164416242671`). APK mencatat `CI-EVIDENCE run=53095433885 test=success
+  lint=success asmDebug=success asmRelease=success`, `VERIFY PASS`, `CI-SIGN PASS`, dan
+  `MERGED-GATE PASS`. Duplicate core dispatch `53095434145` dibatalkan oleh concurrency dan tidak
+  dipakai sebagai bukti. Follow-up dokumentasi `[skip ci]` tidak mewariskan CI ke SHA-nya sendiri.
 
 ## Historical RPC error repair notes
 

@@ -1,6 +1,6 @@
 # ADR 0125 — Bounded RPC response correlation
 
-Status: G1 bounded source checkpoint. Exact-head CI evidence must be recorded separately for the actual source head; this ADR does not inherit results from earlier increments.
+Status: G1 bounded source checkpoint. Source head `4ed61f6a977b03056edfed40b0b35089e4e683d3` has exact-head GitHub Actions SUCCESS for core, Android FFI, and Android APK (run IDs below). This documentation-only follow-up uses `[skip ci]` and does not claim CI for its own SHA; no result is inherited from earlier increments.
 
 ## Context
 
@@ -30,6 +30,16 @@ This increment does not recursively dispatch containers, `msg_copy`, or gzip, do
 ## Verification boundary
 
 Deterministic tests beside the module cover request/session registration gates, duplicate and unknown correlations, RPC error and application response decoding, explicit bare-body correlation, constructor mismatch, malformed/trailing/oversize input without registration or tracker consumption, terminal-request rejection, service-constructor rejection, duplicate response after successful consumption, `Answered` transitions from `Sent`/`Acked`, stale retry correlations and explicit registration refresh, wrong-session decode rejection, bounded capacity with stale records, and redacted debug output. WASM rustfmt and `git diff --check` are static/editing checks only. No local native Rust build, Clippy, tests, Android cross-build, live Test DC, physical-device verification, tag, release, merge, G1 completion, or `core-wave1-ready` claim is made by this ADR. Required exact-head CI must be run and recorded separately.
+
+## Exact-head evidence
+
+For source head `4ed61f6a977b03056edfed40b0b35089e4e683d3`, all three `workflow_dispatch` runs read back as `completed`/`success`:
+
+- `ci-core` run `53095443220`: host fmt/clippy/tests job `164416330656`, no_std job `164416330818`, and deny/audit/dependency job `164416330831` all succeeded.
+- `ci-android-ffi` run `53095434055`: Android arm64-v8a API 26 job `164416244167` succeeded.
+- `ci-android-apk` run `53095433885`: Android arm64-v8a APK job `164416242671` succeeded, with `CI-EVIDENCE run=53095433885 test=success lint=success asmDebug=success asmRelease=success`, `VERIFY PASS`, `CI-SIGN PASS`, and `MERGED-GATE PASS`.
+
+An accidental duplicate core dispatch `53095434145` was cancelled by the workflow concurrency gate and is not evidence. The successful run above is the sole core result used for this checkpoint. The subsequent documentation-only `[skip ci]` commit has no inherited CI result. Live Test DC, physical-device verification, release, merge, and G1 completion remain separate gates.
 
 ## Remaining gates
 

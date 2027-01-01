@@ -1,6 +1,6 @@
 # Self-review BAB 28.8 — bounded RPC response correlation
 
-**Status: implementation, deterministic tests, ADR-0125, and this review written before CI. Exact-head GitHub Actions evidence is still required. Not G1 complete, live-verified, physical-device verified, released, merged, or `core-wave1-ready`.**
+**Status: implementation, deterministic tests, ADR-0125, and this review were written before CI. Source head `4ed61f6a977b03056edfed40b0b35089e4e683d3` has exact-head GitHub Actions SUCCESS for core, Android FFI, and Android APK; the documentation-only follow-up has no inherited CI claim. Not G1 complete, live-verified, physical-device verified, released, merged, or `core-wave1-ready`.**
 
 Branch: `arena/1214e927-teleee`.
 
@@ -45,4 +45,10 @@ No local Cargo/Rustc compilation, Clippy, Android cross-compilation, physical-de
 
 Code, deterministic tests, ADR-0125, this BAB 28.8 static review, and the CORE progress checkpoint were written before the consolidated remote CI batch. WASM rustfmt and `git diff --check` are not native compilation or test evidence.
 
-Exact-head core, Android FFI, and Android APK runs must be triggered for the actual repair/source head and read back. Results from PR #57, PR #56, or any earlier head are not inherited. Live Test DC requires `STG_TEST_DC_ONLY=1` plus separate explicit approval. Physical-device, release, deterministic mock-server, constructor-by-constructor end-to-end, replay/ACK, and G1 completion gates remain open. Any future active-session PR merge requires a new explicit **Continue**.
+The completed source head `4ed61f6a977b03056edfed40b0b35089e4e683d3` was dispatched through `workflow_dispatch` after the checkpoint and self-review. Read-back confirms:
+
+- `ci-core` run `53095443220` **SUCCESS**: host fmt/clippy/tests job `164416330656`, no_std job `164416330818`, and deny/audit/dependency job `164416330831`.
+- `ci-android-ffi` run `53095434055` **SUCCESS**: Android arm64-v8a API 26 job `164416244167`.
+- `ci-android-apk` run `53095433885` **SUCCESS**: Android arm64-v8a APK job `164416242671`; annotation `CI-EVIDENCE run=53095433885 test=success lint=success asmDebug=success asmRelease=success`, plus `VERIFY PASS`, `CI-SIGN PASS`, and `MERGED-GATE PASS`.
+
+An accidental duplicate core dispatch `53095434145` was cancelled by concurrency and is not used as evidence. Results from PR #57, PR #56, or any earlier head are not inherited. The documentation-only `[skip ci]` follow-up does not claim CI for its own SHA. Live Test DC requires `STG_TEST_DC_ONLY=1` plus separate explicit approval. Physical-device, release, deterministic mock-server, constructor-by-constructor end-to-end, replay/ACK, and G1 completion gates remain open. Any future active-session PR merge requires a new explicit **Continue**.
