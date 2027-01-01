@@ -181,6 +181,14 @@ pub struct ResponseRegistry {
 }
 
 impl ResponseRegistry {
+    /// Crate-private snapshot for atomic session/RPC response composition.
+    pub(crate) fn clone_for_rpc_response(&self) -> Self {
+        Self {
+            session_id: self.session_id,
+            registrations: self.registrations.clone(),
+        }
+    }
+
     pub fn new(session_id: i64) -> Result<Self, ResponseError> {
         if session_id == 0 {
             return Err(ResponseError::InvalidSession);

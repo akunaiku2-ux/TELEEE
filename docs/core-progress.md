@@ -638,7 +638,7 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   verification, tag, release, merge, G1 completion, atau `core-wave1-ready` claim. Live Test DC
   memerlukan `STG_TEST_DC_ONLY=1` plus separate explicit approval.
 
-## G1 bounded RPC response correlation — source checkpoint
+## G1 bounded RPC response correlation — historical standalone checkpoint
 
 - Increment berikutnya menambahkan `rust/stg-wire/src/response.rs` serta export `stg_wire::response`.
   `ResponseRegistry` adalah registry bounded satu sesi (maksimum 1.024 registration) yang mengambil
@@ -666,6 +666,22 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   lint=success asmDebug=success asmRelease=success`, `VERIFY PASS`, `CI-SIGN PASS`, dan
   `MERGED-GATE PASS`. Duplicate core dispatch `53095434145` dibatalkan oleh concurrency dan tidak
   dipakai sebagai bukti. Follow-up dokumentasi `[skip ci]` tidak mewariskan CI ke SHA-nya sendiri.
+
+## G1 atomic RPC response/session composition — source checkpoint
+
+- Increment berikutnya menghubungkan `SessionOwner::receive_rpc_response` dengan `ResponseRegistry` dan
+  `RequestTracker` untuk satu `rpc_result` langsung. Owner, registry, dan tracker harus satu sesi; receive
+  dan decode berjalan pada snapshot privat, lalu owner/replay/ACK, registry, dan tracker di-commit bersama
+  hanya jika keduanya sukses. Tidak ada public `Clone` yang membuka duplikasi state sesi atau pending request.
+- Receive memakai policy `RPC_RESULT_CONSTRUCTOR_ID` yang sudah ada. Decode memakai gate ADR-0125; respons
+  `rpc_error` tetap typed answered response. Respons malformed/mismatch/stale/wrong-session/replay failure
+  tidak mengubah state asli. Test membuktikan record yang sama dapat retry valid setelah respons malformed.
+- Cakupan tetap direct top-level `rpc_result`; container, `msg_copy`, gzip, nested application tree, dan
+  bare `rpc_error` sebagai service record tetap gate terpisah. Tidak ada socket, auth, storage, session
+  replacement, atau automatic retry. ADR-0126 dan `docs/self-review-g1-atomic-rpc-response.md` ditulis
+  sebelum CI. Exact-head core/FFI/APK harus dijalankan ulang untuk source head baru; bukti `4ed61f6…`
+  hanya historical untuk increment standalone. Live Test DC memerlukan `STG_TEST_DC_ONLY=1` plus separate
+  explicit approval. Tidak ada merge, tag, release, G1 completion, atau `core-wave1-ready` claim.
 
 ## Historical RPC error repair notes
 

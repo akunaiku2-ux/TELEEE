@@ -1,6 +1,6 @@
 # Self-review BAB 28.8 — bounded RPC response correlation
 
-**Status: implementation, deterministic tests, ADR-0125, and this review were written before CI. Source head `4ed61f6a977b03056edfed40b0b35089e4e683d3` has exact-head GitHub Actions SUCCESS for core, Android FFI, and Android APK; the documentation-only follow-up has no inherited CI claim. Not G1 complete, live-verified, physical-device verified, released, merged, or `core-wave1-ready`.**
+**Status: historical standalone response checkpoint. Implementation, deterministic tests, ADR-0125, and this review were written before CI. Source head `4ed61f6a977b03056edfed40b0b35089e4e683d3` has exact-head GitHub Actions SUCCESS for core, Android FFI, and Android APK; ADR-0126 subsequently changed the integration scope and requires a new exact-head result. Not G1 complete, live-verified, physical-device verified, released, merged, or `core-wave1-ready`.**
 
 Branch: `arena/1214e927-teleee`.
 

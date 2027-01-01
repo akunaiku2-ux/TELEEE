@@ -1,6 +1,6 @@
 # ADR 0125 — Bounded RPC response correlation
 
-Status: G1 bounded source checkpoint. Source head `4ed61f6a977b03056edfed40b0b35089e4e683d3` has exact-head GitHub Actions SUCCESS for core, Android FFI, and Android APK (run IDs below). This documentation-only follow-up uses `[skip ci]` and does not claim CI for its own SHA; no result is inherited from earlier increments.
+Status: historical standalone response checkpoint. Source head `4ed61f6a977b03056edfed40b0b35089e4e683d3` has exact-head GitHub Actions SUCCESS for core, Android FFI, and Android APK (run IDs below). ADR-0126 subsequently changed the request/response/session integration scope and requires a new exact-head CI result; the evidence below is not inherited by that later head. This documentation-only follow-up uses `[skip ci]` and does not claim CI for its own SHA.
 
 ## Context
 
@@ -43,4 +43,4 @@ An accidental duplicate core dispatch `53095434145` was cancelled by the workflo
 
 ## Remaining gates
 
-Recursive response/wrapper integration, constructor-by-constructor end-to-end coverage, replay/ACK integration, durable production storage/key management, `stg-net`, Lab/probe/core/FFI integration, deterministic mock-server coverage, and independently approved live/device/release gates remain open. Live Test DC requires `STG_TEST_DC_ONLY=1` plus separate explicit approval. Any future PR merge requires explicit **Continue**.
+ADR-0126 adds the bounded direct `rpc_result` session composition. Recursive response/wrapper integration, constructor-by-constructor end-to-end coverage, broader replay/ACK integration, durable production storage/key management, `stg-net`, Lab/probe/core/FFI integration, deterministic mock-server coverage, and independently approved live/device/release gates remain open. Live Test DC requires `STG_TEST_DC_ONLY=1` plus separate explicit approval. Any future PR merge requires explicit **Continue**.

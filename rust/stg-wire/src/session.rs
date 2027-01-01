@@ -14,19 +14,23 @@
 //! window, observe replay, and queue the constructor-appropriate ACK. The first
 //! verified record can therefore bootstrap an otherwise uninitialized clock;
 //! this is not an authentication or bootstrap from an arbitrary network packet.
-//! Body constructors are not dispatched by this module. Service receive methods
-//! validate the constructor's ACK policy and complete service-body shape before
-//! committing clock, replay, or ACK changes. Nested application objects remain a
-//! separate caller dispatch gate.
+//! Ordinary body constructors are not dispatched by this module. Service receive
+//! methods validate the constructor's ACK policy and complete service-body shape
+//! before committing clock, replay, or ACK changes. `receive_rpc_response` is an
+//! explicit bounded composition for a direct `rpc_result`: it runs receive and
+//! response decoding on private snapshots and commits both only on success.
+//! Recursive wrapper/application dispatch remains a separate caller gate.
 
 use core::fmt;
 
 use crate::message_id::{MessageIdError, MessageType, ServerMessageIdAllocator, ServerTime};
-use crate::mtproto::{MtprotoError, ReplayDecision, ReplayTracker};
+use crate::mtproto::{MtprotoError, RPC_RESULT_CONSTRUCTOR_ID, ReplayDecision, ReplayTracker};
 use crate::record::{
     DecryptedRecord, RecordError, validate_received_record_at_nanos,
     validate_received_record_metadata,
 };
+use crate::request::RequestTracker;
+use crate::response::{ResponseError, ResponseRegistry, RpcResponse};
 use crate::service::{
     AckBatch, AckBatchUpdate, AckBatcher, BadMessageAction, BadMsgNotification,
     DEFAULT_ACK_BATCH_SIZE, DEFAULT_ACK_FLUSH_MS, MessageIdAllocator, OutgoingSeqNo, ServiceError,
@@ -83,6 +87,38 @@ impl From<MtprotoError> for SessionError {
     }
 }
 
+/// Error from the atomic session + RPC response composition.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SessionResponseError {
+    Session(SessionError),
+    Response(ResponseError),
+    SessionMismatch,
+}
+
+impl fmt::Display for SessionResponseError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Session(error) => write!(formatter, "session response error: {error}"),
+            Self::Response(error) => write!(formatter, "RPC response error: {error}"),
+            Self::SessionMismatch => {
+                formatter.write_str("session owner, registry, and tracker sessions differ")
+            }
+        }
+    }
+}
+
+impl From<SessionError> for SessionResponseError {
+    fn from(error: SessionError) -> Self {
+        Self::Session(error)
+    }
+}
+
+impl From<ResponseError> for SessionResponseError {
+    fn from(error: ResponseError) -> Self {
+        Self::Response(error)
+    }
+}
+
 /// Header values allocated for one outgoing client record.
 ///
 /// The body, salt, encrypted envelope, and transport remain caller-owned.
@@ -132,6 +168,22 @@ pub struct SessionOwner {
 }
 
 impl SessionOwner {
+    /// Private snapshot used only to make receive + RPC response commit
+    /// atomic. Keeping this off the public Clone API preserves session gates.
+    fn clone_for_rpc_response(&self) -> Self {
+        Self {
+            session_id: self.session_id,
+            client_msg_ids: self.client_msg_ids.clone(),
+            server_msg_ids: self.server_msg_ids.clone(),
+            outgoing_seqno: self.outgoing_seqno.clone(),
+            server_time: self.server_time.clone(),
+            replay: self.replay.clone(),
+            acks: self.acks.clone(),
+            ack_batch_size: self.ack_batch_size,
+            ack_flush_interval_ms: self.ack_flush_interval_ms,
+        }
+    }
+
     pub fn new(
         session_id: i64,
         server_time: ServerTime,
@@ -373,6 +425,45 @@ impl SessionOwner {
         self.receive(record, local_now_unix_nanos, Some(constructor_id))
     }
 
+    /// Atomically receives one direct `rpc_result` record and routes its
+    /// response through the caller's registry and request tracker.
+    ///
+    /// The owner, registry, and tracker must belong to the same session. The
+    /// receive and response decode run on clones; the original owner, replay
+    /// window, ACK queue, registry, and tracker are committed only after both
+    /// operations succeed. A malformed response therefore cannot consume a
+    /// replay ID or partially mark a request answered.
+    ///
+    /// This bounded composition accepts a complete top-level `rpc_result` whose
+    /// result is handled by `ResponseRegistry` directly. Containers, `msg_copy`,
+    /// gzip, and other recursive wrapper dispatch remain a separate gate. The
+    /// record must already have come from verified decryption; no socket or
+    /// authentication operation is performed here.
+    pub fn receive_rpc_response<'a>(
+        &mut self,
+        record: &'a DecryptedRecord,
+        local_now_unix_nanos: i64,
+        registry: &mut ResponseRegistry,
+        tracker: &mut RequestTracker,
+    ) -> Result<(SessionReceive, RpcResponse<'a>), SessionResponseError> {
+        if self.session_id != registry.session_id() || self.session_id != tracker.session_id() {
+            return Err(SessionResponseError::SessionMismatch);
+        }
+        let mut next_owner = self.clone_for_rpc_response();
+        let mut next_registry = registry.clone_for_rpc_response();
+        let mut next_tracker = tracker.clone_for_rpc_response();
+        let receive = next_owner.receive_service_record(
+            record,
+            RPC_RESULT_CONSTRUCTOR_ID,
+            local_now_unix_nanos,
+        )?;
+        let response = next_registry.decode(&mut next_tracker, &record.body)?;
+        *self = next_owner;
+        *registry = next_registry;
+        *tracker = next_tracker;
+        Ok((receive, response))
+    }
+
     fn receive(
         &mut self,
         record: &DecryptedRecord,
@@ -463,10 +554,13 @@ mod tests {
     use super::*;
     use alloc::vec;
     use alloc::vec::Vec;
-    use stg_tl::Writer;
+    use stg_tl::{TlError, TlString, Writer};
 
     use crate::message_id::{NANOS_PER_SECOND, message_creation_nanos, message_type};
-    use crate::mtproto::MSGS_ACK_CONSTRUCTOR_ID;
+    use crate::mtproto::{MSGS_ACK_CONSTRUCTOR_ID, RpcResult, encode_rpc_result};
+    use crate::request::{RequestKind, RequestStatus, RequestTracker};
+    use crate::response::{ResponseDecoder, ResponseError, ResponseRegistry};
+    use crate::rpc::{RpcError, encode_rpc_error};
     use crate::service::{
         MSG_RESEND_REQ_CONSTRUCTOR_ID, NEW_SESSION_CREATED_CONSTRUCTOR_ID, PING_CONSTRUCTOR_ID,
         RPC_ANSWER_UNKNOWN_CONSTRUCTOR_ID,
@@ -511,6 +605,27 @@ mod tests {
         writer.write_u32(constructor_id)?;
         writer.write_raw(fields)?;
         Ok(writer.into_inner())
+    }
+
+    fn rpc_error_body() -> Vec<u8> {
+        let error = RpcError::new(429, TlString::from_text("FLOOD_WAIT_17"));
+        encode_rpc_error(&error).expect("deterministic RPC error fixture")
+    }
+
+    fn rpc_result_body(request_msg_id: i64, result: &[u8]) -> Vec<u8> {
+        encode_rpc_result(&RpcResult::new(request_msg_id, result))
+            .expect("deterministic RPC result fixture")
+    }
+
+    fn rpc_tracker(request_id: u64, request_msg_id: i64) -> RequestTracker {
+        let mut tracker = RequestTracker::new(42, 3).expect("deterministic request tracker");
+        tracker
+            .enqueue(request_id, 42, RequestKind::Idempotent, None)
+            .expect("enqueue RPC fixture request");
+        tracker
+            .mark_sent(request_id, 42, request_msg_id, 1, None)
+            .expect("mark RPC fixture request sent");
+        tracker
     }
 
     fn id_at(nanos: i64, kind: MessageType) -> Result<i64, SessionError> {
@@ -1023,6 +1138,88 @@ mod tests {
         assert_eq!(
             owner.receive_record(&old, LOCAL_NOW),
             Err(SessionError::Record(RecordError::ReplayTooOld))
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn rpc_response_commits_session_registry_and_tracker_together()
+    -> Result<(), SessionResponseError> {
+        let mut owner = owner(ServerTime::new()).expect("deterministic session owner");
+        let mut tracker = rpc_tracker(1, 100);
+        let mut registry = ResponseRegistry::new(42).expect("deterministic response registry");
+        registry
+            .register(&tracker, 1, ResponseDecoder::RpcError)
+            .expect("register RPC response decoder");
+        let msg_id = id_at(LOCAL_NOW, MessageType::FromServer).expect("server message ID");
+        let record = service_record(42, msg_id, 1, rpc_result_body(100, &rpc_error_body()))
+            .expect("RPC response record");
+
+        let (receive, response) =
+            owner.receive_rpc_response(&record, LOCAL_NOW, &mut registry, &mut tracker)?;
+        assert_eq!(receive.replay, ReplayDecision::Accepted);
+        assert!(receive.acknowledge);
+        assert_eq!(response.request_id(), 1);
+        assert_eq!(response.error().expect("RPC error").parameter(), Some(17));
+        assert!(registry.is_empty());
+        assert_eq!(
+            tracker.get(1).map(|record| record.status()),
+            Some(RequestStatus::Answered)
+        );
+        assert_eq!(owner.replay_len(), 1);
+        assert_eq!(owner.pending_ack_len(), 1);
+        Ok(())
+    }
+
+    #[test]
+    fn malformed_rpc_response_does_not_commit_any_state() -> Result<(), SessionResponseError> {
+        let mut owner = owner(ServerTime::new()).expect("deterministic session owner");
+        let mut tracker = rpc_tracker(2, 104);
+        let mut registry = ResponseRegistry::new(42).expect("deterministic response registry");
+        registry
+            .register(&tracker, 2, ResponseDecoder::RpcError)
+            .expect("register RPC response decoder");
+        let msg_id = id_at(LOCAL_NOW, MessageType::FromServer).expect("server message ID");
+        let mut malformed_error = rpc_error_body();
+        malformed_error.extend_from_slice(&[0; 4]);
+        let malformed = service_record(42, msg_id, 1, rpc_result_body(104, &malformed_error))
+            .expect("malformed RPC response record");
+        let before = (
+            owner.replay_len(),
+            owner.pending_ack_len(),
+            owner.server_time().is_observed(),
+            registry.len(),
+            tracker.get(2).map(|record| record.status()),
+        );
+
+        assert!(matches!(
+            owner.receive_rpc_response(&malformed, LOCAL_NOW, &mut registry, &mut tracker),
+            Err(SessionResponseError::Response(ResponseError::Service(
+                ServiceError::Tl(TlError::TrailingBytes)
+            )))
+        ));
+        assert_eq!(
+            (
+                owner.replay_len(),
+                owner.pending_ack_len(),
+                owner.server_time().is_observed(),
+                registry.len(),
+                tracker.get(2).map(|record| record.status()),
+            ),
+            before
+        );
+
+        // The failed attempt did not consume the replay ID or observe the
+        // clock, so the same authenticated record can be retried validly.
+        let valid = service_record(42, msg_id, 1, rpc_result_body(104, &rpc_error_body()))
+            .expect("valid RPC response record");
+        let (receive, _response) =
+            owner.receive_rpc_response(&valid, LOCAL_NOW, &mut registry, &mut tracker)?;
+        assert_eq!(receive.replay, ReplayDecision::Accepted);
+        assert!(registry.is_empty());
+        assert_eq!(
+            tracker.get(2).map(|record| record.status()),
+            Some(RequestStatus::Answered)
         );
         Ok(())
     }
