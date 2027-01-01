@@ -48,17 +48,23 @@ use stg_wire::response::ResponseRegistry;
 use stg_wire::rpc::RpcError;
 use stg_wire::rpc::encode_rpc_error;
 use stg_wire::service::BAD_MSG_NOTIFICATION_CONSTRUCTOR_ID;
+use stg_wire::service::BAD_SERVER_SALT_CONSTRUCTOR_ID;
 use stg_wire::service::BadMessageAction;
 use stg_wire::service::BadMsgNotification;
+use stg_wire::service::BadServerSalt;
+use stg_wire::service::BadServerSaltAction;
 use stg_wire::service::NEW_SESSION_CREATED_CONSTRUCTOR_ID;
 use stg_wire::service::PING_CONSTRUCTOR_ID;
 use stg_wire::service::ResendBudget;
 use stg_wire::service::ServiceError;
 use stg_wire::service::decode_bad_msg_notification;
+use stg_wire::service::decode_bad_server_salt;
 use stg_wire::service::decode_msgs_ack;
 use stg_wire::service::encode_bad_msg_notification;
+use stg_wire::service::encode_bad_server_salt;
 use stg_wire::service::encode_msgs_ack;
 use stg_wire::service::plan_bad_message;
+use stg_wire::service::plan_bad_server_salt;
 use stg_wire::session::OutgoingHeaders;
 use stg_wire::session::SessionError;
 use stg_wire::session::SessionOwner;
@@ -729,6 +735,76 @@ fn mock_server_bad_message_is_caller_owned_and_fail_closed() -> Result<(), TestE
         ),
         Err(SessionError::Service(
             ServiceError::UnsupportedBadMessageCode(999)
+        ))
+    ));
+    assert_eq!(
+        (
+            session.session_id(),
+            session.replay_len(),
+            session.pending_ack_len(),
+            session.server_time().offset(),
+            session.client_msg_id_last(),
+            session.content_message_count(),
+        ),
+        before
+    );
+    Ok(())
+}
+
+#[test]
+fn mock_server_bad_server_salt_is_caller_owned_and_fail_closed() -> Result<(), TestError> {
+    let mut server = MockServer::new()?;
+    let mut session = owner()?;
+
+    let notification = BadServerSalt::new(4, 1, 48, 99)?;
+    let body = encode_bad_server_salt(&notification)?;
+    let envelope = server.envelope(&body, 2)?;
+    let record = server.decrypt(&envelope)?;
+    let received =
+        session.receive_service_record(&record, BAD_SERVER_SALT_CONSTRUCTOR_ID, LOCAL_NOW)?;
+    assert_eq!(received.replay, ReplayDecision::Accepted);
+    assert!(!received.acknowledge);
+    assert!(received.ack_update.batch.is_none());
+    assert_eq!(session.pending_ack_len(), 0);
+
+    let decoded = decode_bad_server_salt(&record.body)?;
+    assert_eq!(decoded, notification);
+
+    // The recent-send lookup is caller-owned. An unmatched notification is
+    // ignored; a match produces a plan only, never an automatic salt update or
+    // resend in this test.
+    assert_eq!(
+        plan_bad_server_salt(&decoded, false)?,
+        BadServerSaltAction::Ignore
+    );
+    assert_eq!(
+        plan_bad_server_salt(&decoded, true)?,
+        BadServerSaltAction::UpdateSaltAndResend(99)
+    );
+
+    // The service validator uses an unmatched lookup only to validate the
+    // notification code. An unsupported code must be rejected before any
+    // receive or session state is committed.
+    let unsupported = BadServerSalt::new(4, 1, 20, 99)?;
+    let unsupported_body = encode_bad_server_salt(&unsupported)?;
+    let unsupported_envelope = server.envelope(&unsupported_body, 2)?;
+    let unsupported_record = server.decrypt(&unsupported_envelope)?;
+    let before = (
+        session.session_id(),
+        session.replay_len(),
+        session.pending_ack_len(),
+        session.server_time().offset(),
+        session.client_msg_id_last(),
+        session.content_message_count(),
+    );
+    assert!(matches!(
+        session.receive_service_record(
+            &unsupported_record,
+            BAD_SERVER_SALT_CONSTRUCTOR_ID,
+            LOCAL_NOW,
+        ),
+        Err(SessionError::Service(
+            ServiceError::UnsupportedBadMessageCode(20)
         ))
     ));
     assert_eq!(

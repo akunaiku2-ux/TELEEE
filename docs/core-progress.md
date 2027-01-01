@@ -735,3 +735,25 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   SHA-nya. Tidak ada build native lokal, live Test DC, perangkat fisik, release,
   merge, G1 completion, atau `core-wave1-ready` claim; hasil head sebelumnya tidak
   diwariskan.
+
+## G1 deterministic bad-server-salt mock-server composition — source checkpoint
+
+- Increment test-only menambahkan satu test `bad_server_salt` pada harness yang
+  sama: codec valid code 48, planner `Ignore` tanpa recent-send match, plan
+  `UpdateSaltAndResend(99)` dengan match, dan rejection atomic code tidak didukung.
+  ADR-0135 dan BAB 28.14 ditulis sebelum CI; ADR-0134 tetap milik UI PR #69.
+- Tidak ada production Rust, salt storage, recent-send registry, automatic resend,
+  session reset, connection replacement, recursive dispatch, networking, storage,
+  atau UI-owned path yang diubah. Tujuh entri UI/docs lokal tetap dipertahankan di
+  luar commit.
+- Source head `f9a793764b52768c3999f8ec60db08745b943cae` telah exact-head
+  **SUCCESS**: core `53126793053` (job `164514116285`, `164514116528`,
+  `164514116590`), FFI `53126795167` (job `164514122644`), dan APK `53126797465`
+  (job `164514129684`). Anotasi APK memuat `CI-EVIDENCE`, `VERIFY PASS`,
+  `CI-SIGN PASS`, dan `MERGED-GATE PASS`; lint UI dan Node.js deprecation tetap
+  catatan nonfatal. PR #67 telah di-merge pada merge commit
+  `b6b840f20ced02a6d25d776df1f2f1fc6281a9f5`; hasil CI-nya hanya historical untuk
+  increment tersebut. Follow-up dokumentasi-only `[skip ci]` tidak mewariskan CI ke
+  SHA-nya. Tidak ada build native lokal, live Test DC, perangkat fisik, release,
+  merge baru, G1 completion, atau `core-wave1-ready` claim; hasil head sebelumnya
+  tidak diwariskan.
