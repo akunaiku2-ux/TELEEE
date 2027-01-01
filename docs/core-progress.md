@@ -779,3 +779,18 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   `[skip ci]` tidak mewariskan CI ke SHA-nya.
 - Tidak ada build native lokal, live Test DC, perangkat fisik, release, merge baru,
   G1 completion, atau `core-wave1-ready` claim.
+
+## G1 deterministic info and future-salt mock-server composition — source checkpoint
+
+- Increment test-only menambahkan dua test untuk `msgs_all_info` dan
+  `future_salts`: valid boxed-vector/string dan bare fixed-size salt vector,
+  policy `Unverified`/`Never`, serta rejection missing-field, truncated, incorrect
+  framing, nonpositive ID, oversized count, dan trailing input. Setiap rejection
+  service diperiksa dengan snapshot session sebelum/sesudah.
+- ADR-0142 dan BAB 28.16 ditulis sebelum CI. ADR-0137 pada `origin/main` adalah
+  renumbering historical service-ID-vector ADR; tidak ada production Rust,
+  recovery, recent-send management, storage, networking, atau UI-owned path yang
+  diubah. Tujuh entri UI/docs lokal tetap dipertahankan di luar commit.
+- Belum ada build native lokal, live Test DC, perangkat fisik, release, merge baru,
+  G1 completion, atau `core-wave1-ready` claim. Exact-head CI untuk checkpoint ini
+  belum dijalankan; hasil head sebelumnya tidak diwariskan.
