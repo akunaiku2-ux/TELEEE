@@ -23,8 +23,6 @@ object Formatters {
         }
     }
 
-}
-
     /**
      * Truncates to at most [maxCodePoints] Unicode code points, never
      * splitting a surrogate pair (emoji-safe prefix; see ADR 0117 for
