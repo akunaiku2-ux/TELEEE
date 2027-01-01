@@ -13,12 +13,15 @@ verified against the upstream androidx source for this BOM:
 - **Caller contract unchanged** (`value`/`onValueChange`/label/
   show/hide/errorText/modifier), so AuthScreen and OnboardingScreen
   call sites are untouched.
-- **Bridging:** the state is created once with
-  `TextFieldState(initialText = value, onTextChanged = …)` delegating
-  through `rememberUpdatedState`; caller-side programmatic changes
-  (the clear-after-submit path) are mirrored in via `LaunchedEffect`
-  behind an equality guard, so ordinary keystroke round-trips never
-  reset the cursor.
+- **Bridging:** the state is created once from the initial value;
+  committed text changes are forwarded to the caller through
+  `snapshotFlow` delegating via `rememberUpdatedState` (the
+  `onTextChanged` constructor seen on androidx `main` is not yet in
+  this BOM's release — first CI batch confirmed), and caller-side
+  programmatic changes (the clear-after-submit path) are mirrored in
+  via `LaunchedEffect` behind an equality guard, so ordinary
+  keystroke round-trips never reset the cursor and the two directions
+  cannot echo-loop.
 - **Obfuscation:** `TextObfuscationMode.Hidden` when not revealed
   (the upstream-documented toggle use case), `Visible` when revealed
   — and `KeyboardType.PasswordVisible` in the revealed state, per

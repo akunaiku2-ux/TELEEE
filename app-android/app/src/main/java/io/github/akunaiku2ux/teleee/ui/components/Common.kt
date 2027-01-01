@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -286,9 +287,17 @@ fun SecretField(
 ) {
     var visible by remember { mutableStateOf(false) }
     val latestOnValueChange by rememberUpdatedState(onValueChange)
-    val state = remember {
-        TextFieldState(initialText = value, onTextChanged = { latestOnValueChange(it.toString()) })
+    val latestValue by rememberUpdatedState(value)
+    val state = remember { TextFieldState(value) }
+    // Field -> caller: forward committed text changes. The equality guard
+    // swallows the echo of caller-originated syncs below (no loops).
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { newText ->
+            if (newText != latestValue) latestOnValueChange(newText)
+        }
     }
+    // Caller -> field: mirror programmatic changes (e.g. cleared after
+    // submit). Keystroke round-trips arrive here with state already equal.
     LaunchedEffect(value) {
         if (state.text.toString() != value) {
             state.edit { replace(0, length, value) }
