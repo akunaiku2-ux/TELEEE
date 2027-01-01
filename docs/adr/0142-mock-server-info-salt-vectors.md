@@ -1,9 +1,10 @@
 # ADR 0142 — Mock-server info and future-salt vector composition
 
 Status: G1 bounded test-only source checkpoint. Two regression tests, this ADR,
-BAB 28.16, and the progress entry were written before CI. No exact-head CI result
-is claimed yet; a new source checkpoint requires a consolidated core/FFI/APK
-batch and read-back.
+BAB 28.16, and the progress entry were written before CI. Source
+`9bf2ad5f81570c28fc7a7e98525cea30b519b6b4` completed the consolidated core/FFI/APK
+batch. This evidence update is documentation-only `[skip ci]` and does not
+inherit CI for its own SHA.
 
 ## Context
 
@@ -64,16 +65,29 @@ explicit approval; any future PR merge requires a new explicit **Continue**.
 `git diff --check`, delimiter review, fixture alignment review, and static API
 review are editing checks only. No local native Rust build, Clippy, test, Android
 cross-build, live Test DC, physical-device verification, tag, release, merge, G1
-completion, or `core-wave1-ready` claim is made by this ADR. Complete source and
-documentation must be reviewed before one consolidated exact-head `ci-core`,
+completion, or `core-wave1-ready` claim is made by this ADR. The complete source
+and documentation were reviewed before one consolidated exact-head `ci-core`,
 `ci-android-ffi`, and `ci-android-apk` batch. Results from earlier heads are not
 inherited.
 
 ## Exact-source-head verification
 
-Pending. No source SHA, workflow run, job, or CI success is claimed for this
-checkpoint yet. A documentation-only follow-up will record read-back results only
-after the exact source head has completed the consolidated batch.
+Source `9bf2ad5f81570c28fc7a7e98525cea30b519b6b4` (the formatting correction of
+`d8aac5f5197e967185c19bc2285c0e86ad7f6b23`) completed:
+
+- `ci-core` run `53201884890` **SUCCESS**: host `164750693199`, supply-chain
+  `164750693026`, and no-std `164750693157`;
+- `ci-android-ffi` run `53201884738` **SUCCESS**: job `164750692674`;
+- `ci-android-apk` run `53201884742` **SUCCESS**: job `164750805897`. Its
+  annotations report `CI-EVIDENCE` with test, lint, debug assemble, and release
+  assemble all successful, plus `CI-SIGN PASS`, `VERIFY PASS`, and
+  `MERGED-GATE PASS`. The APK was a CI artifact, not a local build, physical
+  device, or release.
+
+The earlier `d8aac5f…` core run `53201426590` failed on rustfmt; `9bf2ad5…`
+applied the exact CI-reported formatting diff. Earlier-head results are not
+inherited. This documentation-only `[skip ci]` follow-up does not receive CI
+evidence for its own SHA.
 
 ## Remaining gates
 

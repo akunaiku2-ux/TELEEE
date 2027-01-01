@@ -1,9 +1,10 @@
 # Self-review BAB 28.16 — mock-server info and future-salt vectors
 
 **Status: test-only implementation, ADR-0142, and this review were written before
-CI. No exact-head CI result is claimed for this checkpoint. Not G1 complete,
-live-verified, physical-device verified, released, merged, or
-`core-wave1-ready`.**
+CI. Source `9bf2ad5f81570c28fc7a7e98525cea30b519b6b4` completed core/FFI/APK
+verification. This documentation-only evidence follow-up is `[skip ci]` and does
+not inherit CI for its own SHA. Not G1 complete, live-verified, physical-device
+verified, released, merged, or `core-wave1-ready`.**
 
 Branch: `arena/1214e927-teleee`.
 
@@ -65,12 +66,16 @@ increment uses the free ADR-0142 and does not rewrite earlier evidence.
 `git diff --check`, delimiter review, fixture alignment review, and static API
 review are editing checks only. No local native Rust build, Clippy, test, Android
 cross-build, live Test DC, physical-device verification, tag, release, merge, G1
-completion, or `core-wave1-ready` claim is made.
+completion, or `core-wave1-ready` claim is made. CI results are recorded
+separately below.
 
-The complete source and documentation must be reviewed before one consolidated
-exact-head `ci-core`, `ci-android-ffi`, and `ci-android-apk` batch. No exact-head
-run or result is claimed yet; results from earlier heads are not inherited. A
-documentation-only `[skip ci]` follow-up does not receive inherited CI evidence.
+The complete source and documentation were reviewed before one consolidated
+exact-head `ci-core`, `ci-android-ffi`, and `ci-android-apk` batch. Source
+`9bf2ad5f81570c28fc7a7e98525cea30b519b6b4` has **SUCCESS** for core run
+`53201884890`, FFI run `53201884738`, and APK run `53201884742`; job IDs and APK
+annotations are recorded in ADR-0142. Results from earlier heads are not
+inherited. A documentation-only `[skip ci]` follow-up does not receive inherited
+CI evidence.
 
 Live Test DC requires `STG_TEST_DC_ONLY=1` plus separate explicit approval. Full
 constructor-by-constructor coverage, recovery integration, recursive wrapper and
