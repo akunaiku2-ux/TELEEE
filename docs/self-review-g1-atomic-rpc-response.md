@@ -1,6 +1,6 @@
 # Self-review BAB 28.9 — atomic RPC response/session composition
 
-**Status: implementation, deterministic tests, ADR-0126, and this review written before CI. Exact-head GitHub Actions evidence is required for the new source head. Not G1 complete, live-verified, physical-device verified, released, merged, or `core-wave1-ready`.**
+**Status: implementation, deterministic tests, ADR-0126, and this review were written before CI. Source head `c46c3549cd8846d7bce4c4780df3d41a7baacbd7` has exact-head GitHub Actions SUCCESS for core, Android FFI, and Android APK; the documentation-only follow-up has no inherited CI claim. Not G1 complete, live-verified, physical-device verified, released, merged, or `core-wave1-ready`.**
 
 Branch: `arena/1214e927-teleee`.
 
@@ -46,4 +46,10 @@ No local Cargo/Rustc compilation, Clippy, Android cross-compilation, physical-de
 
 Code, deterministic tests, ADR-0126, this BAB 28.9 static review, and the CORE progress checkpoint were written before the consolidated remote CI batch. WASM rustfmt and `git diff --check` are not native compilation or test evidence.
 
-Exact-head core, Android FFI, and Android APK runs must be triggered for the actual new source head and read back. Results from source head `4ed61f6…`, PR #57, PR #56, or any earlier head are not inherited. Live Test DC requires `STG_TEST_DC_ONLY=1` plus separate explicit approval. Physical-device, release, deterministic mock-server, constructor-by-constructor end-to-end, recursive wrapper, broader replay/ACK, and G1 completion gates remain open. Any future active-session PR merge requires a new explicit **Continue**.
+The completed source head `c46c3549cd8846d7bce4c4780df3d41a7baacbd7` was dispatched through `workflow_dispatch` after the checkpoint and self-review. Read-back confirms:
+
+- `ci-core` run `53096002793` **SUCCESS**: host fmt/clippy/tests job `164418024031`, no_std job `164418024257`, and deny/audit/dependency job `164418024312`.
+- `ci-android-ffi` run `53096002974` **SUCCESS**: Android arm64-v8a API 26 job `164418025237`.
+- `ci-android-apk` run `53096002895` **SUCCESS**: Android arm64-v8a APK job `164418024043`; the received watch output included `CI-EVIDENCE run=53096002895 test=success lint=success asmDebug=success asmRelease=success`, `VERIFY PASS`, `CI-SIGN PASS`, and `MERGED-GATE PASS`.
+
+Results from source head `4ed61f6…`, PR #57, PR #56, or any earlier head are not inherited. The documentation-only `[skip ci]` follow-up does not claim CI for its own SHA. Live Test DC requires `STG_TEST_DC_ONLY=1` plus separate explicit approval. Physical-device, release, deterministic mock-server, constructor-by-constructor end-to-end, recursive wrapper, broader replay/ACK, and G1 completion gates remain open. Any future active-session PR merge requires a new explicit **Continue**.

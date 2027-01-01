@@ -1,6 +1,6 @@
 # ADR 0126 — Atomic RPC response/session composition
 
-Status: G1 bounded source checkpoint. Implementation, deterministic tests, this ADR, and BAB 28.9 are written before CI. Exact-head GitHub Actions evidence is required for the actual source head; the earlier standalone response head `4ed61f6…` is historical and is not inherited.
+Status: G1 bounded source checkpoint. Source head `c46c3549cd8846d7bce4c4780df3d41a7baacbd7` has exact-head GitHub Actions SUCCESS for core, Android FFI, and Android APK (run IDs below). Implementation, deterministic tests, this ADR, and BAB 28.9 were written before CI. The earlier standalone response head `4ed61f6…` is historical and is not inherited. A documentation-only follow-up uses `[skip ci]` and does not claim CI for its own SHA.
 
 ## Context
 
@@ -22,6 +22,16 @@ The composition accepts a direct `rpc_result` result handled by `ResponseRegistr
 ## Verification boundary
 
 Deterministic tests cover a successful RPC error response committing the owner replay/ACK state, registry consumption, and tracker `Answered` state together; malformed inner RPC error bytes leaving owner clock/replay/ACK, registry, and tracker unchanged; and successful retry of the same record afterward. Existing response tests continue to cover registration bounds, stale retry correlations, constructor gates, and capacity. WASM rustfmt and `git diff --check` are static/editing checks only. No local native Rust build, Clippy, tests, Android cross-build, live Test DC, physical-device verification, tag, release, merge, G1 completion, or `core-wave1-ready` claim is made by this ADR. Required exact-head CI must be run and recorded separately.
+
+## Exact-head evidence
+
+For source head `c46c3549cd8846d7bce4c4780df3d41a7baacbd7`, read-back confirms `completed`/`success` for all three `workflow_dispatch` runs:
+
+- `ci-core` run `53096002793`: host fmt/clippy/tests job `164418024031`, no_std job `164418024257`, and deny/audit/dependency job `164418024312` succeeded.
+- `ci-android-ffi` run `53096002974`: Android arm64-v8a API 26 job `164418025237` succeeded.
+- `ci-android-apk` run `53096002895`: Android arm64-v8a APK job `164418024043` succeeded. The received watch output included `CI-EVIDENCE run=53096002895 test=success lint=success asmDebug=success asmRelease=success`, `VERIFY PASS`, `CI-SIGN PASS`, and `MERGED-GATE PASS`.
+
+The subsequent documentation-only `[skip ci]` commit has no inherited CI result. Live Test DC, physical-device verification, release, merge, and G1 completion remain separate gates.
 
 ## Remaining gates
 

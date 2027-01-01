@@ -682,6 +682,12 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   sebelum CI. Exact-head core/FFI/APK harus dijalankan ulang untuk source head baru; bukti `4ed61f6…`
   hanya historical untuk increment standalone. Live Test DC memerlukan `STG_TEST_DC_ONLY=1` plus separate
   explicit approval. Tidak ada merge, tag, release, G1 completion, atau `core-wave1-ready` claim.
+- Source head `c46c3549cd8846d7bce4c4780df3d41a7baacbd7` mempunyai exact-head GitHub Actions
+  **SUCCESS** yang sudah dibaca kembali: core run `53096002793` (host `164418024031`, no_std
+  `164418024257`, deny/audit `164418024312`), FFI run `53096002974` (job `164418025237`), dan APK
+  run `53096002895` (job `164418024043`). Output watch APK memuat `CI-EVIDENCE run=53096002895
+  test=success lint=success asmDebug=success asmRelease=success`, `VERIFY PASS`, `CI-SIGN PASS`, dan
+  `MERGED-GATE PASS`. Follow-up dokumentasi `[skip ci]` tidak mewariskan CI ke SHA-nya sendiri.
 
 ## Historical RPC error repair notes
 
