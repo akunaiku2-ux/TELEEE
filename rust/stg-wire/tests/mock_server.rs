@@ -47,11 +47,18 @@ use stg_wire::response::ResponseError;
 use stg_wire::response::ResponseRegistry;
 use stg_wire::rpc::RpcError;
 use stg_wire::rpc::encode_rpc_error;
+use stg_wire::service::BAD_MSG_NOTIFICATION_CONSTRUCTOR_ID;
+use stg_wire::service::BadMessageAction;
+use stg_wire::service::BadMsgNotification;
 use stg_wire::service::NEW_SESSION_CREATED_CONSTRUCTOR_ID;
 use stg_wire::service::PING_CONSTRUCTOR_ID;
+use stg_wire::service::ResendBudget;
 use stg_wire::service::ServiceError;
+use stg_wire::service::decode_bad_msg_notification;
 use stg_wire::service::decode_msgs_ack;
+use stg_wire::service::encode_bad_msg_notification;
 use stg_wire::service::encode_msgs_ack;
+use stg_wire::service::plan_bad_message;
 use stg_wire::session::OutgoingHeaders;
 use stg_wire::session::SessionError;
 use stg_wire::session::SessionOwner;
@@ -649,6 +656,84 @@ fn mock_server_service_ack_exceptions_and_malformed_body_are_atomic() -> Result<
     ));
     assert_eq!(
         (
+            session.replay_len(),
+            session.pending_ack_len(),
+            session.server_time().offset(),
+            session.client_msg_id_last(),
+            session.content_message_count(),
+        ),
+        before
+    );
+    Ok(())
+}
+
+#[test]
+fn mock_server_bad_message_is_caller_owned_and_fail_closed() -> Result<(), TestError> {
+    let mut server = MockServer::new()?;
+    let mut session = owner()?;
+
+    let notification = BadMsgNotification::new(4, 1, 64)?;
+    let body = encode_bad_msg_notification(&notification)?;
+    let envelope = server.envelope(&body, 2)?;
+    let record = server.decrypt(&envelope)?;
+    let received =
+        session.receive_service_record(&record, BAD_MSG_NOTIFICATION_CONSTRUCTOR_ID, LOCAL_NOW)?;
+    assert_eq!(received.replay, ReplayDecision::Accepted);
+    assert!(!received.acknowledge);
+    assert!(received.ack_update.batch.is_none());
+    assert_eq!(session.pending_ack_len(), 0);
+
+    let decoded = decode_bad_msg_notification(&record.body)?;
+    assert_eq!(decoded, notification);
+    assert_eq!(
+        plan_bad_message(&decoded)?,
+        BadMessageAction::SplitContainerAndResendOnce
+    );
+    let mut budget = ResendBudget::for_bad_message(&decoded)?;
+    assert_eq!(budget.remaining(), 1);
+    budget.consume()?;
+    assert_eq!(budget.remaining(), 0);
+    assert_eq!(budget.consume(), Err(ServiceError::RetryLimitExceeded));
+
+    // Code 17 requires a new session, not an in-session resend budget. This
+    // test only inspects the plan; it does not replace the session or resend.
+    let new_session_notification = BadMsgNotification::new(4, 1, 17)?;
+    assert_eq!(
+        plan_bad_message(&new_session_notification)?,
+        BadMessageAction::SynchronizeTimeAndNewSession
+    );
+    assert_eq!(
+        ResendBudget::for_bad_message(&new_session_notification).err(),
+        Some(ServiceError::InvalidConfiguration)
+    );
+
+    // Unsupported codes fail during service-body validation, before the new
+    // record can observe the clock or alter replay, ACK, or session state.
+    let unsupported = BadMsgNotification::new(4, 1, 999)?;
+    let unsupported_body = encode_bad_msg_notification(&unsupported)?;
+    let unsupported_envelope = server.envelope(&unsupported_body, 2)?;
+    let unsupported_record = server.decrypt(&unsupported_envelope)?;
+    let before = (
+        session.session_id(),
+        session.replay_len(),
+        session.pending_ack_len(),
+        session.server_time().offset(),
+        session.client_msg_id_last(),
+        session.content_message_count(),
+    );
+    assert!(matches!(
+        session.receive_service_record(
+            &unsupported_record,
+            BAD_MSG_NOTIFICATION_CONSTRUCTOR_ID,
+            LOCAL_NOW,
+        ),
+        Err(SessionError::Service(
+            ServiceError::UnsupportedBadMessageCode(999)
+        ))
+    ));
+    assert_eq!(
+        (
+            session.session_id(),
             session.replay_len(),
             session.pending_ack_len(),
             session.server_time().offset(),

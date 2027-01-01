@@ -716,3 +716,18 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   build native lokal, live Test DC, physical-device verification, release, merge,
   G1 completion, atau `core-wave1-ready` claim; hasil head sebelumnya tidak
   diwariskan.
+
+## G1 deterministic bad-message mock-server composition — source checkpoint
+
+- Increment test-only menambahkan satu test `bad_msg_notification` pada harness yang
+  sama: codec valid kode 64 dengan caller-owned satu-attempt `ResendBudget`, planner
+  kode 17 tanpa session replacement, dan rejection atomic kode 999. ADR-0133 dan
+  BAB 28.13 ditulis sebelum CI; ADR-0131 tetap milik UI PR #66.
+- Tidak ada production Rust, automatic resend, container split, session reset,
+  connection replacement, recursive dispatch, networking, storage, atau UI-owned
+  path yang diubah. Tujuh entri UI/docs lokal tetap dipertahankan di luar commit.
+- Belum ada klaim exact-head CI untuk source checkpoint baru. Hasil source `5239005…`
+  hanya historical untuk increment sebelumnya dan tidak diwariskan. Exact-head
+  core/FFI/APK baru harus dijalankan dan dibaca kembali setelah review statis;
+  tidak ada build native lokal, live Test DC, perangkat fisik, release, merge, G1
+  completion, atau `core-wave1-ready` claim.
