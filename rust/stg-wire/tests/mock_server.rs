@@ -6,46 +6,52 @@
 use std::vec;
 
 use stg_tl::TlString;
-use stg_wire::Decoder;
-use stg_wire::Transport;
-use stg_wire::WireError;
 use stg_wire::encode_intermediate;
 use stg_wire::message_id::MessageIdError;
 use stg_wire::message_id::MessageType;
 use stg_wire::message_id::ServerMessageIdAllocator;
 use stg_wire::message_id::ServerTime;
-use stg_wire::mtproto::GZIP_PACKED_CONSTRUCTOR_ID;
+use stg_wire::mtproto::encode_gzip_packed;
+use stg_wire::mtproto::encode_rpc_result;
 use stg_wire::mtproto::GzipPacked;
-use stg_wire::mtproto::MAX_CONTAINER_MESSAGES;
-use stg_wire::mtproto::MSG_CONTAINER_CONSTRUCTOR_ID;
 use stg_wire::mtproto::MtprotoError;
 use stg_wire::mtproto::ReplayDecision;
 use stg_wire::mtproto::RpcResult;
-use stg_wire::mtproto::encode_gzip_packed;
-use stg_wire::mtproto::encode_rpc_result;
-use stg_wire::record::AUTH_KEY_BYTES;
-use stg_wire::record::AuthKey;
-use stg_wire::record::DecryptedRecord;
-use stg_wire::record::RECORD_HEADER_BYTES;
-use stg_wire::record::RecordDirection;
-use stg_wire::record::RecordError;
-use stg_wire::record::RecordMessage;
+use stg_wire::mtproto::GZIP_PACKED_CONSTRUCTOR_ID;
+use stg_wire::mtproto::MAX_CONTAINER_MESSAGES;
+use stg_wire::mtproto::MSG_CONTAINER_CONSTRUCTOR_ID;
+use stg_wire::reconcile::plan_disconnect;
+use stg_wire::reconcile::ReconciliationAction;
 use stg_wire::record::decrypt_record;
 use stg_wire::record::encrypt_record;
 use stg_wire::record::padding_len_for;
+use stg_wire::record::AuthKey;
+use stg_wire::record::DecryptedRecord;
+use stg_wire::record::RecordDirection;
+use stg_wire::record::RecordError;
+use stg_wire::record::RecordMessage;
+use stg_wire::record::AUTH_KEY_BYTES;
+use stg_wire::record::RECORD_HEADER_BYTES;
+use stg_wire::request::RandomIdReconciliation;
 use stg_wire::request::RequestError;
 use stg_wire::request::RequestKind;
 use stg_wire::request::RequestStatus;
 use stg_wire::request::RequestTracker;
+use stg_wire::request::RetryDecision;
+use stg_wire::request::WriteOperation;
 use stg_wire::response::ResponseDecoder;
 use stg_wire::response::ResponseError;
 use stg_wire::response::ResponseRegistry;
-use stg_wire::rpc::RpcError;
 use stg_wire::rpc::encode_rpc_error;
+use stg_wire::rpc::RpcError;
 use stg_wire::service::ServiceError;
+use stg_wire::session::OutgoingHeaders;
 use stg_wire::session::SessionError;
 use stg_wire::session::SessionOwner;
 use stg_wire::session::SessionResponseError;
+use stg_wire::Decoder;
+use stg_wire::Transport;
+use stg_wire::WireError;
 
 const SESSION_ID: i64 = 42;
 const LOCAL_NOW: i64 = 1_700_000_000_000_000_000;
@@ -140,6 +146,28 @@ impl MockServer {
             SESSION_ID,
         )?)
     }
+
+    fn client_envelope(&self, headers: OutgoingHeaders, body: &[u8]) -> Result<Vec<u8>, TestError> {
+        let padding_len = padding_len_for(body.len(), 0)?;
+        let padding = vec![0x5a; padding_len];
+        let message =
+            RecordMessage::new(1, headers.session_id, headers.msg_id, headers.seqno, body);
+        Ok(encrypt_record(
+            &self.key,
+            RecordDirection::ClientToServer,
+            &message,
+            &padding,
+        )?)
+    }
+
+    fn decrypt_client(&self, envelope: &[u8]) -> Result<DecryptedRecord, TestError> {
+        Ok(decrypt_record(
+            &self.key,
+            RecordDirection::ClientToServer,
+            envelope,
+            SESSION_ID,
+        )?)
+    }
 }
 
 fn owner() -> Result<SessionOwner, TestError> {
@@ -150,6 +178,40 @@ fn owner() -> Result<SessionOwner, TestError> {
         2,
         2_000,
     )?)
+}
+
+fn connected_owner() -> Result<SessionOwner, TestError> {
+    Ok(SessionOwner::with_ack_config(
+        SESSION_ID,
+        ServerTime::with_seed(0),
+        0,
+        2,
+        2_000,
+    )?)
+}
+
+fn send_client(
+    server: &MockServer,
+    session: &mut SessionOwner,
+    tracker: &mut RequestTracker,
+    request_id: u64,
+    random_id: Option<i64>,
+) -> Result<OutgoingHeaders, TestError> {
+    let headers = session.allocate_api_rpc(LOCAL_NOW, 0)?;
+    let envelope = server.client_envelope(headers, &BODY)?;
+    let record = server.decrypt_client(&envelope)?;
+    assert_eq!(record.session_id, headers.session_id);
+    assert_eq!(record.msg_id, headers.msg_id);
+    assert_eq!(record.seqno, headers.seqno);
+    assert_eq!(record.body.as_slice(), &BODY[..]);
+    tracker.mark_sent(
+        request_id,
+        SESSION_ID,
+        headers.msg_id,
+        headers.seqno,
+        random_id,
+    )?;
+    Ok(headers)
 }
 
 fn rpc_state() -> Result<(RequestTracker, ResponseRegistry), TestError> {
@@ -309,5 +371,167 @@ fn mock_server_wrapper_limits_and_unknown_constructors_do_not_commit() -> Result
         )))
     ));
     assert_unreceived(&session);
+    Ok(())
+}
+
+#[test]
+fn reconnect_idempotent_retry_refreshes_response_correlation() -> Result<(), TestError> {
+    let mut server = MockServer::new()?;
+    let mut session = connected_owner()?;
+    let mut tracker = RequestTracker::new(SESSION_ID, 2)?;
+    tracker.enqueue(1, SESSION_ID, RequestKind::Idempotent, None)?;
+    let initial = send_client(&server, &mut session, &mut tracker, 1, None)?;
+    let mut registry = ResponseRegistry::new(SESSION_ID)?;
+    registry.register(&tracker, 1, ResponseDecoder::RpcError)?;
+
+    let plan = plan_disconnect(&tracker, SESSION_ID, 4)?;
+    assert_eq!(
+        plan.actions(),
+        &[ReconciliationAction::ResendRequired {
+            request_id: 1,
+            random_id: None,
+        }]
+    );
+
+    // A plan is not permission to send. The caller must authorize one retry,
+    // allocate fresh headers, and only then record the attempted send.
+    let unauthorized = session.allocate_api_rpc(LOCAL_NOW, 0)?;
+    assert_eq!(
+        tracker.mark_sent(1, SESSION_ID, unauthorized.msg_id, unauthorized.seqno, None,),
+        Err(RequestError::RetryNotAuthorized)
+    );
+    assert_eq!(tracker.authorize_retry(1)?, RetryDecision::Resend);
+    let retry = send_client(&server, &mut session, &mut tracker, 1, None)?;
+    assert!(retry.msg_id > initial.msg_id);
+    assert_eq!(tracker.get(1).map(|record| record.attempts()), Some(2));
+    assert_eq!(
+        plan_disconnect(&tracker, SESSION_ID, 4)?.actions(),
+        &[ReconciliationAction::RetryExhausted { request_id: 1 }]
+    );
+
+    // The old registration remains stale after retry. A response for the old
+    // client msg_id must not commit owner, registry, or tracker state.
+    let stale_envelope = server.envelope(&rpc_result_body(initial.msg_id)?, 1)?;
+    let stale_record = server.decrypt(&stale_envelope)?;
+    let before = (
+        session.replay_len(),
+        session.pending_ack_len(),
+        session.client_msg_id_last(),
+        session.server_time().is_observed(),
+        registry.len(),
+        tracker.get(1).map(|record| record.status()),
+    );
+    assert!(matches!(
+        session.receive_rpc_response(&stale_record, LOCAL_NOW, &mut registry, &mut tracker),
+        Err(SessionResponseError::Response(
+            ResponseError::RequestMsgIdMismatch { request_id: 1, .. }
+        ))
+    ));
+    assert_eq!(
+        (
+            session.replay_len(),
+            session.pending_ack_len(),
+            session.client_msg_id_last(),
+            session.server_time().is_observed(),
+            registry.len(),
+            tracker.get(1).map(|record| record.status()),
+        ),
+        before
+    );
+
+    registry.unregister(1)?;
+    registry.register(&tracker, 1, ResponseDecoder::RpcError)?;
+    let current_envelope = server.envelope(&rpc_result_body(retry.msg_id)?, 1)?;
+    let current_record = server.decrypt(&current_envelope)?;
+    let (receive, response) =
+        session.receive_rpc_response(&current_record, LOCAL_NOW, &mut registry, &mut tracker)?;
+    assert_eq!(receive.replay, ReplayDecision::Accepted);
+    assert_eq!(response.request_msg_id(), retry.msg_id);
+    assert!(registry.is_empty());
+    assert_eq!(
+        tracker.get(1).map(|record| record.status()),
+        Some(RequestStatus::Answered)
+    );
+    assert_eq!(session.replay_len(), 1);
+    Ok(())
+}
+
+#[test]
+fn reconnect_non_idempotent_retry_reconciles_random_id_each_attempt() -> Result<(), TestError> {
+    const RANDOM_ID: i64 = 0x1122_3344_5566_7788;
+
+    let mut server = MockServer::new()?;
+    let mut session = connected_owner()?;
+    let mut tracker = RequestTracker::new(SESSION_ID, 3)?;
+    tracker.enqueue(
+        2,
+        SESSION_ID,
+        RequestKind::NonIdempotent(WriteOperation::SendMessage),
+        Some(RANDOM_ID),
+    )?;
+    let initial = send_client(&server, &mut session, &mut tracker, 2, Some(RANDOM_ID))?;
+
+    assert_eq!(
+        plan_disconnect(&tracker, SESSION_ID, 4)?.actions(),
+        &[ReconciliationAction::ReconcileRandomId {
+            request_id: 2,
+            random_id: RANDOM_ID,
+        }]
+    );
+    let unauthorized = session.allocate_api_rpc(LOCAL_NOW, 0)?;
+    assert_eq!(
+        tracker.mark_sent(
+            2,
+            SESSION_ID,
+            unauthorized.msg_id,
+            unauthorized.seqno,
+            Some(RANDOM_ID),
+        ),
+        Err(RequestError::RetryNotAuthorized)
+    );
+
+    tracker.confirm_random_id_reconciliation(2, RANDOM_ID, RandomIdReconciliation::NotFound)?;
+    assert_eq!(
+        plan_disconnect(&tracker, SESSION_ID, 4)?.actions(),
+        &[ReconciliationAction::ResendRequired {
+            request_id: 2,
+            random_id: Some(RANDOM_ID),
+        }]
+    );
+    assert_eq!(tracker.authorize_retry(2)?, RetryDecision::Resend);
+    let retry = send_client(&server, &mut session, &mut tracker, 2, Some(RANDOM_ID))?;
+    assert!(retry.msg_id > initial.msg_id);
+    assert_eq!(
+        tracker.get(2).and_then(|record| record.random_id()),
+        Some(RANDOM_ID)
+    );
+    assert_eq!(
+        tracker.get(2).and_then(|record| record.reconciliation()),
+        None
+    );
+
+    // A successful retry consumes the prior NotFound result. The next attempt
+    // must be looked up again; Found then forbids another blind retransmission.
+    assert_eq!(
+        plan_disconnect(&tracker, SESSION_ID, 4)?.actions(),
+        &[ReconciliationAction::ReconcileRandomId {
+            request_id: 2,
+            random_id: RANDOM_ID,
+        }]
+    );
+    tracker.confirm_random_id_reconciliation(2, RANDOM_ID, RandomIdReconciliation::Found)?;
+    assert_eq!(
+        plan_disconnect(&tracker, SESSION_ID, 4)?.actions(),
+        &[ReconciliationAction::HoldForAnswer { request_id: 2 }]
+    );
+    assert_eq!(
+        tracker.authorize_retry(2),
+        Err(RequestError::RandomIdAlreadyPresent)
+    );
+    assert_eq!(
+        tracker.get(2).map(|record| record.status()),
+        Some(RequestStatus::Sent)
+    );
+    assert_eq!(tracker.get(2).map(|record| record.attempts()), Some(2));
     Ok(())
 }
