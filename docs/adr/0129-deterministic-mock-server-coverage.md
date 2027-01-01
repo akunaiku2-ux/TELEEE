@@ -1,6 +1,6 @@
 # ADR 0129 — Deterministic mock-server composition coverage
 
-Status: G1 bounded test-only source checkpoint. The integration tests, this ADR, and BAB 28.10 are written before CI. Exact-head GitHub Actions evidence is required for the actual source head; no result from an earlier head is inherited.
+Status: G1 bounded test-only source checkpoint. Source head `ab74d242abb824ae84a4f4d6b438285f5301d9e8` has exact-head GitHub Actions SUCCESS for core, Android FFI, and Android APK (run IDs below). The integration tests, this ADR, and BAB 28.10 were written before CI. A documentation-only follow-up uses `[skip ci]` and does not claim CI for its own SHA.
 
 ## Context
 
@@ -26,6 +26,16 @@ This is test coverage only. It does not add a production mock-server API, recurs
 ## Verification boundary
 
 WASM rustfmt and `git diff --check` are static editing checks only. No local native Rust build, Clippy, test, Android cross-build, live Test DC, physical-device verification, tag, release, merge, G1 completion, or `core-wave1-ready` claim is made by this ADR. Required exact-head core, Android FFI, and Android APK CI must be run and read back separately. Live Test DC requires `STG_TEST_DC_ONLY=1` plus separate explicit approval; any future PR merge requires explicit **Continue**.
+
+## Exact-head evidence
+
+For source head `ab74d242abb824ae84a4f4d6b438285f5301d9e8`, read-back confirms `completed`/`success` for all three `workflow_dispatch` runs:
+
+- `ci-core` run `53108008713`: deny/audit/dependency job `164455431254`, host fmt/clippy/tests job `164455431560`, and pure no_std job `164455431588` succeeded.
+- `ci-android-ffi` run `53108008793`: Android arm64-v8a API 26 job `164455430798` succeeded.
+- `ci-android-apk` run `53108008783`: Android arm64-v8a APK job `164455430630` succeeded.
+
+The subsequent documentation-only `[skip ci]` commit has no inherited CI result. Live Test DC, physical-device verification, release, merge, and G1 completion remain separate gates.
 
 ## Remaining gates
 

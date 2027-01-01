@@ -1,6 +1,6 @@
 # Self-review BAB 28.10 — deterministic mock-server composition coverage
 
-**Status: test-only implementation, ADR-0129, and this review written before CI. Exact-head GitHub Actions evidence is required for the actual source head. Not G1 complete, live-verified, physical-device verified, released, merged, or `core-wave1-ready`.**
+**Status: test-only implementation, ADR-0129, and this review were written before CI. Source head `ab74d242abb824ae84a4f4d6b438285f5301d9e8` has exact-head GitHub Actions SUCCESS for core, Android FFI, and Android APK; the documentation-only follow-up has no inherited CI claim. Not G1 complete, live-verified, physical-device verified, released, merged, or `core-wave1-ready`.**
 
 Branch: `arena/1214e927-teleee`.
 
@@ -30,6 +30,14 @@ No production Rust module, public API, dependency, lockfile, schema, workflow, g
 
 ## BAB 28.10.4 — verification and remaining gates
 
-The complete test file, ADR-0129, and this review were written before triggering CI. WASM rustfmt and `git diff --check` are static/editing checks only, not native Rust compilation or test evidence. Exact-head `ci-core`, `ci-android-ffi`, and `ci-android-apk` runs must be triggered for the actual source head and read back; results from PR #62 or any earlier head are not inherited.
+The complete test file, ADR-0129, and this review were written before triggering CI. WASM rustfmt and `git diff --check` are static/editing checks only, not native Rust compilation or test evidence.
+
+For source head `ab74d242abb824ae84a4f4d6b438285f5301d9e8`, read-back confirms:
+
+- `ci-core` run `53108008713` **SUCCESS**: deny/audit/dependency job `164455431254`, host fmt/clippy/tests job `164455431560`, and pure no_std job `164455431588`.
+- `ci-android-ffi` run `53108008793` **SUCCESS**: Android arm64-v8a API 26 job `164455430798`.
+- `ci-android-apk` run `53108008783` **SUCCESS**: Android arm64-v8a APK job `164455430630`.
+
+Results from PR #62 or any earlier head are not inherited. The documentation-only `[skip ci]` follow-up does not claim CI for its own SHA.
 
 No local native Rust build, Clippy, test, Android cross-build, live Test DC, physical-device verification, tag, release, merge, G1 completion, or `core-wave1-ready` claim is made. Live Test DC requires `STG_TEST_DC_ONLY=1` plus separate explicit approval. Reconnect/retry mock-server coverage, broader replay/ACK integration, recursive wrapper/application dispatch, constructor-by-constructor end-to-end coverage, durable production storage/key management, `stg-net`, Lab/probe/core/FFI integration, and independent live/device/release gates remain open. Any future PR merge requires a new explicit **Continue**.
