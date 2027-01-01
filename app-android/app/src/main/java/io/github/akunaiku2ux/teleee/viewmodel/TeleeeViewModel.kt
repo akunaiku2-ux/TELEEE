@@ -80,6 +80,12 @@ data class StorageUi(
  * Newest-first capped prepend for the lab log (G4.18, ADR 0141):
  * [entry] becomes the head; entries beyond [maxEntries] drop off the tail.
  */
+private inline fun <T> GatewayResult<T>.mapOk(transform: (T) -> String): GatewayResult<String> =
+    when (this) {
+        is GatewayResult.Success -> GatewayResult.Success(transform(value))
+        is GatewayResult.Failure -> this
+    }
+
 internal fun <T> prependCapped(list: List<T>, entry: T, maxEntries: Int): List<T> {
     require(maxEntries >= 0) { "maxEntries must be >= 0" }
     return (listOf(entry) + list).take(maxEntries)
@@ -186,6 +192,50 @@ class TeleeeViewModel(
         lines += "recent:"
         _labLog.value.take(10).forEach { lines += "- ${it.text}" }
         return lines.joinToString("\n")
+    }
+
+    /**
+     * One-tap G1 surface probe (BAB 8.4 "Panel Uji Satu-Ketuk", ADR 0143):
+     * runs the safe-to-call gateway operations sequentially and logs real
+     * results with latency to the redacted inspector. Phone/code/password
+     * login is never probed (it would place real sign-in attempts); QR
+     * start is the auth canary and only its expiry is logged — the login
+     * URL (a credential) never enters the log or the copied report.
+     * Until the core engine lands, probes honestly report the native
+     * failure code, never a pass.
+     */
+    fun probeG1Surface() {
+        viewModelScope.launch {
+            var ok = 0
+            var fail = 0
+            suspend fun probe(label: String, call: suspend () -> GatewayResult<String>) {
+                val startedNanos = System.nanoTime()
+                val outcome = when (val result = call()) {
+                    is GatewayResult.Success -> "ok ${result.value}"
+                    is GatewayResult.Failure ->
+                        "fail code=${ErrorLocalizer.codeFor(result.error, result.meta)}"
+                }
+                val ms = (System.nanoTime() - startedNanos) / 1_000_000
+                addLabLog("probe.$label -> $outcome (${ms} ms)")
+                if (outcome.startsWith("ok")) ok++ else fail++
+            }
+            addLabLog("probe.g1_surface -> start")
+            probe("engine.version_info") {
+                gateway.versionInfo().mapOk { "core=${it.coreVersion} tl=${it.tlLayer}" }
+            }
+            probe("auth.start_qr") {
+                gateway.startQrLogin().mapOk { "challenge expires_in_s=${it.expiresInSeconds}" }
+            }
+            probe("dialogs.list") { gateway.dialogs().mapOk { "count=${it.size}" } }
+            probe("catalog.page") {
+                gateway.catalogPage(null, 1).mapOk {
+                    "items=${it.items.size} next_cursor=${if (it.nextCursor == null) "none" else "present"}"
+                }
+            }
+            probe("jobs.list") { gateway.jobs().mapOk { "count=${it.size}" } }
+            addLabLog("probe.auth.phone_code -> skipped (needs live credentials via Auth wizard)")
+            addLabLog("probe.g1_surface -> done ok=$ok fail=$fail")
+        }
     }
 
     // --- Onboarding -------------------------------------------------------

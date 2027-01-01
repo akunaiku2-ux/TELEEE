@@ -107,6 +107,7 @@
     <string name="lab_tl_layer">TL layer %1$d</string>
     <string name="lab_engine_state">Status engine: %1$s</string>
     <string name="lab_run_self_check">Jalankan self-check</string>
+    <string name="lab_probe_g1_surface">Jalankan uji permukaan G1</string>
     <string name="lab_self_check_title">Self-check lokal (tanpa jaringan)</string>
     <string name="lab_row_storage">Diagnostik penyimpanan</string>
     <string name="lab_row_pqc">Diagnostik PQC</string>
@@ -115,7 +116,7 @@
     <string name="lab_fail">GAGAL</string>
     <string name="lab_not_run">Belum dijalankan</string>
     <string name="lab_wave_row_title">Uji jaringan langsung</string>
-    <string name="lab_wave_row_body">Handshake, ping DC, dan transfer Test DC tiba bersama engine jaringan core (Gelombang G1). Keduanya tidak pernah dilaporkan lulus sebelum dijalankan.</string>
+    <string name="lab_wave_row_body">Uji satu ketuk memanggil permukaan engine yang sebenarnya dan melaporkan hasil nyata beserta latensinya. Sampai engine jaringan core tiba (Gelombang G1), uji menampilkan kegagalan native yang jujur, tidak pernah lulus palsu.</string>
     <string name="lab_master_key_title">Master key</string>
     <string name="lab_master_key_ok">Master key terbungkus tersimpan dengan proteksi Android Keystore di perangkat ini.</string>
     <string name="lab_master_key_missing">Belum ada master key terbungkus. Dibuat setelah onboarding.</string>

@@ -150,6 +150,11 @@ fun LabScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
                 }
             }
             item {
+                Button(onClick = { vm.probeG1Surface() }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.lab_probe_g1_surface))
+                }
+            }
+            item {
                 Button(
                     onClick = {
                         scope.launch {

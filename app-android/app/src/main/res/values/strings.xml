@@ -107,6 +107,7 @@
     <string name="lab_tl_layer">TL layer %1$d</string>
     <string name="lab_engine_state">Engine state: %1$s</string>
     <string name="lab_run_self_check">Run self-check</string>
+    <string name="lab_probe_g1_surface">Run G1 surface probe</string>
     <string name="lab_self_check_title">Local self-check (no network)</string>
     <string name="lab_row_storage">Storage diagnostic</string>
     <string name="lab_row_pqc">PQC diagnostic</string>
@@ -115,7 +116,7 @@
     <string name="lab_fail">FAIL</string>
     <string name="lab_not_run">Not run</string>
     <string name="lab_wave_row_title">Live network tests</string>
-    <string name="lab_wave_row_body">Handshake, DC ping and Test DC transfer arrive with the core network engine (wave G1). They are never reported as passing before they run.</string>
+    <string name="lab_wave_row_body">One-tap probes call the real engine surface and report true results with latency. Until the core network engine lands (wave G1) they show the honest native failure, never a pass.</string>
     <string name="lab_master_key_title">Master key</string>
     <string name="lab_master_key_ok">Wrapped master key is stored under Android Keystore protection on this device.</string>
     <string name="lab_master_key_missing">No wrapped master key yet. It is created after onboarding.</string>
