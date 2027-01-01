@@ -12,7 +12,7 @@ Changed CORE inputs for this increment:
 - `rust/stg-wire/src/request.rs`: crate-private tracker snapshot helper for the transaction;
 - `rust/stg-wire/src/response.rs`: crate-private registry snapshot helper for the transaction;
 - `docs/adr/0126-atomic-rpc-response-session.md`, this review, and `docs/core-progress.md`: decisions and honest status;
-- `docs/adr/0125-rpc-response-correlation.md` and `docs/self-review-g1-rpc-response.md`: historical-status clarification for the preceding standalone increment.
+- `docs/adr/0127-rpc-response-correlation.md` and `docs/self-review-g1-rpc-response.md`: historical-status clarification for the preceding standalone increment.
 
 No dependency, lockfile, schema, workflow, generated registry, socket, storage, Lab/probe/core/FFI, or UI-owned source change is included. The implementation uses existing session, record, service, response, request, and TL codecs. No public `Clone` implementation was added to `SessionOwner`, `RequestTracker`, or `ResponseRegistry`; snapshots are private/crate-private transaction helpers.
 
@@ -22,7 +22,7 @@ No local Cargo/Rustc compilation, Clippy, Android cross-compilation, physical-de
 
 - `receive_rpc_response` checks that owner, registry, and tracker session IDs match before creating snapshots. Record session/authentication metadata is still checked by the existing receive path; the method does not authenticate a record itself.
 - The receive half uses `receive_service_record` with `RPC_RESULT_CONSTRUCTOR_ID`, preserving the existing incoming ACK policy, replay window, synchronized clock, and direct wrapper-body validation. It does not add `rpc_error` to outgoing constructor policies.
-- The response half uses the ADR-0125 registry and tracker. Complete direct payload validation and the `Answered` transition occur only on snapshots. An RPC error remains a typed, valid answered response.
+- The response half uses the ADR-0127 registry and tracker. Complete direct payload validation and the `Answered` transition occur only on snapshots. An RPC error remains a typed, valid answered response.
 - Owner, registry, and tracker are committed only after both halves succeed. A malformed inner `rpc_error`, unknown correlation, constructor mismatch, stale retry correlation, wrong session, replay failure, or tracker failure leaves original state unchanged.
 - The malformed-response test retries the same authenticated record with a valid body afterward, proving that the failed attempt did not consume its replay ID or observe the clock.
 - The method is intentionally limited to a direct top-level `rpc_result`. Containers, `msg_copy`, gzip, nested application trees, and bare standalone `rpc_error` records are not silently reinterpreted. Their integration remains a separate gate.

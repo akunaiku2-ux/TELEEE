@@ -4,7 +4,7 @@ Status: G1 bounded source checkpoint. Source head `c46c3549cd8846d7bce4c4780df3d
 
 ## Context
 
-ADR-0125 added a bounded response registry and request-tracker correlation, but it was not called by `SessionOwner`. A caller could validate a record and decode a response in separate steps, allowing replay/ACK state or request state to change partially when the response payload is malformed. ADR-0125 also deliberately left recursive wrapper dispatch open.
+ADR-0127 added a bounded response registry and request-tracker correlation, but it was not called by `SessionOwner`. A caller could validate a record and decode a response in separate steps, allowing replay/ACK state or request state to change partially when the response payload is malformed. ADR-0127 also deliberately left recursive wrapper dispatch open.
 
 ## Decision
 

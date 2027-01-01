@@ -653,7 +653,7 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   yang valid dengan typed error, bukan kegagalan transport. Respons malformed/mismatch/stale/wrong-session
   tidak mengubah registration atau status tracker. Setelah retry dengan msg ID baru, caller harus
   unregister/register ulang secara eksplisit; respons lama ditolak.
-- ADR-0125 dan `docs/self-review-g1-rpc-response.md` mencatat batas bukti statis. Increment ini tidak
+- ADR-0127 dan `docs/self-review-g1-rpc-response.md` mencatat batas bukti statis. Increment ini tidak
   mengubah `plan_nested_dispatch`, replay/`SessionOwner` ACK processing, outgoing `CONSTRUCTOR_POLICIES`, schema,
   transport/storage, Lab/probe/core/FFI, atau UI-owned source. WASM rustfmt dan `git diff --check`
   hanya static/editing checks. Tidak ada build native lokal, live Test DC, physical-device
@@ -673,7 +673,7 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   `RequestTracker` untuk satu `rpc_result` langsung. Owner, registry, dan tracker harus satu sesi; receive
   dan decode berjalan pada snapshot privat, lalu owner/replay/ACK, registry, dan tracker di-commit bersama
   hanya jika keduanya sukses. Tidak ada public `Clone` yang membuka duplikasi state sesi atau pending request.
-- Receive memakai policy `RPC_RESULT_CONSTRUCTOR_ID` yang sudah ada. Decode memakai gate ADR-0125; respons
+- Receive memakai policy `RPC_RESULT_CONSTRUCTOR_ID` yang sudah ada. Decode memakai gate ADR-0127; respons
   `rpc_error` tetap typed answered response. Respons malformed/mismatch/stale/wrong-session/replay failure
   tidak mengubah state asli. Test membuktikan record yang sama dapat retry valid setelah respons malformed.
 - Cakupan tetap direct top-level `rpc_result`; container, `msg_copy`, gzip, nested application tree, dan

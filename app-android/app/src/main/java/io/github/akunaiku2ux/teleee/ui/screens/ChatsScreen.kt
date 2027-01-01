@@ -37,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.akunaiku2ux.teleee.R
 import io.github.akunaiku2ux.teleee.core.DialogUi
+import io.github.akunaiku2ux.teleee.core.Formatters
 import io.github.akunaiku2ux.teleee.core.UiState
 import io.github.akunaiku2ux.teleee.ui.components.EmptyState
 import io.github.akunaiku2ux.teleee.ui.components.ErrorState
@@ -183,7 +184,9 @@ private fun DialogRow(dialog: DialogUi) {
             Box(Modifier.padding(end = 12.dp)) {
                 Surface(shape = androidx.compose.foundation.shape.CircleShape) {
                     Text(
-                        dialog.name.take(1).uppercase(),
+                        // First code point, not first Char: take(1) could
+                        // split an emoji surrogate pair (ADR 0128).
+                        Formatters.takeCodePoints(dialog.name, 1).uppercase(),
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                         style = MaterialTheme.typography.titleMedium,
                     )
