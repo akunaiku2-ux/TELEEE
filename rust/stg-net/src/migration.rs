@@ -482,6 +482,20 @@ mod tests {
     }
 
     #[test]
+    fn token_bound_and_initial_budget_are_explicit() {
+        let mut planner = planner(false);
+        assert_eq!(planner.remaining_hops(), MAX_MIGRATION_HOPS);
+        let target = DcId::production(2).unwrap();
+        let token = [7_u8; MAX_LOGIN_TOKEN_BYTES];
+        let migration = planner
+            .plan_login_token_migration(AccountOwner::User, target, &token)
+            .unwrap();
+        assert_eq!(migration.token(), token.as_slice());
+        assert_eq!(planner.hops_taken(), 1);
+        assert_eq!(planner.remaining_hops(), MAX_MIGRATION_HOPS - 1);
+    }
+
+    #[test]
     fn loops_and_hop_bound_fail_without_partial_advancement() {
         let mut planner = planner(false);
         planner
