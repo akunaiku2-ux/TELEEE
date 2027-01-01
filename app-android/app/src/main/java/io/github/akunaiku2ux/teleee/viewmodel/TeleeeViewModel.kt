@@ -29,6 +29,7 @@ import io.github.akunaiku2ux.teleee.data.ThemeMode
 import io.github.akunaiku2ux.teleee.platform.DirSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -75,6 +76,15 @@ data class StorageUi(
  * coroutines are cancelled with the ViewModel, engine calls run on the
  * gateway's dispatcher, and secrets never enter saved state.
  */
+/**
+ * Newest-first capped prepend for the lab log (G4.18, ADR 0141):
+ * [entry] becomes the head; entries beyond [maxEntries] drop off the tail.
+ */
+internal fun <T> prependCapped(list: List<T>, entry: T, maxEntries: Int): List<T> {
+    require(maxEntries >= 0) { "maxEntries must be >= 0" }
+    return (listOf(entry) + list).take(maxEntries)
+}
+
 class TeleeeViewModel(
     private val app: TeleeeApplication,
 ) : AndroidViewModel(app) {
@@ -120,7 +130,7 @@ class TeleeeViewModel(
 
     private fun addLabLog(text: String) {
         val entry = LabEntry(epochMillis = System.currentTimeMillis(), text = text)
-        _labLog.value = (listOf(entry) + _labLog.value).take(MAX_LOG_ENTRIES)
+        _labLog.update { prependCapped(it, entry, MAX_LOG_ENTRIES) }
     }
 
     fun clearLabLog() {
@@ -181,11 +191,11 @@ class TeleeeViewModel(
     // --- Onboarding -------------------------------------------------------
 
     fun setOnboardingApiId(value: String) {
-        _onboarding.value = _onboarding.value.copy(apiId = value)
+        _onboarding.update { it.copy(apiId = value) }
     }
 
     fun setOnboardingApiHash(value: String) {
-        _onboarding.value = _onboarding.value.copy(apiHash = value)
+        _onboarding.update { it.copy(apiHash = value) }
     }
 
     fun completeOnboarding() {
@@ -245,22 +255,22 @@ class TeleeeViewModel(
     // snapshots and lab-log side effects are preserved exactly.
 
     fun setAuthPhone(value: String) {
-        _auth.value = AuthReducer.phoneEdited(_auth.value, value)
+        _auth.update { AuthReducer.phoneEdited(it, value) }
     }
 
     fun resetAuth() {
-        _auth.value = AuthReducer.reset(_auth.value)
+        _auth.update { AuthReducer.reset(it) }
     }
 
     fun sendLoginCode() {
         val current = _auth.value
         viewModelScope.launch {
-            _auth.value = AuthReducer.beginBusy(current)
+            _auth.update { AuthReducer.beginBusy(it) }
             gateway.startPhoneLogin(PhoneInput(current.phone)).onSuccess { challenge ->
-                _auth.value = AuthReducer.codeSent(_auth.value, challenge)
+                _auth.update { AuthReducer.codeSent(it, challenge) }
                 addLabLog("auth.request_code -> sent")
             }.onFailure {
-                _auth.value = AuthReducer.failed(_auth.value, it)
+                _auth.update { state -> AuthReducer.failed(state, it) }
                 addLabLog("auth.request_code -> ${ErrorLocalizer.codeFor(it)}")
             }
         }
@@ -270,15 +280,15 @@ class TeleeeViewModel(
         val current = _auth.value
         val challenge = current.challenge
         if (challenge == null) {
-            _auth.value = AuthReducer.noChallenge(current)
+            _auth.update { AuthReducer.noChallenge(it) }
             return
         }
         viewModelScope.launch {
-            _auth.value = AuthReducer.beginBusy(current)
+            _auth.update { AuthReducer.beginBusy(it) }
             gateway.verifyLoginCode(challenge, CodeInput(code)).onSuccess { result ->
-                _auth.value = AuthReducer.codeVerified(_auth.value, result)
+                _auth.update { AuthReducer.codeVerified(it, result) }
             }.onFailure {
-                _auth.value = AuthReducer.failed(_auth.value, it)
+                _auth.update { state -> AuthReducer.failed(state, it) }
             }
         }
     }
@@ -286,32 +296,32 @@ class TeleeeViewModel(
     fun submitPassword(password: String) {
         val challenge = _auth.value.challenge
         if (challenge == null) {
-            _auth.value = AuthReducer.noChallenge(_auth.value)
+            _auth.update { AuthReducer.noChallenge(it) }
             return
         }
         viewModelScope.launch {
-            _auth.value = AuthReducer.beginBusy(_auth.value)
+            _auth.update { AuthReducer.beginBusy(it) }
             gateway.submitLoginPassword(challenge, SecretInput(password)).onSuccess { result ->
-                _auth.value = AuthReducer.passwordSubmitted(_auth.value, result)
+                _auth.update { AuthReducer.passwordSubmitted(it, result) }
             }.onFailure {
-                _auth.value = AuthReducer.failed(_auth.value, it)
+                _auth.update { state -> AuthReducer.failed(state, it) }
             }
         }
     }
 
     fun refreshQrToken() {
         viewModelScope.launch {
-            _auth.value = AuthReducer.beginBusy(_auth.value)
+            _auth.update { AuthReducer.beginBusy(it) }
             gateway.startQrLogin().onSuccess { qr ->
-                _auth.value = AuthReducer.qrStarted(_auth.value, qr)
+                _auth.update { AuthReducer.qrStarted(it, qr) }
             }.onFailure {
-                _auth.value = AuthReducer.failed(_auth.value, it)
+                _auth.update { state -> AuthReducer.failed(state, it) }
             }
         }
     }
 
     fun tickQrCountdown() {
-        _auth.value = AuthReducer.qrTick(_auth.value)
+        _auth.update { AuthReducer.qrTick(it) }
     }
 
     // --- Domain lists -----------------------------------------------------
@@ -378,7 +388,7 @@ class TeleeeViewModel(
 
     fun refreshStorage() {
         viewModelScope.launch {
-            _storage.value = _storage.value.copy(scanning = true, lastFreedBytes = null)
+            _storage.update { it.copy(scanning = true, lastFreedBytes = null) }
             val sizes = app.cacheScanner.scan()
             _storage.value = StorageUi(sizes = sizes, scanning = false, lastFreedBytes = null)
         }
@@ -392,7 +402,7 @@ class TeleeeViewModel(
     fun clearCache() {
         viewModelScope.launch {
             val freed = app.cacheScanner.clearCache()
-            _storage.value = _storage.value.copy(lastFreedBytes = freed)
+            _storage.update { it.copy(lastFreedBytes = freed) }
             refreshStorage()
         }
     }
@@ -400,9 +410,9 @@ class TeleeeViewModel(
     /** Engine-cache clearing is its own gateway operation (target G2). */
     fun clearEngineCache() {
         viewModelScope.launch {
-            _storage.value = _storage.value.copy(engineCacheError = null)
+            _storage.update { it.copy(engineCacheError = null) }
             gateway.clearEngineCache().onFailure {
-                _storage.value = _storage.value.copy(engineCacheError = it)
+                _storage.update { it.copy(engineCacheError = it) }
             }
         }
     }
