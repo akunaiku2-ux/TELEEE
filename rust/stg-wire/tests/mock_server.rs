@@ -1091,7 +1091,10 @@ fn mock_server_info_and_future_salts_valid_and_never_ack() -> Result<(), TestErr
 
     let future_salts = future_salts_fixture()?;
     assert_eq!(future_salts.len(), 52);
-    assert_eq!(&future_salts[..4], &FUTURE_SALTS_CONSTRUCTOR_ID.to_le_bytes());
+    assert_eq!(
+        &future_salts[..4],
+        &FUTURE_SALTS_CONSTRUCTOR_ID.to_le_bytes()
+    );
     assert_eq!(&future_salts[4..12], &10_i64.to_le_bytes());
     assert_eq!(&future_salts[12..16], &100_i32.to_le_bytes());
     // The count is bare; there is no TL vector constructor at this offset.
@@ -1134,9 +1137,7 @@ fn mock_server_info_and_future_salts_reject_bad_input_atomically() -> Result<(),
             let envelope = server.envelope(&body, 2)?;
             let record = server.decrypt(&envelope)?;
             let result = session.receive_service_record(&record, constructor_id, LOCAL_NOW);
-            assert!(
-                matches!(result, Err(SessionError::Service(error)) if error == expected)
-            );
+            assert!(matches!(result, Err(SessionError::Service(error)) if error == expected));
             assert_eq!(snapshot(&session), before);
         }
         Ok(())
