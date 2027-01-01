@@ -5,7 +5,7 @@
 
 use std::vec;
 
-use stg_tl::TlString;
+use stg_tl::{TL_VECTOR_CONSTRUCTOR_ID, TlError, TlString};
 use stg_wire::Decoder;
 use stg_wire::Transport;
 use stg_wire::WireError;
@@ -53,18 +53,29 @@ use stg_wire::service::BadMessageAction;
 use stg_wire::service::BadMsgNotification;
 use stg_wire::service::BadServerSalt;
 use stg_wire::service::BadServerSaltAction;
+use stg_wire::service::MAX_SERVICE_IDS;
+use stg_wire::service::MSG_RESEND_REQ_CONSTRUCTOR_ID;
+use stg_wire::service::MSGS_STATE_REQ_CONSTRUCTOR_ID;
 use stg_wire::service::NEW_SESSION_CREATED_CONSTRUCTOR_ID;
 use stg_wire::service::PING_CONSTRUCTOR_ID;
 use stg_wire::service::ResendBudget;
+use stg_wire::service::SeqNoPolicy;
 use stg_wire::service::ServiceError;
 use stg_wire::service::decode_bad_msg_notification;
 use stg_wire::service::decode_bad_server_salt;
+use stg_wire::service::decode_msg_resend_req;
 use stg_wire::service::decode_msgs_ack;
+use stg_wire::service::decode_msgs_state_req;
 use stg_wire::service::encode_bad_msg_notification;
 use stg_wire::service::encode_bad_server_salt;
+use stg_wire::service::encode_msg_resend_req;
 use stg_wire::service::encode_msgs_ack;
+use stg_wire::service::encode_msgs_state_req;
 use stg_wire::service::plan_bad_message;
 use stg_wire::service::plan_bad_server_salt;
+use stg_wire::service::seq_no_policy;
+use stg_wire::service::validate_incoming_seq_no;
+use stg_wire::service::validate_outgoing_seq_no;
 use stg_wire::session::OutgoingHeaders;
 use stg_wire::session::SessionError;
 use stg_wire::session::SessionOwner;
@@ -818,5 +829,189 @@ fn mock_server_bad_server_salt_is_caller_owned_and_fail_closed() -> Result<(), T
         ),
         before
     );
+    Ok(())
+}
+
+#[test]
+fn mock_server_service_id_vectors_round_trip_and_policies() -> Result<(), TestError> {
+    fn check_valid(
+        server: &mut MockServer,
+        constructor_id: u32,
+        encode: fn(&[i64]) -> Result<Vec<u8>, ServiceError>,
+        decode: fn(&[u8]) -> Result<Vec<i64>, ServiceError>,
+        outgoing_policy: SeqNoPolicy,
+    ) -> Result<(), TestError> {
+        let ids = vec![4, 8, 12];
+        let body = encode(&ids)?;
+        assert_eq!(body.len(), 12 + ids.len() * 8);
+        assert_eq!(&body[..4], &constructor_id.to_le_bytes());
+        assert_eq!(&body[4..8], &TL_VECTOR_CONSTRUCTOR_ID.to_le_bytes());
+        assert_eq!(&body[8..12], &(ids.len() as i32).to_le_bytes());
+        for (index, id) in ids.iter().enumerate() {
+            let offset = 12 + index * 8;
+            assert_eq!(&body[offset..offset + 8], &id.to_le_bytes());
+        }
+        assert_eq!(decode(&body)?, ids);
+
+        assert_eq!(seq_no_policy(constructor_id), Ok(outgoing_policy));
+        assert_eq!(validate_incoming_seq_no(constructor_id, 2), Ok(false));
+        assert_eq!(validate_incoming_seq_no(constructor_id, 1), Ok(true));
+        assert_eq!(
+            validate_incoming_seq_no(constructor_id, -1),
+            Err(ServiceError::InvalidSeqNo)
+        );
+        match outgoing_policy {
+            SeqNoPolicy::NonContentRelated => {
+                assert_eq!(validate_outgoing_seq_no(constructor_id, 2), Ok(()));
+                assert_eq!(
+                    validate_outgoing_seq_no(constructor_id, 1),
+                    Err(ServiceError::InvalidSeqNo)
+                );
+            }
+            SeqNoPolicy::Either => {
+                assert_eq!(validate_outgoing_seq_no(constructor_id, 1), Ok(()));
+                assert_eq!(validate_outgoing_seq_no(constructor_id, 2), Ok(()));
+            }
+            _ => panic!("unexpected policy for {constructor_id:#x}"),
+        }
+
+        let mut session = owner()?;
+        for (seqno, acknowledge, pending) in
+            [(2_i32, false, 0_usize), (1_i32, true, 1_usize)]
+        {
+            let envelope = server.envelope(&body, seqno)?;
+            let record = server.decrypt(&envelope)?;
+            let received =
+                session.receive_service_record(&record, constructor_id, LOCAL_NOW)?;
+            assert_eq!(received.replay, ReplayDecision::Accepted);
+            assert_eq!(received.acknowledge, acknowledge);
+            assert!(received.ack_update.batch.is_none());
+            assert_eq!(session.pending_ack_len(), pending);
+            assert_eq!(decode(&record.body)?, ids);
+        }
+        Ok(())
+    }
+
+    let mut server = MockServer::new()?;
+    check_valid(
+        &mut server,
+        MSGS_STATE_REQ_CONSTRUCTOR_ID,
+        encode_msgs_state_req,
+        decode_msgs_state_req,
+        SeqNoPolicy::NonContentRelated,
+    )?;
+    check_valid(
+        &mut server,
+        MSG_RESEND_REQ_CONSTRUCTOR_ID,
+        encode_msg_resend_req,
+        decode_msg_resend_req,
+        SeqNoPolicy::Either,
+    )?;
+    Ok(())
+}
+
+#[test]
+fn mock_server_service_id_vectors_reject_bad_input_atomically() -> Result<(), TestError> {
+    fn check_rejections(
+        server: &mut MockServer,
+        constructor_id: u32,
+        encode: fn(&[i64]) -> Result<Vec<u8>, ServiceError>,
+        decode: fn(&[u8]) -> Result<Vec<i64>, ServiceError>,
+    ) -> Result<(), TestError> {
+        let valid = encode(&[4])?;
+        assert_eq!(
+            decode(&valid[..3]),
+            Err(ServiceError::Tl(TlError::UnexpectedEof))
+        );
+        assert_eq!(encode(&[0]), Err(ServiceError::InvalidMessageId));
+        assert_eq!(
+            encode(&vec![4; MAX_SERVICE_IDS + 1]),
+            Err(ServiceError::TooManyIds)
+        );
+
+        // All bodies below remain valid MTProto record bodies so the same
+        // fixtures exercise both the standalone codec and service validation.
+        let malformed = valid[..4].to_vec();
+        let mut truncated = valid.clone();
+        truncated.truncate(truncated.len() - 4);
+        let mut bare_vector = valid[..4].to_vec();
+        bare_vector.extend_from_slice(&1_i32.to_le_bytes());
+        bare_vector.extend_from_slice(&4_i64.to_le_bytes());
+        let mut trailing = valid.clone();
+        trailing.extend_from_slice(&[0_u8; 4]);
+        let mut oversized = Vec::new();
+        oversized.extend_from_slice(&constructor_id.to_le_bytes());
+        oversized.extend_from_slice(&TL_VECTOR_CONSTRUCTOR_ID.to_le_bytes());
+        oversized.extend_from_slice(&((MAX_SERVICE_IDS + 1) as i32).to_le_bytes());
+        let mut nonpositive = valid.clone();
+        let id_offset = nonpositive.len() - 8;
+        nonpositive[id_offset..].copy_from_slice(&0_i64.to_le_bytes());
+
+        let unexpected_eof = ServiceError::Tl(TlError::UnexpectedEof);
+        let bad_vector_constructor = ServiceError::InvalidConstructor {
+            expected: TL_VECTOR_CONSTRUCTOR_ID,
+            actual: 1,
+        };
+        let cases = [
+            (malformed, unexpected_eof, unexpected_eof),
+            (truncated, unexpected_eof, unexpected_eof),
+            (
+                bare_vector,
+                bad_vector_constructor,
+                bad_vector_constructor,
+            ),
+            (
+                trailing,
+                ServiceError::Tl(TlError::TrailingBytes),
+                ServiceError::Tl(TlError::TrailingBytes),
+            ),
+            (oversized, ServiceError::TooManyIds, ServiceError::TooManyIds),
+            (
+                nonpositive,
+                ServiceError::InvalidMessageId,
+                ServiceError::InvalidMessageId,
+            ),
+        ];
+
+        let mut session = owner()?;
+        let snapshot = |session: &SessionOwner| {
+            (
+                session.session_id(),
+                session.replay_len(),
+                session.pending_ack_len(),
+                session.server_time().offset(),
+                session.server_time().is_observed(),
+                session.client_msg_id_last(),
+                session.server_msg_id_last(),
+                session.content_message_count(),
+            )
+        };
+        let before = snapshot(&session);
+        for (body, codec_error, service_error) in cases {
+            assert_eq!(decode(&body), Err(codec_error));
+            let envelope = server.envelope(&body, 2)?;
+            let record = server.decrypt(&envelope)?;
+            let result = session.receive_service_record(&record, constructor_id, LOCAL_NOW);
+            assert!(
+                matches!(result, Err(SessionError::Service(error)) if error == service_error)
+            );
+            assert_eq!(snapshot(&session), before);
+        }
+        Ok(())
+    }
+
+    let mut server = MockServer::new()?;
+    check_rejections(
+        &mut server,
+        MSGS_STATE_REQ_CONSTRUCTOR_ID,
+        encode_msgs_state_req,
+        decode_msgs_state_req,
+    )?;
+    check_rejections(
+        &mut server,
+        MSG_RESEND_REQ_CONSTRUCTOR_ID,
+        encode_msg_resend_req,
+        decode_msg_resend_req,
+    )?;
     Ok(())
 }

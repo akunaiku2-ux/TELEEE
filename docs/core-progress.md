@@ -757,3 +757,17 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   SHA-nya. Tidak ada build native lokal, live Test DC, perangkat fisik, release,
   merge baru, G1 completion, atau `core-wave1-ready` claim; hasil head sebelumnya
   tidak diwariskan.
+
+## G1 deterministic service ID vector mock-server coverage — source checkpoint
+
+- Increment test-only menambahkan dua test pada harness yang sama untuk
+  `msgs_state_req` dan `msg_resend_req`: valid positive-ID round trip, boxed
+  `Vector<long>` framing, outgoing/incoming seq_no dan ACK policy, serta rejection
+  malformed, truncated, bare-vector, trailing, oversized, dan nonpositive input.
+  Setiap rejection service diperiksa dengan snapshot session sebelum/sesudah.
+- ADR-0136 dan BAB 28.15 ditulis sebelum CI. Tidak ada production Rust, recovery,
+  recent-send management, storage, networking, atau UI-owned path yang diubah.
+  Tujuh entri UI/docs lokal tetap dipertahankan di luar commit.
+- Belum ada build native lokal, live Test DC, perangkat fisik, release, merge baru,
+  G1 completion, atau `core-wave1-ready` claim. Exact-head CI untuk checkpoint ini
+  belum dijalankan; hasil head sebelumnya tidak diwariskan.
