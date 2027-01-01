@@ -87,7 +87,9 @@ impl fmt::Display for MigrationError {
             Self::UnsupportedMigration => "RPC error name is not a supported migration family",
             Self::UnsupportedOwner => "this migration owner or operation is not supported",
             Self::InvalidLoginToken => "login token must be nonempty and within the local bound",
-            Self::Wire(error) => return write!(formatter, "DC wire transformation failed: {error}"),
+            Self::Wire(error) => {
+                return write!(formatter, "DC wire transformation failed: {error}");
+            }
         };
         formatter.write_str(text)
     }
