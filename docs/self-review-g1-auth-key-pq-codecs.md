@@ -93,7 +93,10 @@ Android cross-builds remain GitHub Actions gates and have not been run locally.
 - Initial exact-head run `53209775577` exposed three test-only `E0716` temporary
   buffer borrows and rustfmt differences. The repair binds each generated response
   buffer before decoding and applies the reported formatter diff; production codec
-  logic is unchanged. Final CI results are tracked separately on the new head.
+  logic is unchanged. Run `53210282376` then exposed two incorrect test expectations:
+  selecting the opposite pinned profile correctly returns `ProfileMismatch`, not
+  `UnknownFingerprint`. Those assertions and the remaining formatter diff were
+  corrected on the following head. Final CI results are tracked separately.
 - Commit staging will be explicit and limited to the CORE/docs paths listed above;
   protected UI/docs entries will not be staged or committed.
 - The increment has no new dependency or advisory exception and does not weaken a

@@ -365,7 +365,7 @@ mod tests {
         );
         assert!(matches!(
             decoded.select_pinned_key(RsaKeyProfile::Test),
-            Err(AuthKeyError::UnknownFingerprint)
+            Err(AuthKeyError::ProfileMismatch)
         ));
     }
 
@@ -382,7 +382,7 @@ mod tests {
         assert!(key.pem().contains("BEGIN RSA PUBLIC KEY"));
         assert!(matches!(
             decoded.select_pinned_key(RsaKeyProfile::Production),
-            Err(AuthKeyError::UnknownFingerprint)
+            Err(AuthKeyError::ProfileMismatch)
         ));
     }
 
@@ -405,10 +405,7 @@ mod tests {
             Err(AuthKeyError::AmbiguousFingerprint)
         ));
 
-        let opposite_bytes = res_pq_bytes(
-            &PQ,
-            &[PRODUCTION_RSA_FINGERPRINT, TEST_RSA_FINGERPRINT],
-        );
+        let opposite_bytes = res_pq_bytes(&PQ, &[PRODUCTION_RSA_FINGERPRINT, TEST_RSA_FINGERPRINT]);
         let opposite = decode_res_pq(&opposite_bytes).unwrap();
         assert!(matches!(
             opposite.select_pinned_key(RsaKeyProfile::Production),
@@ -486,9 +483,15 @@ mod tests {
     #[test]
     fn invalid_lengths_and_oversized_input_are_rejected() {
         assert!(matches!(decode_res_pq(&[]), Err(AuthKeyError::InvalidBody)));
-        assert!(matches!(decode_res_pq(&[0; 3]), Err(AuthKeyError::InvalidBody)));
+        assert!(matches!(
+            decode_res_pq(&[0; 3]),
+            Err(AuthKeyError::InvalidBody)
+        ));
         let oversized = vec![0; MAX_MESSAGE_BODY_BYTES + 1];
-        assert!(matches!(decode_res_pq(&oversized), Err(AuthKeyError::BodyTooLarge)));
+        assert!(matches!(
+            decode_res_pq(&oversized),
+            Err(AuthKeyError::BodyTooLarge)
+        ));
     }
 
     #[test]
