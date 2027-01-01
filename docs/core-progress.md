@@ -735,3 +735,20 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   SHA-nya. Tidak ada build native lokal, live Test DC, perangkat fisik, release,
   merge, G1 completion, atau `core-wave1-ready` claim; hasil head sebelumnya tidak
   diwariskan.
+
+## G1 deterministic bad-server-salt mock-server composition — source checkpoint
+
+- Increment test-only menambahkan satu test `bad_server_salt` pada harness yang
+  sama: codec valid code 48, planner `Ignore` tanpa recent-send match, plan
+  `UpdateSaltAndResend(99)` dengan match, dan rejection atomic code tidak didukung.
+  ADR-0135 dan BAB 28.14 ditulis sebelum CI; ADR-0134 tetap milik UI PR #69.
+- Tidak ada production Rust, salt storage, recent-send registry, automatic resend,
+  session reset, connection replacement, recursive dispatch, networking, storage,
+  atau UI-owned path yang diubah. Tujuh entri UI/docs lokal tetap dipertahankan di
+  luar commit.
+- PR #67 telah di-merge pada merge commit `b6b840f20ced02a6d25d776df1f2f1fc6281a9f5`;
+  hasil CI-nya hanya historical untuk increment tersebut. Belum ada klaim exact-head
+  CI untuk source checkpoint bad-server-salt baru. Exact-head core/FFI/APK baru harus
+  dijalankan dan dibaca kembali setelah review statis; tidak ada build native lokal,
+  live Test DC, perangkat fisik, release, merge baru, G1 completion, atau
+  `core-wave1-ready` claim.
