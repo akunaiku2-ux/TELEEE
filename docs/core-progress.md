@@ -699,3 +699,39 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   `53049606366` pada head itu hanya historical. Repair berikutnya mewajibkan nama migrasi
   ASCII graphic agar input non-UTF-8 tetap `Other` dengan raw bytes utuh; exact-head CI repair
   belum diklaim sampai read-back selesai.
+
+## G1 deterministic ACK mock-server composition — source checkpoint
+
+- Increment test-only menambahkan dua test pada `rust/stg-wire/tests/mock_server.rs`:
+  count-threshold ACK batch dan duplicate repair dengan round-trip `msgs_ack`,
+  serta pengecualian ACK `new_session_created`/`ping`, flush waktu, dan rejection
+  atomic body malformed. ADR-0132 dan BAB 28.12 ditulis sebelum CI; ADR-0131 tetap
+  menjadi milik alur UI PR #66.
+- Tidak ada production Rust, lifecycle/session replacement, automatic ACK sender,
+  recursive dispatch, networking, storage, atau UI-owned path yang diubah. Tujuh
+  entri UI/docs lokal tetap dipertahankan di luar commit CORE ini.
+- Source head `5239005f8e5bb92f173bea08d2cda3575117516a` telah exact-head
+  **SUCCESS**: core `53117871928`, FFI `53117871809`, dan APK `53117871789`.
+  Follow-up dokumentasi-only `[skip ci]` tidak mewariskan CI ke SHA-nya. Tidak ada
+  build native lokal, live Test DC, physical-device verification, release, merge,
+  G1 completion, atau `core-wave1-ready` claim; hasil head sebelumnya tidak
+  diwariskan.
+
+## G1 deterministic bad-message mock-server composition — source checkpoint
+
+- Increment test-only menambahkan satu test `bad_msg_notification` pada harness yang
+  sama: codec valid kode 64 dengan caller-owned satu-attempt `ResendBudget`, planner
+  kode 17 tanpa session replacement, dan rejection atomic kode 999. ADR-0133 dan
+  BAB 28.13 ditulis sebelum CI; ADR-0131 tetap milik UI PR #66.
+- Tidak ada production Rust, automatic resend, container split, session reset,
+  connection replacement, recursive dispatch, networking, storage, atau UI-owned
+  path yang diubah. Tujuh entri UI/docs lokal tetap dipertahankan di luar commit.
+- Source head `19eb251887a73bee8cfdcaf1a9add7b2ebbad3a3` telah exact-head
+  **SUCCESS**: core `53119141346` (job `164490187823`, `164490187619`,
+  `164490187796`), FFI `53119143768` (job `164490194870`), dan APK `53119146182`
+  (job `164490202776`). Anotasi APK memuat `CI-EVIDENCE`, `VERIFY PASS`,
+  `CI-SIGN PASS`, dan `MERGED-GATE PASS`; lint UI dan Node.js deprecation tetap
+  catatan nonfatal. Follow-up dokumentasi-only `[skip ci]` tidak mewariskan CI ke
+  SHA-nya. Tidak ada build native lokal, live Test DC, perangkat fisik, release,
+  merge, G1 completion, atau `core-wave1-ready` claim; hasil head sebelumnya tidak
+  diwariskan.
