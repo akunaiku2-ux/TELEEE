@@ -74,4 +74,30 @@ class FormattersTest {
         assertFalse(Validators.isLocalOrPrivateHost("http://[::ffff:8.8.8.8]/file"))
         assertFalse(Validators.isLocalOrPrivateHost("http://[2606:4700:4700::1111]/file"))
     }
+
+    @Test
+    fun takeCodePoints_neverSplitsSurrogatePairs() {
+        val fire = "\uD83D\uDD25" // 🔥 as surrogate pair
+        val text = fire.repeat(5)
+        val cut = Formatters.takeCodePoints(text, 3)
+        assertEquals(fire.repeat(3), cut)
+        // Every code point in the result is well-formed (no lone surrogates):
+        // re-encoding the code points must reproduce the string exactly.
+        val rebuilt = StringBuilder()
+        var i = 0
+        while (i < cut.length) {
+            val cp = cut.codePointAt(i)
+            rebuilt.appendCodePoint(cp)
+            i += Character.charCount(cp)
+        }
+        assertEquals(cut, rebuilt.toString())
+    }
+
+    @Test
+    fun takeCodePoints_shortAndExactInputsUnchanged() {
+        assertEquals("abc", Formatters.takeCodePoints("abc", 3))
+        assertEquals("abc", Formatters.takeCodePoints("abc", 10))
+        assertEquals("", Formatters.takeCodePoints("abc", 0))
+        assertEquals("ab", Formatters.takeCodePoints("abcd", 2))
+    }
 }

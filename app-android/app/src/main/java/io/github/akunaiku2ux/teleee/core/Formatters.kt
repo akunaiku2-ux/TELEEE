@@ -25,6 +25,19 @@ object Formatters {
 
 }
 
+    /**
+     * Truncates to at most [maxCodePoints] Unicode code points, never
+     * splitting a surrogate pair (emoji-safe prefix; see ADR 0117 for
+     * why Char-based slicing of user text is unsafe). Returns the input
+     * unchanged when it already fits.
+     */
+    fun takeCodePoints(text: String, maxCodePoints: Int): String {
+        require(maxCodePoints >= 0) { "maxCodePoints must be >= 0" }
+        if (text.codePointCount(0, text.length) <= maxCodePoints) return text
+        return text.substring(0, text.offsetByCodePoints(0, maxCodePoints))
+    }
+}
+
 object Validators {
     private val apiIdRegex = Regex("^\\d{5,12}$")
     private val apiHashRegex = Regex("^[0-9a-fA-F]{32}$")

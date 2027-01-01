@@ -2,6 +2,7 @@ package io.github.akunaiku2ux.teleee
 
 import android.app.Application
 import io.github.akunaiku2ux.teleee.core.EngineStateStore
+import io.github.akunaiku2ux.teleee.core.Formatters
 import io.github.akunaiku2ux.teleee.core.SovereignGateway
 import io.github.akunaiku2ux.teleee.core.UniFFIGateway
 import io.github.akunaiku2ux.teleee.data.PrefsRepository
@@ -29,7 +30,9 @@ class TeleeeApplication : Application() {
     val pendingSharedText: StateFlow<String?> = _pendingSharedText.asStateFlow()
 
     fun offerSharedText(text: String) {
-        _pendingSharedText.value = text.take(MAX_SHARED_TEXT_CHARS)
+        // Code-point truncation: Char-based take() could split a
+        // surrogate pair at the boundary (ADR 0117/0125).
+        _pendingSharedText.value = Formatters.takeCodePoints(text, MAX_SHARED_TEXT_CHARS)
     }
 
     fun consumeSharedText() {
