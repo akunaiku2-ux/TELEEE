@@ -68,11 +68,15 @@ native Rust build, Clippy, test, Android cross-build, live Test DC, physical-dev
 verification, tag, release, merge, G1 completion, or `core-wave1-ready` claim is
 made.
 
-The complete source and documentation must be reviewed before triggering one
+The complete source and documentation were reviewed before triggering one
 consolidated exact-head `ci-core`, `ci-android-ffi`, and `ci-android-apk` batch.
-The actual new source SHA and all job results must be read back; results from the
-previous PR #67 source head or any earlier head are not inherited. A
-documentation-only `[skip ci]` follow-up does not receive inherited CI evidence.
+Read-back confirmed that source SHA `19eb251887a73bee8cfdcaf1a9add7b2ebbad3a3`
+had SUCCESS for core run `53119141346` (jobs `164490187823`, `164490187619`, and
+`164490187796`), FFI run `53119143768` (job `164490194870`), and APK run
+`53119146182` (job `164490202776`). APK annotations confirmed `CI-EVIDENCE`,
+`VERIFY PASS`, `CI-SIGN PASS`, and `MERGED-GATE PASS`. Results from earlier heads
+are not inherited, and a documentation-only `[skip ci]` follow-up does not receive
+inherited CI evidence.
 
 Live Test DC requires `STG_TEST_DC_ONLY=1` plus separate explicit approval. Full
 bad-message recovery integration, constructor-by-constructor coverage, recursive

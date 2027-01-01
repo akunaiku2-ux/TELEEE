@@ -66,6 +66,28 @@ physical-device verification, tag, release, merge, G1 completion, or
 must be reviewed before one consolidated exact-head `ci-core`, `ci-android-ffi`,
 and `ci-android-apk` batch. Results from earlier heads are not inherited.
 
+## Exact-source-head verification
+
+The source commit `19eb251887a73bee8cfdcaf1a9add7b2ebbad3a3` was read back after
+all three manually dispatched workflows completed:
+
+- `ci-core` run `53119141346`: host fmt/Clippy/tests job `164490187823`,
+  bare-metal no-std job `164490187619`, and deny/audit/dependency job
+  `164490187796` all succeeded.
+- `ci-android-ffi` run `53119143768`: Android job `164490194870` succeeded.
+- `ci-android-apk` run `53119146182`: job `164490202776` succeeded. Its public
+  annotations include `CI-EVIDENCE run=53119146182 test=success lint=success
+  asmDebug=success asmRelease=success`, `VERIFY PASS`, `CI-SIGN PASS`, and
+  `MERGED-GATE PASS` for
+  `app-android/app/build/outputs/apk/release/app-release-debug-no-keystore-secret.apk`.
+
+These results apply only to the source SHA above. Nonfatal Kotlin lint diagnostics
+in UI-owned files and Node.js 20 deprecation notices remain caveats; no UI-owned
+file was edited by this increment. A subsequent documentation-only
+`[skip ci]` commit has no inherited CI claim. No local native Rust build, test,
+lint, cross-compilation, live Test DC, physical-device verification, tag, release,
+merge, G1 completion, or `core-wave1-ready` claim is made.
+
 ## Remaining gates
 
 Full bad-message recovery integration, constructor-by-constructor coverage,

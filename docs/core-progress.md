@@ -726,8 +726,12 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
 - Tidak ada production Rust, automatic resend, container split, session reset,
   connection replacement, recursive dispatch, networking, storage, atau UI-owned
   path yang diubah. Tujuh entri UI/docs lokal tetap dipertahankan di luar commit.
-- Belum ada klaim exact-head CI untuk source checkpoint baru. Hasil source `5239005…`
-  hanya historical untuk increment sebelumnya dan tidak diwariskan. Exact-head
-  core/FFI/APK baru harus dijalankan dan dibaca kembali setelah review statis;
-  tidak ada build native lokal, live Test DC, perangkat fisik, release, merge, G1
-  completion, atau `core-wave1-ready` claim.
+- Source head `19eb251887a73bee8cfdcaf1a9add7b2ebbad3a3` telah exact-head
+  **SUCCESS**: core `53119141346` (job `164490187823`, `164490187619`,
+  `164490187796`), FFI `53119143768` (job `164490194870`), dan APK `53119146182`
+  (job `164490202776`). Anotasi APK memuat `CI-EVIDENCE`, `VERIFY PASS`,
+  `CI-SIGN PASS`, dan `MERGED-GATE PASS`; lint UI dan Node.js deprecation tetap
+  catatan nonfatal. Follow-up dokumentasi-only `[skip ci]` tidak mewariskan CI ke
+  SHA-nya. Tidak ada build native lokal, live Test DC, perangkat fisik, release,
+  merge, G1 completion, atau `core-wave1-ready` claim; hasil head sebelumnya tidak
+  diwariskan.
