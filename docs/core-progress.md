@@ -824,3 +824,24 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   atau `core-wave1-ready` claim pada checkpoint ini. Integrasi RPC/transport,
   auth-key/PFS/SRP, penyimpanan sesi, socket/DC/DNS live, dan gerbang device/release
   tetap terbuka.
+
+## G1 bounded auth-key PQ codecs and pinned RSA selection — source checkpoint
+
+- Increment Sans-I/O menambahkan `rust/stg-wire/src/auth_key.rs`: encoder
+  `req_pq_multi`, decoder `resPQ` dengan borrow tanpa alokasi dari count input,
+  validasi constructor/nonce/`pq`/boxed vector/padding/exact consumption, serta
+  seleksi kunci RSA publik produksi/Test berdasarkan fingerprint yang dipin.
+  Decoder menolak `pq` bukan 64 bit, vector kosong/berlebih/truncated, padding
+  nonzero, trailing, dan input oversized. Seleksi unknown, duplicate, atau opposite
+  profile gagal tertutup.
+- Tiga golden fixture independen ditambahkan di `rust/stg-wire/tests/fixtures/`;
+  tes juga memeriksa korelasi nonce, iterator fingerprint, hash PEM terhadap
+  `schemas/PROVENANCE.md`, redaction, dan constructor ID pada profil `bot-worker`.
+  ADR-0038 dan BAB 28.18 ditulis sebelum CI. Tidak ada dependensi, lockfile, schema
+  declaration, generated registry, workflow, FFI/UDL, socket, RNG, private key, atau
+  path UI yang diubah. Tujuh entri UI/docs lokal tetap di luar commit.
+- Faktorisasi Pollard-rho/Brent, validasi `p < q` dan `p*q`, RSA_PAD, DH/safe-prime,
+  PFS/SRP, state handshake lengkap, transport live, dan gerbang device/release tetap
+  terbuka. Exact-head CI dicatat pada PR/Status Board; hasil head lain tidak
+  diwariskan. Tidak ada build native lokal, live Test DC, perangkat fisik, release,
+  G1 completion, atau `core-wave1-ready` claim pada checkpoint ini.
