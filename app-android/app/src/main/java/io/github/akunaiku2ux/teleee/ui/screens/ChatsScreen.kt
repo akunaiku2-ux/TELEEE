@@ -48,8 +48,6 @@ import io.github.akunaiku2ux.teleee.ui.theme.LocalSemanticColors
 import io.github.akunaiku2ux.teleee.ui.theme.TeleeeNumberStyle
 import io.github.akunaiku2ux.teleee.viewmodel.TeleeeViewModel
 
-private enum class ChatFilter { ALL, UNREAD, GHOST }
-
 /**
  * Dialog list (BAB 9.1). Folder chips and search filter the engine result
  * locally; the FAB opens the real auth/ghost entry points of this build.
@@ -145,17 +143,8 @@ fun ChatsScreen(
                     onAction = { vm.loadDialogs() },
                 )
                 is UiState.Populated -> {
-                    val filtered = state.value.filter { dialog ->
-                        val matchesQuery = query.isBlank() ||
-                            dialog.name.contains(query, ignoreCase = true) ||
-                            dialog.preview.contains(query, ignoreCase = true)
-                        val matchesFilter = when (activeFilter) {
-                            ChatFilter.ALL -> true
-                            ChatFilter.UNREAD -> dialog.unread > 0
-                            ChatFilter.GHOST -> dialog.ghost
-                        }
-                        matchesQuery && matchesFilter
-                    }
+                    // Rules pinned in ChatDialogFilterTest (ADR 0138).
+                    val filtered = filterDialogs(state.value, query, activeFilter)
                     LazyColumn(Modifier.fillMaxSize()) {
                         items(filtered, key = { it.id }) { dialog ->
                             DialogRow(dialog)
