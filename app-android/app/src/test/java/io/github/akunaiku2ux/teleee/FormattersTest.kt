@@ -94,6 +94,16 @@ class FormattersTest {
     }
 
     @Test
+    fun takeCodePoints_firstCodePointOfEmojiName() {
+        // G4.11 avatar-initial use case: an emoji-led dialog name must
+        // yield the whole emoji, never a lone high surrogate.
+        val fire = "\uD83D\uDD25"
+        assertEquals(fire, Formatters.takeCodePoints(fire + " огня", 1))
+        assertEquals("д", Formatters.takeCodePoints("дом", 1))
+        assertEquals("", Formatters.takeCodePoints("", 1))
+    }
+
+    @Test
     fun takeCodePoints_shortAndExactInputsUnchanged() {
         assertEquals("abc", Formatters.takeCodePoints("abc", 3))
         assertEquals("abc", Formatters.takeCodePoints("abc", 10))

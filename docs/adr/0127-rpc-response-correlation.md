@@ -1,4 +1,8 @@
-# ADR 0125 — Bounded RPC response correlation
+# ADR 0127 — Bounded RPC response correlation
+
+> Renumbered from 0125 to 0127 (G4.11, ADR 0128): number 0125 was already
+> taken on main by the UI lane's G4.10 ADR when PR #62 merged. Content
+> unchanged; all references updated mechanically.
 
 Status: historical standalone response checkpoint. Source head `4ed61f6a977b03056edfed40b0b35089e4e683d3` has exact-head GitHub Actions SUCCESS for core, Android FFI, and Android APK (run IDs below). ADR-0126 subsequently changed the request/response/session integration scope and requires a new exact-head CI result; the evidence below is not inherited by that later head. This documentation-only follow-up uses `[skip ci]` and does not claim CI for its own SHA.
 

@@ -1,6 +1,6 @@
 # Self-review BAB 28.8 — bounded RPC response correlation
 
-**Status: historical standalone response checkpoint. Implementation, deterministic tests, ADR-0125, and this review were written before CI. Source head `4ed61f6a977b03056edfed40b0b35089e4e683d3` has exact-head GitHub Actions SUCCESS for core, Android FFI, and Android APK; ADR-0126 subsequently changed the integration scope and requires a new exact-head result. Not G1 complete, live-verified, physical-device verified, released, merged, or `core-wave1-ready`.**
+**Status: historical standalone response checkpoint. Implementation, deterministic tests, ADR-0127, and this review were written before CI. Source head `4ed61f6a977b03056edfed40b0b35089e4e683d3` has exact-head GitHub Actions SUCCESS for core, Android FFI, and Android APK; ADR-0126 subsequently changed the integration scope and requires a new exact-head result. Not G1 complete, live-verified, physical-device verified, released, merged, or `core-wave1-ready`.**
 
 Branch: `arena/1214e927-teleee`.
 
@@ -10,7 +10,7 @@ Changed CORE inputs for this increment:
 
 - `rust/stg-wire/src/response.rs`: new bounded response registry, request correlation, explicit decoder selection, validated `Answered` tracker transition, borrowed response values, and deterministic tests;
 - `rust/stg-wire/src/lib.rs`: exports `response`;
-- `docs/adr/0125-rpc-response-correlation.md`, this review, and `docs/core-progress.md`: decisions and honest status.
+- `docs/adr/0127-rpc-response-correlation.md`, this review, and `docs/core-progress.md`: decisions and honest status.
 
 The implementation uses `core::fmt`, `alloc::vec::Vec`, the existing TL/MTProto codecs, `RequestTracker`, `decode_application_object`, and `decode_rpc_error`. No dependency, lockfile, schema, workflow, generated registry, socket, storage, Lab/probe/core/FFI, or UI-owned source change is included. ADR-0123 and ADR-0124 are external `main` history and are not edited by this increment.
 
@@ -43,7 +43,7 @@ No local Cargo/Rustc compilation, Clippy, Android cross-compilation, physical-de
 
 ## BAB 28.8.5 — process and remaining gates
 
-Code, deterministic tests, ADR-0125, this BAB 28.8 static review, and the CORE progress checkpoint were written before the consolidated remote CI batch. WASM rustfmt and `git diff --check` are not native compilation or test evidence.
+Code, deterministic tests, ADR-0127, this BAB 28.8 static review, and the CORE progress checkpoint were written before the consolidated remote CI batch. WASM rustfmt and `git diff --check` are not native compilation or test evidence.
 
 The completed source head `4ed61f6a977b03056edfed40b0b35089e4e683d3` was dispatched through `workflow_dispatch` after the checkpoint and self-review. Read-back confirms:
 
