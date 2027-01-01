@@ -232,6 +232,17 @@ pub struct RequestTracker {
 }
 
 impl RequestTracker {
+    /// Crate-private snapshot for the atomic session/RPC response transaction.
+    /// This is not a public session-duplication API.
+    pub(crate) fn clone_for_rpc_response(&self) -> Self {
+        Self {
+            session_id: self.session_id,
+            max_attempts: self.max_attempts,
+            requests: self.requests.clone(),
+            retry_authorization: self.retry_authorization,
+        }
+    }
+
     pub fn new(session_id: i64, max_attempts: u8) -> Result<Self, RequestError> {
         if session_id == 0 || max_attempts == 0 {
             return Err(RequestError::InvalidConfiguration);
