@@ -746,9 +746,14 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   session reset, connection replacement, recursive dispatch, networking, storage,
   atau UI-owned path yang diubah. Tujuh entri UI/docs lokal tetap dipertahankan di
   luar commit.
-- PR #67 telah di-merge pada merge commit `b6b840f20ced02a6d25d776df1f2f1fc6281a9f5`;
-  hasil CI-nya hanya historical untuk increment tersebut. Belum ada klaim exact-head
-  CI untuk source checkpoint bad-server-salt baru. Exact-head core/FFI/APK baru harus
-  dijalankan dan dibaca kembali setelah review statis; tidak ada build native lokal,
-  live Test DC, perangkat fisik, release, merge baru, G1 completion, atau
-  `core-wave1-ready` claim.
+- Source head `f9a793764b52768c3999f8ec60db08745b943cae` telah exact-head
+  **SUCCESS**: core `53126793053` (job `164514116285`, `164514116528`,
+  `164514116590`), FFI `53126795167` (job `164514122644`), dan APK `53126797465`
+  (job `164514129684`). Anotasi APK memuat `CI-EVIDENCE`, `VERIFY PASS`,
+  `CI-SIGN PASS`, dan `MERGED-GATE PASS`; lint UI dan Node.js deprecation tetap
+  catatan nonfatal. PR #67 telah di-merge pada merge commit
+  `b6b840f20ced02a6d25d776df1f2f1fc6281a9f5`; hasil CI-nya hanya historical untuk
+  increment tersebut. Follow-up dokumentasi-only `[skip ci]` tidak mewariskan CI ke
+  SHA-nya. Tidak ada build native lokal, live Test DC, perangkat fisik, release,
+  merge baru, G1 completion, atau `core-wave1-ready` claim; hasil head sebelumnya
+  tidak diwariskan.
