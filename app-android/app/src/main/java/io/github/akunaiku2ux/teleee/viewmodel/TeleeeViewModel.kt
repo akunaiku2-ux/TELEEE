@@ -412,7 +412,7 @@ class TeleeeViewModel(
         viewModelScope.launch {
             _storage.update { it.copy(engineCacheError = null) }
             gateway.clearEngineCache().onFailure {
-                _storage.update { it.copy(engineCacheError = it) }
+                _storage.update { state -> state.copy(engineCacheError = it) }
             }
         }
     }
