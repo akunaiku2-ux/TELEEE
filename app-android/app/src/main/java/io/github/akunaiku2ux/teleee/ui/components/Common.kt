@@ -20,11 +20,16 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,9 +42,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.ui.unit.dp
 import io.github.akunaiku2ux.teleee.R
 import io.github.akunaiku2ux.teleee.core.ErrorLocalizer
@@ -259,6 +264,16 @@ fun SettingRow(
 /**
  * Secret text field: password keyboard without learning, hidden by default,
  * cleared by the caller after submit (BAB 8.2, 19.2).
+ *
+ * Built on [OutlinedSecureTextField] (G4.12, ADR 0131) — the deprecated
+ * `PasswordVisualTransformation` flavor is gone. The caller-facing
+ * value/onValueChange contract is unchanged; internally the caller-owned
+ * value is bridged into the field state behind an equality guard, so
+ * keystroke round-trips never reset the cursor while programmatic clears
+ * (after submit) still reach the field. The field state is plain
+ * `remember`, never saveable: secrets are not written to saved state.
+ * Hidden is [TextObfuscationMode.Hidden] (not System), preserving the
+ * previous always-masked semantics.
  */
 @Composable
 fun SecretField(
@@ -270,25 +285,38 @@ fun SecretField(
     modifier: Modifier = Modifier,
     errorText: String? = null,
 ) {
-    var visible = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var visible by remember { mutableStateOf(false) }
+    val latestOnValueChange by rememberUpdatedState(onValueChange)
+    val latestValue by rememberUpdatedState(value)
+    val state = remember { TextFieldState(value) }
+    // Field -> caller: forward committed text changes. The equality guard
+    // swallows the echo of caller-originated syncs below (no loops).
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { newText ->
+            if (newText != latestValue) latestOnValueChange(newText)
+        }
+    }
+    // Caller -> field: mirror programmatic changes (e.g. cleared after
+    // submit). Keystroke round-trips arrive here with state already equal.
+    LaunchedEffect(value) {
+        if (state.text.toString() != value) {
+            state.edit { replace(0, length, value) }
+        }
+    }
     Column(modifier) {
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
+        OutlinedSecureTextField(
+            state = state,
             label = { Text(label) },
             isError = errorText != null,
-            visualTransformation = if (visible.value) {
-                VisualTransformation.None
-            } else {
-                PasswordVisualTransformation()
-            },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = if (visible) KeyboardType.PasswordVisible else KeyboardType.Password,
+            ),
             trailingIcon = {
-                TextButton(onClick = { visible.value = !visible.value }) {
-                    Text(if (visible.value) hideLabel else showLabel)
+                TextButton(onClick = { visible = !visible }) {
+                    Text(if (visible) hideLabel else showLabel)
                 }
             },
-            singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
         if (errorText != null) {

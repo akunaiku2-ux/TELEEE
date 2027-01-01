@@ -133,13 +133,13 @@ class TeleeeViewModel(
                 store.setState(EngineUiState.READY)
                 addLabLog("engine.initialize -> ready")
             }.onFailure { error ->
-                store.setError(error as UiError)
+                store.setError(error)
                 addLabLog("engine.initialize -> ${ErrorLocalizer.codeFor(error)}")
             }
             gateway.versionInfo().onSuccess { version ->
                 store.setVersion(version)
                 addLabLog("version_info -> core=${version.coreVersion} tl=${version.tlLayer}")
-            }.onFailure { store.setError(it as UiError) }
+            }.onFailure { store.setError(it) }
             val masterKeyReady = withContext(Dispatchers.IO) { app.keystoreManager.hasWrappedKey() }
             store.setMasterKeyReady(masterKeyReady)
         }
@@ -154,7 +154,7 @@ class TeleeeViewModel(
                     "self_check -> storage=${report.storage} pqc=${report.pqc} tls=${report.tls}",
                 )
             }.onFailure {
-                store.setError(it as UiError)
+                store.setError(it)
                 addLabLog("self_check -> ${ErrorLocalizer.codeFor(it)}")
             }
         }
@@ -321,7 +321,7 @@ class TeleeeViewModel(
             _dialogs.value = UiState.Loading
             _dialogs.value = gateway.dialogs().fold(
                 onSuccess = { if (it.isEmpty()) UiState.Empty else UiState.Populated(it) },
-                onFailure = { UiState.Failed(it as UiError) },
+                onFailure = { UiState.Failed(it) },
             )
         }
     }
@@ -360,7 +360,7 @@ class TeleeeViewModel(
             _jobs.value = UiState.Loading
             _jobs.value = gateway.jobs().fold(
                 onSuccess = { if (it.isEmpty()) UiState.Empty else UiState.Populated(it) },
-                onFailure = { UiState.Failed(it as UiError) },
+                onFailure = { UiState.Failed(it) },
             )
         }
     }
@@ -369,7 +369,7 @@ class TeleeeViewModel(
         viewModelScope.launch {
             gateway.checkDownloadUrl(url).fold(
                 onSuccess = { onResult(null) },
-                onFailure = { onResult(it as UiError) },
+                onFailure = { onResult(it) },
             )
         }
     }
@@ -425,7 +425,7 @@ class TeleeeViewModel(
                 _switchMessage.value = SWITCH_DONE
                 initializeEngine()
             }.onFailure {
-                store.setError(it as UiError)
+                store.setError(it)
                 _switchMessage.value = SWITCH_FAILED
             }
         }
