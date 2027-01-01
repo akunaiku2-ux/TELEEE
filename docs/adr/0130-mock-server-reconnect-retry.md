@@ -1,8 +1,10 @@
 # ADR 0130 — Mock-server reconnect/retry composition
 
 Status: G1 bounded test-only source checkpoint. The regression tests, this ADR,
-and BAB 28.11 were written before CI. Exact-head GitHub Actions evidence is
-required for the actual source head; no result from an earlier head is inherited.
+and BAB 28.11 were written before CI. Source head
+`f342eeff85aaf4aaf99507aeccd1c35e14d57676` has exact-head GitHub Actions SUCCESS
+for core, Android FFI, and Android APK (run IDs below). A subsequent
+documentation-only `[skip ci]` checkpoint does not inherit that result.
 
 ## Context
 
@@ -76,6 +78,25 @@ unnecessary `mut` and restores the CI-compatible import order. FFI run
 `53109303287` and APK run `53109303343` were successful on that failed source head,
 but they are repair history only and are not final evidence for the repaired head.
 No result is inherited across SHAs.
+
+## Exact repaired source-head verification
+
+The repair checkpoint `f342eeff85aaf4aaf99507aeccd1c35e14d57676` passed the
+complete exact-head batch:
+
+- core `53109966259`: SUCCESS; host job `164461499013`, including fmt, Clippy
+  with `-D warnings`, workspace tests, G0 contract verification, and aggregate;
+- Android FFI `53109966134`: SUCCESS; job `164461497529`, including the Android
+  binding build and ELF verification;
+- Android APK `53109966151`: SUCCESS; job `164461497915`, with `CI-EVIDENCE`
+  test/lint/asmDebug/asmRelease success, `VERIFY PASS`, `CI-SIGN PASS`, and
+  `MERGED-GATE PASS`.
+
+The APK annotation still reports ten pre-existing Kotlin lint warnings and one
+Node.js 20 deprecation warning; these nonfatal notices are not edited in this
+CORE-only increment. These checks are CI evidence only, not local native Rust
+execution, live Test DC, physical-device verification, a production release, or
+a PR merge.
 
 ## Remaining gates
 

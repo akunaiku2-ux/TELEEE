@@ -1,9 +1,10 @@
 # Self-review BAB 28.11 — mock-server reconnect/retry composition
 
 **Status: test-only implementation, ADR-0130, and this review were written before
-CI. Exact-head GitHub Actions evidence is required for the actual source head.
-Not G1 complete, live-verified, physical-device verified, released, merged, or
-`core-wave1-ready`.**
+CI. Source head `f342eeff85aaf4aaf99507aeccd1c35e14d57676` has exact-head GitHub
+Actions SUCCESS for core, Android FFI, and Android APK; the documentation-only
+follow-up does not inherit that result. Not G1 complete, live-verified,
+physical-device verified, released, merged, or `core-wave1-ready`.**
 
 Branch: `arena/1214e927-teleee`.
 
@@ -76,18 +77,38 @@ successful on that head, but are explicitly retained as repair history rather th
 as evidence for the repaired SHA. The repaired source requires a new exact-head
 batch and read-back.
 
-## BAB 28.11.5 — verification and remaining gates
+## BAB 28.11.5 — exact repaired-source verification
+
+The repaired source head `f342eeff85aaf4aaf99507aeccd1c35e14d57676` passed the
+complete exact-head batch. REST `gh run view` read-back matched that SHA and
+SUCCESS for all jobs:
+
+- `ci-core` run `53109966259`: host job `164461499013` passed fmt, Clippy with
+  `-D warnings`, workspace tests, G0 contract verification, and aggregation;
+  the no-std and deny/audit jobs also passed.
+- `ci-android-ffi` run `53109966134`: job `164461497529` passed the Android
+  binding build and ELF verification.
+- `ci-android-apk` run `53109966151`: job `164461497915` passed; public job
+  annotations confirm `CI-EVIDENCE run=53109966151 test=success lint=success
+  asmDebug=success asmRelease=success`, `VERIFY PASS`, `CI-SIGN PASS`, and
+  `MERGED-GATE PASS`.
+
+The APK annotations retain ten pre-existing Kotlin lint warnings and one Node.js
+20 deprecation warning. Those nonfatal warnings are not edited in this CORE-only
+increment. Earlier-head results and PR #64 mergeability are not inherited.
+
+## BAB 28.11.6 — verification and remaining gates
 
 The complete test additions, ADR-0130, and this review were written before
 triggering CI. WASM rustfmt and `git diff --check` are static/editing checks only,
-not native Rust compilation or test evidence. No local native Rust build, Clippy,
-test, Android cross-build, live Test DC, physical-device verification, tag,
-release, merge, G1 completion, or `core-wave1-ready` claim is made.
+not native Rust compilation or test evidence. The CI results above are remote,
+exact-source-head evidence only. No local native Rust build, Clippy, test,
+Android cross-build, live Test DC, physical-device verification, tag, release,
+merge, G1 completion, or `core-wave1-ready` claim is made.
 
-Required exact-head `ci-core`, `ci-android-ffi`, and `ci-android-apk` runs must be
-triggered for the actual source head and read back; results from PR #64's earlier
-heads are not inherited. Live Test DC requires `STG_TEST_DC_ONLY=1` plus separate
-explicit approval. Broader replay/ACK integration, recursive wrapper/application
-dispatch, constructor-by-constructor coverage, durable production storage/key
-management, `stg-net`, Lab/probe/core/FFI integration, and independent live/device/
-release gates remain open. Any future PR merge requires a new explicit **Continue**.
+A documentation-only `[skip ci]` checkpoint follows these results and receives no
+CI inheritance. Live Test DC requires `STG_TEST_DC_ONLY=1` plus separate explicit
+approval. Broader replay/ACK integration, recursive wrapper/application dispatch,
+constructor-by-constructor coverage, durable production storage/key management,
+`stg-net`, Lab/probe/core/FFI integration, and independent live/device/release
+gates remain open. Any future PR merge requires a new explicit **Continue**.
