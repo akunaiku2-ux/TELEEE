@@ -9,6 +9,7 @@
 use std::sync::Arc;
 
 pub mod dc;
+pub mod migration;
 pub use dc::{DcWireError, DcWireId};
 
 /// Offset used by the pinned gotd Test DC key-exchange and Obfuscated2 paths.
