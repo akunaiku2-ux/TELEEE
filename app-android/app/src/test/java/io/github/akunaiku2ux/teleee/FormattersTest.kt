@@ -99,7 +99,7 @@ class FormattersTest {
         // yield the whole emoji, never a lone high surrogate.
         val fire = "\uD83D\uDD25"
         assertEquals(fire, Formatters.takeCodePoints(fire + " огня", 1))
-        assertEquals("Д", Formatters.takeCodePoints("дом", 1))
+        assertEquals("д", Formatters.takeCodePoints("дом", 1))
         assertEquals("", Formatters.takeCodePoints("", 1))
     }
 
