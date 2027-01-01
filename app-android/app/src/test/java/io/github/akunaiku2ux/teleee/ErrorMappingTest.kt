@@ -117,6 +117,39 @@ class ErrorMappingTest {
     }
 
     @Test
+    fun everyRemainingNativeVariantMapsToUiVariantAndPreservesMeta() {
+        // G4.14: completes the ADR 0106 variant pin. The four payload
+        // variants (Network / RateLimit / NotImplemented / Internal) are
+        // pinned by the dedicated tests above; these thirteen info-only
+        // variants must each map to their exact UiError counterpart and
+        // preserve the FfiErrorInfo metadata verbatim — a swapped or
+        // dropped branch here would otherwise pass every test while
+        // showing users the wrong recovery guidance.
+        val cases: List<Triple<StgException, UiError, String>> = listOf(
+            Triple(StgException.Authentication(info = info(code = "AUTH")), UiError.Authentication, "AUTH"),
+            Triple(StgException.Permission(info = info(code = "PERM")), UiError.Permission, "PERM"),
+            Triple(StgException.NotFound(info = info(code = "NOT_FOUND")), UiError.NotFound, "NOT_FOUND"),
+            Triple(StgException.Conflict(info = info(code = "CONFLICT")), UiError.Conflict, "CONFLICT"),
+            Triple(StgException.Integrity(info = info(code = "INTEGRITY")), UiError.Integrity, "INTEGRITY"),
+            Triple(StgException.Crypto(info = info(code = "CRYPTO")), UiError.Crypto, "CRYPTO"),
+            Triple(StgException.StorageFull(info = info(code = "STORAGE_FULL")), UiError.StorageFull, "STORAGE_FULL"),
+            Triple(StgException.Database(info = info(code = "DATABASE")), UiError.Database, "DATABASE"),
+            Triple(StgException.ReadOnly(info = info(code = "READ_ONLY")), UiError.ReadOnly, "READ_ONLY"),
+            Triple(StgException.Cancelled(info = info(code = "CANCELLED")), UiError.Cancelled, "CANCELLED"),
+            Triple(StgException.InvalidArgument(info = info(code = "INVALID_ARGUMENT")), UiError.InvalidArgument, "INVALID_ARGUMENT"),
+            Triple(StgException.Unsupported(info = info(code = "UNSUPPORTED")), UiError.Unsupported, "UNSUPPORTED"),
+            Triple(StgException.InvalidState(info = info(code = "INVALID_STATE")), UiError.InvalidState, "INVALID_STATE"),
+        )
+        assertEquals(13, cases.size)
+        for ((native, expected, code) in cases) {
+            assertEquals(expected, native.toUiError())
+            val failure = native.toGatewayFailure()
+            assertEquals(expected, failure.error)
+            assertEquals(ErrorMetaUi(code = code, retry = "never", action = "none"), failure.meta)
+        }
+    }
+
+    @Test
     fun localizerMetaWinsOverVariantCode() {
         val meta = ErrorMetaUi(code = "NATIVE_SPECIFIC", retry = "later", action = "retry")
         assertEquals("NATIVE_SPECIFIC", ErrorLocalizer.codeFor(UiError.Network, meta))
