@@ -1,9 +1,9 @@
 # ADR 0136 — Mock-server service ID vector codecs and policies
 
 Status: G1 bounded test-only source checkpoint. Two regression tests, this ADR,
-BAB 28.15, and the progress entry were written before CI. No exact-head CI result
-is claimed yet; a new source checkpoint requires a consolidated core/FFI/APK
-batch and read-back.
+BAB 28.15, and the progress entry were written before CI. Exact-source CI succeeded
+for `8e9c229d7b0431632b369509891a7ec8f4bb758e`; this documentation-only follow-up
+does not inherit that result.
 
 ## Context
 
@@ -72,9 +72,29 @@ and `ci-android-apk` batch. Results from earlier heads are not inherited.
 
 ## Exact-source-head verification
 
-Pending. No source SHA, workflow run, job, or CI success is claimed for this
-checkpoint yet. A documentation-only follow-up will record read-back results only
-after the exact source head has completed the consolidated batch.
+The source commit `8e9c229d7b0431632b369509891a7ec8f4bb758e` was read back after
+all three manually dispatched workflows completed:
+
+- `ci-core` run `53129992080`: host fmt/Clippy/tests job `164524107934`,
+  deny/audit/dependency job `164524107703`, and bare-metal no-std job
+  `164524107893` all succeeded.
+- `ci-android-ffi` run `53129992033`: Android job `164524104114` succeeded.
+- `ci-android-apk` run `53129992125`: job `164524104065` succeeded. The
+  `gh run watch` read-back included `CI-EVIDENCE run=53129992125 test=success
+  lint=success asmDebug=success asmRelease=success`, `VERIFY PASS`, `CI-SIGN PASS`,
+  and `MERGED-GATE PASS` for
+  `app-android/app/build/outputs/apk/release/app-release-debug-no-keystore-secret.apk`.
+
+These results apply only to the source SHA above. The earlier source checkpoint
+`ad5a2f1dcda32b93094dbdbeae69fb05d013d419` had core run `53129316783` fail at the
+rustfmt check after reporting formatting diffs; its Clippy/test steps had passed.
+The formatting-only follow-up produced `8e9c229…`. FFI/APK runs for the earlier
+checkpoint are not inherited. Nonfatal Kotlin lint diagnostics in UI-owned files
+and Node.js 20 deprecation notices remain caveats; no UI-owned file was edited by
+this increment. A subsequent documentation-only `[skip ci]` commit has no inherited
+CI claim. No local native Rust build, test, lint, cross-compilation, live Test DC,
+physical-device verification, tag, release, merge, G1 completion, or
+`core-wave1-ready` claim is made.
 
 ## Remaining gates
 

@@ -768,6 +768,14 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
 - ADR-0136 dan BAB 28.15 ditulis sebelum CI. Tidak ada production Rust, recovery,
   recent-send management, storage, networking, atau UI-owned path yang diubah.
   Tujuh entri UI/docs lokal tetap dipertahankan di luar commit.
-- Belum ada build native lokal, live Test DC, perangkat fisik, release, merge baru,
-  G1 completion, atau `core-wave1-ready` claim. Exact-head CI untuk checkpoint ini
-  belum dijalankan; hasil head sebelumnya tidak diwariskan.
+- Source `8e9c229d7b0431632b369509891a7ec8f4bb758e` telah exact-head **SUCCESS**:
+  core `53129992080` (job `164524107934`, `164524107703`, `164524107893`), FFI
+  `53129992033` (job `164524104114`), dan APK `53129992125` (job `164524104065`).
+  Anotasi APK pada `gh run watch` memuat `CI-EVIDENCE`, `VERIFY PASS`, `CI-SIGN PASS`,
+  dan `MERGED-GATE PASS`.
+- Checkpoint awal `ad5a2f1dcda32b93094dbdbeae69fb05d013d419` memiliki core run
+  `53129316783` yang gagal pada rustfmt; perbaikan formatting menghasilkan
+  `8e9c229…`. Hasil head sebelumnya tidak diwariskan. Follow-up dokumentasi-only
+  `[skip ci]` tidak mewariskan CI ke SHA-nya.
+- Tidak ada build native lokal, live Test DC, perangkat fisik, release, merge baru,
+  G1 completion, atau `core-wave1-ready` claim.

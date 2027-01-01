@@ -1,9 +1,9 @@
 # Self-review BAB 28.15 — mock-server service ID vectors
 
-**Status: test-only implementation, ADR-0136, and this review were written before
-CI. No exact-head CI result is claimed for this checkpoint. Not G1 complete,
-live-verified, physical-device verified, released, merged, or
-`core-wave1-ready`.**
+**Status: test-only implementation and ADR-0136 were reviewed before CI. Exact-source
+CI succeeded for `8e9c229d7b0431632b369509891a7ec8f4bb758e`; this documentation-only
+follow-up does not inherit CI. Not G1 complete, live-verified, physical-device
+verified, released, merged, or `core-wave1-ready`.**
 
 Branch: `arena/1214e927-teleee`.
 
@@ -67,9 +67,16 @@ checks only. No local native Rust build, Clippy, test, Android cross-build, live
 Test DC, physical-device verification, tag, release, merge, G1 completion, or
 `core-wave1-ready` claim is made.
 
-The complete source and documentation must be reviewed before one consolidated
-exact-head `ci-core`, `ci-android-ffi`, and `ci-android-apk` batch. No exact-head
-run or result is claimed yet; results from earlier heads are not inherited. A
+The complete source and documentation were reviewed before one consolidated
+exact-head `ci-core`, `ci-android-ffi`, and `ci-android-apk` batch. Read-back
+confirmed that source SHA `8e9c229d7b0431632b369509891a7ec8f4bb758e` had SUCCESS
+for core run `53129992080` (jobs `164524107934`, `164524107703`, and
+`164524107893`), FFI run `53129992033` (job `164524104114`), and APK run
+`53129992125` (job `164524104065`). The APK watch read-back included `CI-EVIDENCE`,
+`VERIFY PASS`, `CI-SIGN PASS`, and `MERGED-GATE PASS`.
+
+The earlier `ad5a2f1…` core run `53129316783` failed at rustfmt; the formatting-only
+fix produced `8e9c229…`. Earlier-head results are not inherited, and this
 documentation-only `[skip ci]` follow-up does not receive inherited CI evidence.
 
 Live Test DC requires `STG_TEST_DC_ONLY=1` plus separate explicit approval. Full
