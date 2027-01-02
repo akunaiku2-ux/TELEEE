@@ -15,6 +15,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -40,6 +41,7 @@ import io.github.akunaiku2ux.teleee.viewmodel.TeleeeViewModel
 @Composable
 fun GalleryScreen(vm: TeleeeViewModel, onOpenMedia: (String) -> Unit) {
     val gallery by vm.gallery.collectAsState()
+    val refreshing by vm.refreshing.collectAsState()
     LaunchedEffect(Unit) { vm.loadGallery() }
 
     Scaffold(
@@ -48,6 +50,11 @@ fun GalleryScreen(vm: TeleeeViewModel, onOpenMedia: (String) -> Unit) {
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
+            PullToRefreshBox(
+                isRefreshing = refreshing && gallery is UiState.Populated,
+                onRefresh = { vm.loadGallery() },
+                modifier = Modifier.fillMaxSize(),
+            ) {
             when (val state = gallery) {
                 UiState.Loading -> LoadingState()
                 UiState.Empty -> EmptyState(
@@ -69,6 +76,7 @@ fun GalleryScreen(vm: TeleeeViewModel, onOpenMedia: (String) -> Unit) {
                     }
                 }
                 is UiState.Failed -> ErrorState(error = state.error, onRetry = { vm.loadGallery() })
+            }
             }
         }
     }
