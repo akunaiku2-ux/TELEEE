@@ -697,6 +697,8 @@ fn sha1_compress(state: &mut [u32; 5], block: &[u8]) {
             block[offset + 3],
         ]);
     }
+    // The recurrence intentionally reads earlier schedule words by index.
+    #[allow(clippy::needless_range_loop)]
     for index in 16..80 {
         words[index] =
             (words[index - 3] ^ words[index - 8] ^ words[index - 14] ^ words[index - 16])
