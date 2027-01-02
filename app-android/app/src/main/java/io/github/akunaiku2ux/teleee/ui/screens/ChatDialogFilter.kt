@@ -26,3 +26,13 @@ internal fun filterDialogs(
     }
     matchesQuery && matchesFilter
 }
+
+/**
+ * Resolves one dialog by id for the conversation detail screen
+ * (G1.6, ADR 0148): first exact match wins; null when the engine's
+ * current dialog list does not carry the id (deleted elsewhere, or
+ * the list was refreshed without it) — the detail screen then shows
+ * its honest not-found state instead of stale data.
+ */
+internal fun findDialogById(dialogs: List<DialogUi>, id: String): DialogUi? =
+    dialogs.firstOrNull { it.id == id }

@@ -1,5 +1,6 @@
 package io.github.akunaiku2ux.teleee.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,6 +59,7 @@ fun ChatsScreen(
     vm: TeleeeViewModel,
     onNewMessage: () -> Unit,
     onNewGhost: () -> Unit,
+    onOpenDialog: (String) -> Unit,
 ) {
     val dialogs by vm.dialogs.collectAsState()
     val prefs by vm.prefsUi.collectAsState()
@@ -147,7 +149,7 @@ fun ChatsScreen(
                     val filtered = filterDialogs(state.value, query, activeFilter)
                     LazyColumn(Modifier.fillMaxSize()) {
                         items(filtered, key = { it.id }) { dialog ->
-                            DialogRow(dialog)
+                            DialogRow(dialog, onClick = { onOpenDialog(dialog.id) })
                         }
                     }
                 }
@@ -158,11 +160,11 @@ fun ChatsScreen(
 }
 
 @Composable
-private fun DialogRow(dialog: DialogUi) {
+private fun DialogRow(dialog: DialogUi, onClick: () -> Unit) {
     val semantics = LocalSemanticColors.current
     Surface(
         color = androidx.compose.ui.graphics.Color.Transparent,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
     ) {
         Row(
             Modifier

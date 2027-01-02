@@ -65,6 +65,7 @@ import io.github.akunaiku2ux.teleee.data.ThemeMode
 import io.github.akunaiku2ux.teleee.platform.CacheDirKind
 import io.github.akunaiku2ux.teleee.platform.PermissionsHelper
 import io.github.akunaiku2ux.teleee.ui.components.SectionTitle
+import io.github.akunaiku2ux.teleee.ui.components.engineStateLabel
 import io.github.akunaiku2ux.teleee.ui.components.SettingRow
 import io.github.akunaiku2ux.teleee.ui.components.StatusPill
 import io.github.akunaiku2ux.teleee.ui.components.PillKind
@@ -388,7 +389,7 @@ fun AccountsScreen(vm: TeleeeViewModel, onBack: () -> Unit, onAddAccount: () -> 
                     style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
-                    stringResource(R.string.about_engine_state, snapshot.state.name.lowercase()),
+                    stringResource(R.string.about_engine_state, engineStateLabel(snapshot.state)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -558,11 +559,11 @@ fun AboutScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
         Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.about_app_id, BuildConfig.APPLICATION_ID), style = MaterialTheme.typography.bodyMedium)
         Text(
-            stringResource(R.string.about_tl_layer, snapshot.version?.tlLayer ?: 0),
+            stringResource(R.string.about_tl_layer, snapshot.version?.tlLayer?.toString() ?: "…"),
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(
-            stringResource(R.string.about_engine_state, snapshot.state.name.lowercase()),
+            stringResource(R.string.about_engine_state, engineStateLabel(snapshot.state)),
             style = MaterialTheme.typography.bodyMedium,
         )
         Text(stringResource(R.string.about_no_telemetry), style = MaterialTheme.typography.bodyMedium)

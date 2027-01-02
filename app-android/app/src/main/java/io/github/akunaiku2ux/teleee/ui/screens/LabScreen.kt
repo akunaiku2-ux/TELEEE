@@ -37,10 +37,10 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.akunaiku2ux.teleee.R
-import io.github.akunaiku2ux.teleee.core.EngineUiState
 import io.github.akunaiku2ux.teleee.ui.components.SectionTitle
 import io.github.akunaiku2ux.teleee.ui.components.StatusPill
 import io.github.akunaiku2ux.teleee.ui.components.PillKind
+import io.github.akunaiku2ux.teleee.ui.components.engineStateLabel
 import io.github.akunaiku2ux.teleee.ui.components.errorMessage
 import io.github.akunaiku2ux.teleee.ui.theme.LocalSemanticColors
 import io.github.akunaiku2ux.teleee.viewmodel.TeleeeViewModel
@@ -106,7 +106,7 @@ fun LabScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        stringResource(R.string.lab_tl_layer, version?.tlLayer ?: 0),
+                        stringResource(R.string.lab_tl_layer, version?.tlLayer?.toString() ?: "…"),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
@@ -240,13 +240,6 @@ fun LabScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
     }
 }
 
-@Composable
-private fun engineStateLabel(state: EngineUiState): String = when (state) {
-    EngineUiState.NEW -> stringResource(R.string.status_new)
-    EngineUiState.READY -> stringResource(R.string.status_ready)
-    EngineUiState.STOPPED -> stringResource(R.string.status_stopped)
-    EngineUiState.UNKNOWN -> "…"
-}
 
 @Composable
 private fun LabResultRow(label: String, value: Boolean?) {
