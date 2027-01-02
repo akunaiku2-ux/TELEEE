@@ -144,7 +144,18 @@ data class DriveSummaryUi(
     val truncated: Boolean,
 )
 
-data class GalleryItemUi(val id: String, val label: String, val durationLabel: String?)
+/**
+ * Gallery row model (enriched G1.10, ADR 0153): kind and size now
+ * ride along from the catalog item instead of being dropped by the
+ * composer; defaults keep older constructions source-compatible.
+ */
+data class GalleryItemUi(
+    val id: String,
+    val label: String,
+    val durationLabel: String?,
+    val kind: CatalogKind = CatalogKind.OTHER,
+    val sizeBytes: Long? = null,
+)
 
 data class JobUi(
     val id: String,

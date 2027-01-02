@@ -1,5 +1,6 @@
 package io.github.akunaiku2ux.teleee.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.akunaiku2ux.teleee.R
+import io.github.akunaiku2ux.teleee.core.Formatters
 import io.github.akunaiku2ux.teleee.core.GalleryItemUi
 import io.github.akunaiku2ux.teleee.core.UiState
 import io.github.akunaiku2ux.teleee.ui.GalleryIcon
@@ -36,7 +38,7 @@ import io.github.akunaiku2ux.teleee.viewmodel.TeleeeViewModel
 /** Gallery (BAB 10.6): date-grouped in G2; G0 renders engine items honestly. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GalleryScreen(vm: TeleeeViewModel) {
+fun GalleryScreen(vm: TeleeeViewModel, onOpenMedia: (String) -> Unit) {
     val gallery by vm.gallery.collectAsState()
     LaunchedEffect(Unit) { vm.loadGallery() }
 
@@ -63,7 +65,7 @@ fun GalleryScreen(vm: TeleeeViewModel) {
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     items(state.value, key = { it.id }) { item ->
-                        GalleryCell(item)
+                        GalleryCell(item, onClick = { onOpenMedia(item.id) })
                     }
                 }
                 is UiState.Failed -> ErrorState(error = state.error, onRetry = { vm.loadGallery() })
@@ -73,18 +75,33 @@ fun GalleryScreen(vm: TeleeeViewModel) {
 }
 
 @Composable
-private fun GalleryCell(item: GalleryItemUi) {
+private fun GalleryCell(item: GalleryItemUi, onClick: () -> Unit) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().clickable(onClick = onClick),
     ) {
         Box(Modifier.padding(8.dp), contentAlignment = Alignment.BottomStart) {
             Icon(GalleryIcon, contentDescription = null)
             Column(Modifier.padding(top = 48.dp)) {
                 Text(item.label, style = MaterialTheme.typography.labelMedium, maxLines = 2)
                 item.durationLabel?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
+                item.sizeBytes?.let {
+                    Text(
+                        Formatters.formatBytes(it),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
 }
+
+/**
+ * Resolves one gallery item by id for the media detail screen
+ * (G1.10, ADR 0153): first exact match wins; null when the current
+ * gallery collection does not carry the id.
+ */
+internal fun findGalleryItemById(items: List<GalleryItemUi>, id: String): GalleryItemUi? =
+    items.firstOrNull { it.id == id }

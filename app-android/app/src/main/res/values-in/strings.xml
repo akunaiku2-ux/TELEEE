@@ -159,6 +159,14 @@
     <string name="drive_wave_note_body">Unggahan, folder, dan berbagi membutuhkan engine drive. Anda sudah dapat memverifikasi engine lokal di Protocol Lab.</string>
 
     <string name="gallery_title">Galeri</string>
+    <string name="media_detail_title">Media</string>
+    <string name="media_kind_photo">Foto</string>
+    <string name="media_kind_video">Video</string>
+    <string name="media_detail_size">Ukuran: %1$s</string>
+    <string name="media_detail_duration">Durasi: %1$s</string>
+    <string name="media_detail_note">Membuka atau memutar media akan tersedia begitu engine mengekspos permukaan media G2. Sampai saat itu, layar ini hanya menampilkan apa yang sudah dilaporkan katalog.</string>
+    <string name="media_detail_not_found_title">Media tidak ditemukan</string>
+    <string name="media_detail_not_found_body">Item media ini tidak ada dalam galeri yang dikembalikan engine. Segarkan untuk mencoba lagi.</string>
     <string name="gallery_empty_title">Belum ada foto atau video terindeks</string>
     <string name="gallery_empty_body">Media tampil setelah katalog Drive tersambung (Gelombang G2). Thumbnail tidak pernah diambil dengan mengunduh file utuh.</string>
 

@@ -100,5 +100,5 @@ object GalleryComposer {
     /** Media-only view over a catalog collection (photos and videos). */
     fun mediaItems(items: List<CatalogItemUi>): List<GalleryItemUi> =
         items.filter { it.kind == CatalogKind.PHOTO || it.kind == CatalogKind.VIDEO }
-            .map { GalleryItemUi(id = it.id, label = it.name, durationLabel = null) }
+            .map { GalleryItemUi(id = it.id, label = it.name, durationLabel = null, kind = it.kind, sizeBytes = it.sizeBytes) }
 }
