@@ -58,6 +58,17 @@ object CatalogPager {
     }
 }
 
+/**
+ * Full Drive model (G1.7, ADR 0149): the summary counts plus every
+ * scanned item verbatim, in engine order. Folders stay in [items]
+ * (the summary's file count excludes them); nothing is re-sorted or
+ * dropped between the pager and the list.
+ */
+data class DriveUi(
+    val summary: DriveSummaryUi,
+    val items: List<CatalogItemUi>,
+)
+
 object DriveSummaryComposer {
     fun compose(collection: CatalogCollection): DriveSummaryUi {
         val files = collection.items.filter { it.kind != CatalogKind.FOLDER }
@@ -68,6 +79,10 @@ object DriveSummaryComposer {
             truncated = collection.truncated,
         )
     }
+
+    /** Summary + items for the Drive screen (G1.7, ADR 0149). */
+    fun composeDrive(collection: CatalogCollection): DriveUi =
+        DriveUi(summary = compose(collection), items = collection.items)
 }
 
 object GalleryComposer {
