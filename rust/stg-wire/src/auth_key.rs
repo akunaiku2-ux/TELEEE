@@ -1,14 +1,18 @@
 #![forbid(unsafe_code)]
 
-//! Bounded Sans-I/O codecs for the first authorization-key handshake step.
+//! Bounded Sans-I/O codecs and derivation helpers for the authorization-key
+//! handshake.
 //!
-//! This module encodes `req_pq_multi` and decodes one complete `resPQ` without
-//! opening a socket, generating nonces, or performing DH. The caller supplies
-//! CSPRNG nonce bytes and must correlate both nonces with its handshake state
-//! before using the response. The decoder borrows `pq` and the fingerprint vector
-//! instead of allocating from attacker-controlled input. The separate `pq`
-//! module provides bounded Pollard-rho/Brent factorization, and `rsa_pad`
+//! The codec half encodes `req_pq_multi` and decodes one complete `resPQ`
+//! without opening a socket, generating nonces, or performing DH. The caller
+//! supplies CSPRNG nonce bytes and must correlate both nonces with its handshake
+//! state before using the response. The decoder borrows `pq` and the fingerprint
+//! vector instead of allocating from attacker-controlled input. The separate
+//! `pq` module provides bounded Pollard-rho/Brent factorization, and `rsa_pad`
 //! provides pinned public-key parsing plus the bounded Telegram RSA_PAD gate.
+//! The derivation half handles fixed-width auth-key hashes, nonce hashes, the
+//! initial server salt, and temporary AES key/IV KDF; it does not implement a
+//! complete handshake state machine or perform network I/O.
 //!
 //! Pinned public keys and their signed fingerprints come from
 //! `schemas/PROVENANCE.md`; they are public key material, not private keys or a
@@ -21,6 +25,9 @@ extern crate alloc;
 use alloc::vec::Vec;
 use core::fmt;
 
+use subtle::ConstantTimeEq;
+use zeroize::{Zeroize, Zeroizing};
+
 use stg_tl::{Reader, TL_VECTOR_CONSTRUCTOR_ID, TlError, Writer};
 
 use crate::mtproto::MAX_MESSAGE_BODY_BYTES;
@@ -31,6 +38,14 @@ pub const REQ_PQ_MULTI_CONSTRUCTOR_ID: u32 = 0xbe7e_8ef1;
 pub const RES_PQ_CONSTRUCTOR_ID: u32 = 0x0516_2463;
 pub const PQ_BYTES: usize = 8;
 pub const MAX_SERVER_PUBLIC_KEY_FINGERPRINTS: usize = 64;
+pub const AUTH_KEY_BYTES: usize = 256;
+pub const AUTH_KEY_ID_BYTES: usize = 8;
+pub const AUTH_KEY_AUX_HASH_BYTES: usize = 8;
+pub const NEW_NONCE_BYTES: usize = 32;
+pub const SERVER_NONCE_BYTES: usize = 16;
+pub const NEW_NONCE_HASH_BYTES: usize = 16;
+pub const TEMP_AES_KEY_BYTES: usize = 32;
+pub const TEMP_AES_IV_BYTES: usize = 32;
 
 pub const PRODUCTION_RSA_FINGERPRINT: i64 = -3_414_540_481_677_951_611;
 pub const TEST_RSA_FINGERPRINT: i64 = -5_595_554_452_916_591_101;
@@ -51,6 +66,7 @@ pub enum AuthKeyError {
     UnknownFingerprint,
     AmbiguousFingerprint,
     ProfileMismatch,
+    InvalidNonceHashTag,
 }
 
 impl fmt::Display for AuthKeyError {
@@ -78,6 +94,9 @@ impl fmt::Display for AuthKeyError {
             }
             Self::ProfileMismatch => {
                 formatter.write_str("response contains the opposite pinned RSA profile")
+            }
+            Self::InvalidNonceHashTag => {
+                formatter.write_str("new_nonce_hash tag must be 1, 2, or 3")
             }
         }
     }
@@ -348,6 +367,137 @@ pub fn decode_res_pq(input: &[u8]) -> Result<ResPq<'_>, AuthKeyError> {
     })
 }
 
+/// Returns the wire-format `auth_key_id`: the final eight bytes of SHA-1 over
+/// the fixed-width, big-endian 256-byte authorization key. SHA-1 is required by
+/// MTProto for this identifier; it is not used as a new password primitive.
+pub fn auth_key_id(value: &[u8; AUTH_KEY_BYTES]) -> [u8; AUTH_KEY_ID_BYTES] {
+    let digest = Zeroizing::new(crate::rsa_pad::sha1(value));
+    let mut id = [0_u8; AUTH_KEY_ID_BYTES];
+    id.copy_from_slice(&digest[12..20]);
+    id
+}
+
+/// Returns `auth_key_aux_hash`: the first eight bytes of SHA-1 over the same
+/// fixed-width authorization key. This is distinct from `auth_key_id`.
+pub fn auth_key_aux_hash(value: &[u8; AUTH_KEY_BYTES]) -> [u8; AUTH_KEY_AUX_HASH_BYTES] {
+    let digest = Zeroizing::new(crate::rsa_pad::sha1(value));
+    let mut aux_hash = [0_u8; AUTH_KEY_AUX_HASH_BYTES];
+    aux_hash.copy_from_slice(&digest[..8]);
+    aux_hash
+}
+
+/// Computes one of Telegram's `new_nonce_hash1`, `new_nonce_hash2`, or
+/// `new_nonce_hash3` values. The nonce is hashed at its full 32-byte width,
+/// including leading zero bytes; no integer conversion strips them.
+pub fn new_nonce_hash(
+    new_nonce: &[u8; NEW_NONCE_BYTES],
+    tag: u8,
+    aux_hash: &[u8; AUTH_KEY_AUX_HASH_BYTES],
+) -> Result<[u8; NEW_NONCE_HASH_BYTES], AuthKeyError> {
+    if !(1..=3).contains(&tag) {
+        return Err(AuthKeyError::InvalidNonceHashTag);
+    }
+    let mut input = [0_u8; NEW_NONCE_BYTES + 1 + AUTH_KEY_AUX_HASH_BYTES];
+    input[..NEW_NONCE_BYTES].copy_from_slice(new_nonce);
+    input[NEW_NONCE_BYTES] = tag;
+    input[NEW_NONCE_BYTES + 1..].copy_from_slice(aux_hash);
+    let digest = Zeroizing::new(crate::rsa_pad::sha1(&input));
+    input.zeroize();
+    let mut output = [0_u8; NEW_NONCE_HASH_BYTES];
+    output.copy_from_slice(&digest[4..20]);
+    Ok(output)
+}
+
+/// Verifies a received nonce hash without a short-circuiting byte comparison.
+pub fn verify_new_nonce_hash(
+    new_nonce: &[u8; NEW_NONCE_BYTES],
+    tag: u8,
+    aux_hash: &[u8; AUTH_KEY_AUX_HASH_BYTES],
+    supplied: &[u8; NEW_NONCE_HASH_BYTES],
+) -> Result<bool, AuthKeyError> {
+    let expected = new_nonce_hash(new_nonce, tag, aux_hash)?;
+    Ok(bool::from(expected.as_slice().ct_eq(supplied.as_slice())))
+}
+
+/// Initial server salt: XOR of the first eight bytes of `new_nonce` and
+/// `server_nonce`, in wire byte order.
+pub fn initial_server_salt(
+    new_nonce: &[u8; NEW_NONCE_BYTES],
+    server_nonce: &[u8; SERVER_NONCE_BYTES],
+) -> [u8; AUTH_KEY_ID_BYTES] {
+    let mut salt = [0_u8; AUTH_KEY_ID_BYTES];
+    for index in 0..AUTH_KEY_ID_BYTES {
+        salt[index] = new_nonce[index] ^ server_nonce[index];
+    }
+    salt
+}
+
+/// Temporary AES-256-IGE key and IV derived during the DH handshake. Both
+/// values are secret temporary material and are zeroized on drop.
+pub struct TemporaryAesKeys {
+    key: [u8; TEMP_AES_KEY_BYTES],
+    iv: [u8; TEMP_AES_IV_BYTES],
+}
+
+impl TemporaryAesKeys {
+    pub fn key(&self) -> &[u8; TEMP_AES_KEY_BYTES] {
+        &self.key
+    }
+
+    pub fn iv(&self) -> &[u8; TEMP_AES_IV_BYTES] {
+        &self.iv
+    }
+}
+
+impl fmt::Debug for TemporaryAesKeys {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("TemporaryAesKeys(REDACTED)")
+    }
+}
+
+impl Drop for TemporaryAesKeys {
+    fn drop(&mut self) {
+        self.key.zeroize();
+        self.iv.zeroize();
+    }
+}
+
+/// Derives `tmp_aes_key` and `tmp_aes_iv` from fixed-width `new_nonce` and
+/// `server_nonce` values. In particular, leading zero bytes are preserved in
+/// every SHA-1 input and in the final four IV bytes. This is only the KDF; it
+/// does not decrypt `server_DH_params_ok` or mutate handshake state.
+pub fn derive_temporary_aes_keys(
+    new_nonce: &[u8; NEW_NONCE_BYTES],
+    server_nonce: &[u8; SERVER_NONCE_BYTES],
+) -> TemporaryAesKeys {
+    let mut new_server = [0_u8; NEW_NONCE_BYTES + SERVER_NONCE_BYTES];
+    new_server[..NEW_NONCE_BYTES].copy_from_slice(new_nonce);
+    new_server[NEW_NONCE_BYTES..].copy_from_slice(server_nonce);
+    let first = Zeroizing::new(crate::rsa_pad::sha1(&new_server));
+    new_server.zeroize();
+
+    let mut server_new = [0_u8; NEW_NONCE_BYTES + SERVER_NONCE_BYTES];
+    server_new[..SERVER_NONCE_BYTES].copy_from_slice(server_nonce);
+    server_new[SERVER_NONCE_BYTES..].copy_from_slice(new_nonce);
+    let second = Zeroizing::new(crate::rsa_pad::sha1(&server_new));
+    server_new.zeroize();
+
+    let mut new_new = [0_u8; NEW_NONCE_BYTES * 2];
+    new_new[..NEW_NONCE_BYTES].copy_from_slice(new_nonce);
+    new_new[NEW_NONCE_BYTES..].copy_from_slice(new_nonce);
+    let third = Zeroizing::new(crate::rsa_pad::sha1(&new_new));
+    new_new.zeroize();
+
+    let mut key = [0_u8; TEMP_AES_KEY_BYTES];
+    key[..20].copy_from_slice(&first[..]);
+    key[20..].copy_from_slice(&second[..12]);
+    let mut iv = [0_u8; TEMP_AES_IV_BYTES];
+    iv[..8].copy_from_slice(&second[12..20]);
+    iv[8..28].copy_from_slice(&third[..]);
+    iv[28..].copy_from_slice(&new_nonce[..4]);
+    TemporaryAesKeys { key, iv }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -586,5 +736,124 @@ mod tests {
         let rendered = format!("{key:?}");
         assert!(rendered.contains("redacted"));
         assert!(!rendered.contains("BEGIN RSA PUBLIC KEY"));
+    }
+
+    fn hex(input: &str) -> Vec<u8> {
+        fn digit(byte: u8) -> u8 {
+            match byte {
+                b'0'..=b'9' => byte - b'0',
+                b'a'..=b'f' => byte - b'a' + 10,
+                b'A'..=b'F' => byte - b'A' + 10,
+                _ => panic!("invalid test hex"),
+            }
+        }
+        input
+            .as_bytes()
+            .chunks_exact(2)
+            .map(|pair| (digit(pair[0]) << 4) | digit(pair[1]))
+            .collect()
+    }
+
+    #[test]
+    fn auth_key_hashes_match_independent_gotd_vector() {
+        let value: [u8; AUTH_KEY_BYTES] = core::array::from_fn(|index| index as u8);
+        assert_eq!(auth_key_id(&value), [50, 209, 88, 110, 164, 87, 223, 200]);
+        assert_eq!(
+            auth_key_aux_hash(&value),
+            [73, 22, 214, 189, 183, 247, 142, 104]
+        );
+    }
+
+    #[test]
+    fn temporary_keys_match_gotd_and_preserve_leading_zeroes() {
+        let new_nonce: [u8; NEW_NONCE_BYTES] =
+            hex("311C85DB234AA2640AFC4A76A735CF5B1F0FD68BD17FA181E1229AD867CC024D")
+                .try_into()
+                .unwrap();
+        let server_nonce: [u8; SERVER_NONCE_BYTES] =
+            hex("A5CF4D33F4A11EA877BA4AA573907330").try_into().unwrap();
+        let keys = derive_temporary_aes_keys(&new_nonce, &server_nonce);
+        assert_eq!(
+            keys.key().as_slice(),
+            hex("F011280887C7BB01DF0FC4E17830E0B91FBB8BE4B2267CB985AE25F33B527253").as_slice()
+        );
+        assert_eq!(
+            keys.iv().as_slice(),
+            hex("3212D579EE35452ED23E0D0C92841AA7D31B2E9BDEF2151E80D15860311C85DB").as_slice()
+        );
+
+        let leading_new_nonce: [u8; NEW_NONCE_BYTES] =
+            hex("000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F")
+                .try_into()
+                .unwrap();
+        let leading_server_nonce: [u8; SERVER_NONCE_BYTES] =
+            hex("002122232425262728292A2B2C2D2E2F").try_into().unwrap();
+        let leading = derive_temporary_aes_keys(&leading_new_nonce, &leading_server_nonce);
+        assert_eq!(
+            leading.key().as_slice(),
+            hex("0A2D0F607499A866848E41798A34315E4922C39FE55C6CAF5BC322C4B8C08C6A").as_slice()
+        );
+        assert_eq!(
+            leading.iv().as_slice(),
+            hex("9CB702D4FD6E5D25E864070E166E6218F6783E8511471A5AB7802CF200010203").as_slice()
+        );
+        assert_eq!(&leading.iv()[28..], &leading_new_nonce[..4]);
+        let rendered = format!("{keys:?}");
+        assert!(rendered.contains("REDACTED"));
+        assert!(!rendered.contains("F0112808"));
+    }
+
+    #[test]
+    fn nonce_hash_verification_and_initial_salt_are_bounded() {
+        let new_nonce: [u8; NEW_NONCE_BYTES] =
+            hex("311C85DB234AA2640AFC4A76A735CF5B1F0FD68BD17FA181E1229AD867CC024D")
+                .try_into()
+                .unwrap();
+        let server_nonce: [u8; SERVER_NONCE_BYTES] =
+            hex("A5CF4D33F4A11EA877BA4AA573907330").try_into().unwrap();
+        let aux_hash: [u8; AUTH_KEY_AUX_HASH_BYTES] = hex("02E23EBC3A797CF0").try_into().unwrap();
+        let expected: [u8; NEW_NONCE_HASH_BYTES] =
+            hex("CCEBC0217266E1EDEC7FB0A0EED6C220").try_into().unwrap();
+        assert_eq!(new_nonce_hash(&new_nonce, 1, &aux_hash).unwrap(), expected);
+        assert!(verify_new_nonce_hash(&new_nonce, 1, &aux_hash, &expected).unwrap());
+        let retry: [u8; NEW_NONCE_HASH_BYTES] =
+            hex("8626FAD50AC90E7CCFA66FC449CD28F3").try_into().unwrap();
+        assert_eq!(new_nonce_hash(&new_nonce, 2, &aux_hash).unwrap(), retry);
+        let fail: [u8; NEW_NONCE_HASH_BYTES] =
+            hex("D1BBB5C0EF0EAEA6306233CA00FBC8C5").try_into().unwrap();
+        assert_eq!(new_nonce_hash(&new_nonce, 3, &aux_hash).unwrap(), fail);
+        let mut wrong = expected;
+        wrong[0] ^= 1;
+        assert!(!verify_new_nonce_hash(&new_nonce, 1, &aux_hash, &wrong).unwrap());
+        assert!(matches!(
+            new_nonce_hash(&new_nonce, 0, &aux_hash),
+            Err(AuthKeyError::InvalidNonceHashTag)
+        ));
+        assert!(matches!(
+            new_nonce_hash(&new_nonce, 4, &aux_hash),
+            Err(AuthKeyError::InvalidNonceHashTag)
+        ));
+        assert_eq!(
+            initial_server_salt(&new_nonce, &server_nonce).as_slice(),
+            hex("94D3C8E8D7EBBCCC").as_slice()
+        );
+
+        let leading_new_nonce: [u8; NEW_NONCE_BYTES] =
+            hex("000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F")
+                .try_into()
+                .unwrap();
+        let leading_server_nonce: [u8; SERVER_NONCE_BYTES] =
+            hex("002122232425262728292A2B2C2D2E2F").try_into().unwrap();
+        let leading_hash: [u8; NEW_NONCE_HASH_BYTES] =
+            hex("5C682AE4690F2C20D0AD94EA7972852D").try_into().unwrap();
+        assert_eq!(
+            new_nonce_hash(&leading_new_nonce, 1, &aux_hash).unwrap(),
+            leading_hash
+        );
+        assert!(verify_new_nonce_hash(&leading_new_nonce, 1, &aux_hash, &leading_hash).unwrap());
+        assert_eq!(
+            initial_server_salt(&leading_new_nonce, &leading_server_nonce).as_slice(),
+            hex("0020202020202020").as_slice()
+        );
     }
 }

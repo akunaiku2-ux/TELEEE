@@ -656,7 +656,7 @@ fn append_tl_field(
 
 /// One-shot SHA-1 for the bounded TL fingerprint input. SHA-1 is used only
 /// where MTProto mandates it, never as a new password or signature primitive.
-fn sha1(input: &[u8]) -> [u8; 20] {
+pub(crate) fn sha1(input: &[u8]) -> [u8; 20] {
     let mut state = [
         0x6745_2301_u32,
         0xefcd_ab89_u32,

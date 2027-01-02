@@ -6,8 +6,10 @@
 //! safe-prime modulus, the Telegram generator/residue rules, and strict public
 //! value ranges. Primality uses small trial division followed by at least 40
 //! Miller–Rabin rounds with bases sampled from an injected `RandomSource`.
-//! No socket, OS RNG, private exponent, DH exponentiation, or live operation is
-//! implemented here.
+//! The secret-exponent path uses a separate fixed-work, constant-time-source
+//! Montgomery schedule; it does not generate randomness, open a socket, or
+//! perform a live operation. Caller-supplied exponents remain caller-owned and
+//! must come from a CSPRNG.
 
 extern crate alloc;
 
@@ -15,7 +17,7 @@ use alloc::vec::Vec;
 use core::cmp::Ordering;
 use core::fmt;
 
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::record::{RandomSource, RandomSourceError};
 
@@ -48,6 +50,8 @@ pub enum DhError {
     BaseExhausted,
     AllocationFailed,
     ArithmeticFailed,
+    InvalidSecretExponent,
+    InvalidSharedSecret,
 }
 
 impl fmt::Display for DhError {
@@ -65,6 +69,10 @@ impl fmt::Display for DhError {
             Self::BaseExhausted => "DH random base sampling exhausted its local bound",
             Self::AllocationFailed => "DH validation cache allocation failed",
             Self::ArithmeticFailed => "DH fixed-limb arithmetic invariant failed",
+            Self::InvalidSecretExponent => {
+                "DH secret exponent must be a fixed 256-byte integer greater than one"
+            }
+            Self::InvalidSharedSecret => "DH shared secret is zero or degenerate",
         };
         formatter.write_str(text)
     }
@@ -217,6 +225,77 @@ impl ValidatedDhParams {
     pub fn validate_public_pair(&self, client: &[u8], server: &[u8]) -> Result<(), DhError> {
         self.validate_public_value(client)?;
         self.validate_public_value(server)
+    }
+
+    /// Derives `peer_public^secret_exponent mod p` as a fixed 256-byte,
+    /// left-zero-padded shared secret. The peer value must already satisfy the
+    /// strict Telegram range, and the exponent must be a fixed-width integer
+    /// greater than one. The full 2048-bit exponent domain is retained because
+    /// Telegram/gotd does not reduce or bound it to `p-2`. No random exponent
+    /// is generated here.
+    ///
+    /// The exponentiation uses the fixed 512-nibble schedule and constant-time
+    /// source selection/REDC helpers below. This is a source-level timing
+    /// review, not a claim of formal compiler/CPU constant-time verification.
+    pub fn derive_shared_secret(
+        &self,
+        peer_public: &[u8],
+        secret_exponent: &[u8; DH_MODULUS_BYTES],
+    ) -> Result<DhSharedSecret, DhError> {
+        let p = BigUint::from_be_bytes(&self.p)?;
+        let peer = parse_public_value(peer_public)?;
+        validate_public_range(&p, &peer)?;
+        let exponent = BigUint::from_be_bytes(secret_exponent)?;
+        validate_secret_exponent(&exponent)?;
+        let context = Montgomery::new(&p)?;
+        let shared_mont = context.mod_pow_mont_ct(&peer, &exponent)?;
+        let shared = context.to_normal_ct(&shared_mont)?;
+        validate_shared_secret(&p, &shared)?;
+        Ok(DhSharedSecret {
+            value: shared.to_be_bytes(),
+        })
+    }
+}
+
+/// An owned DH shared secret / MTProto authorization-key value. Debug output
+/// is redacted and the owned value is zeroized on drop. Use `as_bytes` only at
+/// an explicit persistence or cryptographic boundary; never include it in logs.
+pub struct DhSharedSecret {
+    value: [u8; DH_MODULUS_BYTES],
+}
+
+impl DhSharedSecret {
+    pub fn as_bytes(&self) -> &[u8; DH_MODULUS_BYTES] {
+        &self.value
+    }
+
+    /// Wire-format `auth_key_id` (the final eight SHA-1 bytes).
+    pub fn auth_key_id(&self) -> [u8; 8] {
+        crate::auth_key::auth_key_id(&self.value)
+    }
+
+    /// `auth_key_aux_hash` (the first eight SHA-1 bytes), used by nonce-hash
+    /// verification and retry identifiers.
+    pub fn auth_key_aux_hash(&self) -> [u8; 8] {
+        crate::auth_key::auth_key_aux_hash(&self.value)
+    }
+
+    /// Converts the derived value into the existing record-layer key owner.
+    /// The identifier is derived here rather than supplied by a caller.
+    pub fn to_record_auth_key(&self) -> Result<crate::record::AuthKey, crate::record::RecordError> {
+        crate::record::AuthKey::new(self.value, self.auth_key_id())
+    }
+}
+
+impl fmt::Debug for DhSharedSecret {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("DhSharedSecret(REDACTED)")
+    }
+}
+
+impl Drop for DhSharedSecret {
+    fn drop(&mut self) {
+        self.value.zeroize();
     }
 }
 
@@ -414,6 +493,30 @@ fn validate_public_range(p: &BigUint, value: &BigUint) -> Result<(), DhError> {
         || value.compare(&safety_max) != Ordering::Less
     {
         return Err(DhError::InvalidPublicValue);
+    }
+    Ok(())
+}
+
+fn validate_secret_exponent(exponent: &BigUint) -> Result<(), DhError> {
+    let two = BigUint::from_u64(2);
+    let (_, below_two) = sub_raw_ct(exponent, &two);
+    // Only the lower bound is protocol-compatible: gotd samples a full
+    // 2048-bit exponent and does not reduce it to p-2. A borrow means the
+    // exponent is 0 or 1 and is rejected without a variable-length encoding.
+    if below_two != 0 {
+        return Err(DhError::InvalidSecretExponent);
+    }
+    Ok(())
+}
+
+fn validate_shared_secret(p: &BigUint, shared: &BigUint) -> Result<(), DhError> {
+    let two = BigUint::from_u64(2);
+    let (_, below_two) = sub_raw_ct(shared, &two);
+    let (p_minus_one, p_borrow) = sub_raw_ct(p, &BigUint::one());
+    let (_, below_p_minus_one) = sub_raw_ct(shared, &p_minus_one);
+    let invalid = below_two | (below_p_minus_one ^ 1) | p_borrow;
+    if invalid != 0 {
+        return Err(DhError::InvalidSharedSecret);
     }
     Ok(())
 }
@@ -685,6 +788,52 @@ impl Montgomery {
     fn mod_pow_normal(&self, base: &BigUint, exponent: &BigUint) -> Result<BigUint, DhError> {
         self.to_normal(&self.mod_pow_mont(base, exponent)?)
     }
+
+    fn to_normal_ct(&self, value: &BigUint) -> Result<BigUint, DhError> {
+        let (normal, valid) = mont_mul_ct(value, &BigUint::one(), &self.modulus, self.n_prime);
+        if valid {
+            Ok(normal)
+        } else {
+            Err(DhError::ArithmeticFailed)
+        }
+    }
+
+    /// Fixed-work secret-exponent exponentiation. Every one of the 512
+    /// nibbles performs four squarings and one multiplication, including zero
+    /// nibbles. Window selection is a fixed scan with masks, never a secret
+    /// table index or branch.
+    fn mod_pow_mont_ct(&self, base: &BigUint, exponent: &BigUint) -> Result<BigUint, DhError> {
+        // The base is the peer's public value. The exponent is fixed at 2048
+        // bits by BigUint, so no secret bit-length branch is needed.
+        if base.compare(&self.modulus) != Ordering::Less {
+            return Err(DhError::ArithmeticFailed);
+        }
+        let mut table: [BigUint; 16] = core::array::from_fn(|_| BigUint::zero());
+        table[0] = self.r_mod.clone();
+        table[1] = self.to_mont(base)?;
+        for index in 2..16 {
+            let next = mont_mul(&table[index - 1], &table[1], &self.modulus, self.n_prime)?;
+            table[index] = next;
+        }
+        let mut result = self.r_mod.clone();
+        let mut valid = true;
+        for nibble_index in (0..(DH_BITS / 4)).rev() {
+            for _ in 0..4 {
+                let (next, next_valid) = mont_mul_ct(&result, &result, &self.modulus, self.n_prime);
+                result = next;
+                valid &= next_valid;
+            }
+            let selected = select_window(&table, exponent.nibble(nibble_index));
+            let (next, next_valid) = mont_mul_ct(&result, &selected, &self.modulus, self.n_prime);
+            result = next;
+            valid &= next_valid;
+        }
+        if valid {
+            Ok(result)
+        } else {
+            Err(DhError::ArithmeticFailed)
+        }
+    }
 }
 
 impl Drop for Montgomery {
@@ -767,6 +916,113 @@ fn mont_mul(
         return Err(DhError::ArithmeticFailed);
     }
     Ok(output)
+}
+
+/// Constant-time-source subtraction returning a 0/1 borrow. The loop bounds
+/// and arithmetic do not depend on the operand values.
+#[allow(clippy::needless_range_loop)]
+fn sub_raw_ct(left: &BigUint, right: &BigUint) -> (BigUint, u64) {
+    let mut output = BigUint::zero();
+    let mut borrow = 0_u64;
+    for index in 0..DH_LIMBS {
+        let (first, first_borrow) = left.0[index].overflowing_sub(right.0[index]);
+        let (second, second_borrow) = first.overflowing_sub(borrow);
+        output.0[index] = second;
+        borrow = u64::from(first_borrow) | u64::from(second_borrow);
+    }
+    (output, borrow)
+}
+
+fn nonzero_bit(value: u64) -> u64 {
+    ((value | value.wrapping_neg()) >> 63) & 1
+}
+
+fn nonzero_bit_u128(value: u128) -> u64 {
+    (((value | value.wrapping_neg()) >> 127) & 1) as u64
+}
+
+/// Selects one of sixteen public window entries with a fixed mask scan. The
+/// nibble is secret exponent material and is never used as an index.
+#[allow(clippy::needless_range_loop)]
+fn select_window(table: &[BigUint; 16], nibble: u8) -> BigUint {
+    let mut selected = table[0].clone();
+    for index in 1..16 {
+        let different = nonzero_bit(u64::from(nibble ^ (index as u8)));
+        let mask = 0_u64.wrapping_sub(different ^ 1);
+        for limb in 0..DH_LIMBS {
+            selected.0[limb] = (selected.0[limb] & !mask) | (table[index].0[limb] & mask);
+        }
+    }
+    selected
+}
+
+/// Montgomery REDC with fixed carry-propagation bounds and a masked final
+/// conditional subtraction. Unlike the public-value helper above, this routine
+/// is intended for secret-dependent operands. Invalid arithmetic is accumulated
+/// and returned only after the fixed work, rather than taking a secret-dependent
+/// early exit.
+#[allow(clippy::needless_range_loop)]
+fn mont_mul_ct(
+    left: &BigUint,
+    right: &BigUint,
+    modulus: &BigUint,
+    n_prime: u64,
+) -> (BigUint, bool) {
+    let (_, left_borrow) = sub_raw_ct(left, modulus);
+    let (_, right_borrow) = sub_raw_ct(right, modulus);
+    let mut invalid = (left_borrow ^ 1) | (right_borrow ^ 1);
+    let mut t = Zeroizing::new([0_u64; 2 * DH_LIMBS + 1]);
+
+    for i in 0..DH_LIMBS {
+        let mut carry = 0_u128;
+        for j in 0..DH_LIMBS {
+            let index = i + j;
+            let total =
+                u128::from(t[index]) + u128::from(left.0[i]) * u128::from(right.0[j]) + carry;
+            t[index] = total as u64;
+            carry = total >> 64;
+        }
+        for index in (i + DH_LIMBS)..=(2 * DH_LIMBS) {
+            let total = u128::from(t[index]) + carry;
+            t[index] = total as u64;
+            carry = total >> 64;
+        }
+        invalid |= nonzero_bit_u128(carry);
+    }
+
+    for i in 0..DH_LIMBS {
+        let m = t[i].wrapping_mul(n_prime);
+        let mut carry = 0_u128;
+        for j in 0..DH_LIMBS {
+            let index = i + j;
+            let total = u128::from(t[index]) + u128::from(m) * u128::from(modulus.0[j]) + carry;
+            t[index] = total as u64;
+            carry = total >> 64;
+        }
+        for index in (i + DH_LIMBS)..=(2 * DH_LIMBS) {
+            let total = u128::from(t[index]) + carry;
+            t[index] = total as u64;
+            carry = total >> 64;
+        }
+        invalid |= nonzero_bit_u128(carry);
+    }
+
+    let mut low_nonzero = 0_u64;
+    for index in 0..DH_LIMBS {
+        low_nonzero |= t[index];
+    }
+    let mut output = BigUint::zero();
+    output.0.copy_from_slice(&t[DH_LIMBS..2 * DH_LIMBS]);
+    let high = t[2 * DH_LIMBS];
+    let (reduced, borrow) = sub_raw_ct(&output, modulus);
+    let subtract = nonzero_bit(high) | (borrow ^ 1);
+    let subtract_mask = 0_u64.wrapping_sub(subtract);
+    for index in 0..DH_LIMBS {
+        output.0[index] = (output.0[index] & !subtract_mask) | (reduced.0[index] & subtract_mask);
+    }
+    let high_after = high.wrapping_sub(subtract & borrow);
+    invalid |= nonzero_bit(low_nonzero) | nonzero_bit(high_after);
+    (output, invalid == 0)
 }
 
 fn random_base<R: RandomSource + ?Sized>(
@@ -936,6 +1192,22 @@ mod tests {
 
     fn official_p() -> BigUint {
         BigUint::from_be_bytes(&OFFICIAL[..DH_MODULUS_BYTES]).unwrap()
+    }
+
+    const SHARED_OFFICIAL: &[u8; 12 * DH_MODULUS_BYTES] =
+        include_bytes!("../tests/fixtures/dh-shared-official.bin");
+
+    fn shared_value(index: usize) -> &'static [u8; DH_MODULUS_BYTES] {
+        SHARED_OFFICIAL[index * DH_MODULUS_BYTES..(index + 1) * DH_MODULUS_BYTES]
+            .try_into()
+            .unwrap()
+    }
+
+    fn shared_params() -> ValidatedDhParams {
+        ValidatedDhParams {
+            p: *shared_value(0),
+            g: 2,
+        }
     }
 
     #[test]
@@ -1275,6 +1547,126 @@ mod tests {
         let result = context.mod_pow_normal(&BigUint::from_u64(2), &exponent)?;
         assert_eq!(result.0[0], 1);
         assert!(result.0[1..].iter().all(|limb| *limb == 0));
+        Ok(())
+    }
+
+    #[test]
+    fn constant_time_schedule_matches_public_oracle() -> Result<(), DhError> {
+        for modulus in [23_u64, 563] {
+            let context = Montgomery::new(&BigUint::from_u64(modulus))?;
+            for exponent in [0_u64, 1, 2, 13, 255, 256] {
+                let base = BigUint::from_u64(5);
+                let exponent = BigUint::from_u64(exponent);
+                let expected = context.mod_pow_normal(&base, &exponent)?;
+                let actual = context.to_normal_ct(&context.mod_pow_mont_ct(&base, &exponent)?)?;
+                assert_eq!(actual, expected, "modulus {modulus} exponent {exponent:?}");
+            }
+            let modulus_value = BigUint::from_u64(modulus);
+            let (_, valid) = mont_mul_ct(
+                &modulus_value,
+                &BigUint::one(),
+                &modulus_value,
+                context.n_prime,
+            );
+            assert!(!valid);
+            assert!(matches!(
+                context.to_normal_ct(&modulus_value),
+                Err(DhError::ArithmeticFailed)
+            ));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn shared_secret_and_auth_key_metadata_match_independent_vectors() -> Result<(), DhError> {
+        assert_eq!(SHARED_OFFICIAL.len(), 12 * DH_MODULUS_BYTES);
+        assert_eq!(
+            Sha256::digest(SHARED_OFFICIAL.as_slice()).as_slice(),
+            hex("EB439E04E80032A7CD9062C19FABF21ABCDA0B1C2BE89343A8AE958AE2584A39").as_slice()
+        );
+        let params = shared_params();
+
+        // gotd TestGAB's fixed b: server-side g_a^b mod p.
+        let server = params.derive_shared_secret(shared_value(1), shared_value(2))?;
+        assert_eq!(server.as_bytes(), shared_value(4));
+        assert_eq!(
+            server.auth_key_id().as_slice(),
+            hex("91094CE16EE2EE73").as_slice()
+        );
+        assert_eq!(
+            server.auth_key_aux_hash().as_slice(),
+            hex("02E23EBC3A797CF0").as_slice()
+        );
+        let record_key = server.to_record_auth_key().unwrap();
+        assert_eq!(record_key.id(), server.auth_key_id());
+        let rendered = format!("{server:?}");
+        assert!(rendered.contains("REDACTED"));
+        assert!(!rendered.contains("AB96E207"));
+
+        // Independent client exponent a and public g_b = 2^b mod p. The
+        // client-side g_b^a and server-side (2^a)^b derivations must agree.
+        let client = params.derive_shared_secret(shared_value(3), shared_value(5))?;
+        assert_eq!(client.as_bytes(), shared_value(7));
+        let client_server = params.derive_shared_secret(shared_value(6), shared_value(2))?;
+        assert_eq!(client_server.as_bytes(), shared_value(7));
+
+        // The second gotd deterministic vector covers another full-width
+        // exponent and shared-secret value.
+        let random = params.derive_shared_secret(shared_value(1), shared_value(8))?;
+        assert_eq!(random.as_bytes(), shared_value(9));
+
+        // Deterministic full-width regression: the shared value starts with
+        // 0x00, but its wire representation must retain all 256 bytes.
+        let leading = params.derive_shared_secret(shared_value(1), shared_value(10))?;
+        assert_eq!(leading.as_bytes(), shared_value(11));
+        assert_eq!(leading.as_bytes()[0], 0);
+        assert_eq!(leading.as_bytes().len(), DH_MODULUS_BYTES);
+        Ok(())
+    }
+
+    #[test]
+    fn secret_exponent_and_degenerate_values_fail_closed() -> Result<(), DhError> {
+        let params = shared_params();
+        let zero = [0_u8; DH_MODULUS_BYTES];
+        assert!(matches!(
+            params.derive_shared_secret(shared_value(1), &zero),
+            Err(DhError::InvalidSecretExponent)
+        ));
+        let mut one = [0_u8; DH_MODULUS_BYTES];
+        one[DH_MODULUS_BYTES - 1] = 1;
+        assert!(matches!(
+            params.derive_shared_secret(shared_value(1), &one),
+            Err(DhError::InvalidSecretExponent)
+        ));
+        // A full-width exponent greater than p-1 remains valid input. For
+        // this peer, p-1 produces the degenerate shared value 1 and is thus
+        // rejected at the shared-value gate rather than by exponent parsing.
+        let mut p_minus_one = *shared_value(0);
+        p_minus_one[DH_MODULUS_BYTES - 1] -= 1;
+        assert!(matches!(
+            params.derive_shared_secret(shared_value(1), &p_minus_one),
+            Err(DhError::InvalidSharedSecret)
+        ));
+        assert!(matches!(
+            params.derive_shared_secret(&[0_u8; DH_MODULUS_BYTES], shared_value(2)),
+            Err(DhError::InvalidPublicValue)
+        ));
+
+        let p = official_p();
+        assert!(matches!(
+            validate_shared_secret(&p, &BigUint::zero()),
+            Err(DhError::InvalidSharedSecret)
+        ));
+        assert!(matches!(
+            validate_shared_secret(&p, &BigUint::one()),
+            Err(DhError::InvalidSharedSecret)
+        ));
+        let (p_minus_one, borrow) = sub_raw(&p, &BigUint::one());
+        assert!(!borrow);
+        assert!(matches!(
+            validate_shared_secret(&p, &p_minus_one),
+            Err(DhError::InvalidSharedSecret)
+        ));
         Ok(())
     }
 }
