@@ -983,3 +983,43 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   dicatat pada PR/Status Board. PFS/SRP, integrasi handshake/transport, dan
   gerbang live/device/release tetap terbuka. Live Test DC memerlukan
   `STG_TEST_DC_ONLY=1` plus separate explicit approval.
+
+
+## G1 PR #104 merged and post-merge CI checkpoint
+
+- PR #104 (`f956b0a626a4ef3a40a974369c9d7c7bed927af0`) merged as
+  `e906f2aebb735bbfdf3a5e4a4a768296b4c4b4cd` at `2027-01-02T14:54:19Z`; do not repeat
+  the merge. Exact-source core `53310815935`, FFI `53310815838`, and APK `53310815904`
+  were SUCCESS. Post-merge core `53313600970`, FFI `53313600990`, and APK
+  `53313600933` are all SUCCESS; APK `VERIFY PASS`, `CI-SIGN PASS`, and
+  `MERGED-GATE PASS` remain CI caveats rather than device/live evidence.
+- The merged increment is limited to fixed-width DH shared-secret derivation, auth-key
+  metadata, nonce hashes, initial salt, temporary AES KDF, deterministic fixtures/tests,
+  and fail-closed validation. It does not implement `server_DH_params`/`set_client_DH_params`,
+  PFS/SRP, transport/session integration, or a live handshake. Issue #9 remains OPEN.
+- The seven protected local UI/docs differences remain unstaged after backup, stash,
+  fast-forward, and three-way reconciliation. No local native Rust build/test/lint,
+  live Test DC, physical-device verification, tag, release, overall G1 completion, or
+  `core-wave1-ready` claim is made. Live Test DC requires `STG_TEST_DC_ONLY=1` plus
+  separate explicit approval.
+
+
+## G1 bounded DH handshake codecs and Sans-I/O state — source checkpoint
+
+- Increment berikutnya menambahkan `rust/stg-wire/src/handshake.rs` untuk codec
+  `req_DH_params`, `server_DH_params`, inner data client/server,
+  `set_client_DH_params`, dan `dh_gen_ok/retry/fail`, plus state machine Sans-I/O
+  yang fail-closed. AES-IGE dipakai melalui wrapper internal record layer; padding
+  dan exponent hanya dari `RandomSource` yang diinjeksikan. Tidak ada socket,
+  RNG implisit, PFS/SRP, transport/session integration, atau live handshake.
+- `ValidatedDhParams::derive_generator_public` menambahkan derivasi fixed-width
+  `g_b` dengan jadwal eksponen rahasia yang sama. State retry memakai aux hash
+  attempt sebelumnya sebagai `retry_id` little-endian dan memerlukan exponent
+  baru; hanya `dh_gen_ok` yang diverifikasi yang melepaskan record `AuthKey`.
+- Tes deterministik mencakup TL/AES round trip, leading-zero `g_b`, semua varian
+  `dh_gen`, nonce/hash mismatch, retry-success, fail, retry limit, replay, dan
+  RNG failure/exhaustion dengan fixture resmi. ADR-0149 dan BAB 28.22 ditulis
+  sebelum CI. Native build/test/lint, exact-head core/FFI/APK, live Test DC,
+  perangkat fisik, release, overall G1 completion, dan `core-wave1-ready` tetap
+  belum diklaim. Live Test DC memerlukan `STG_TEST_DC_ONLY=1` plus separate
+  explicit approval.

@@ -255,6 +255,27 @@ impl ValidatedDhParams {
             value: shared.to_be_bytes(),
         })
     }
+
+    /// Derives this parameter set's public generator value `g^b mod p` as a
+    /// fixed 256-byte, left-zero-padded big-endian integer. This is the client
+    /// `g_b` operation; it uses the same fixed-width secret-exponent schedule
+    /// as `derive_shared_secret`, but does not apply the peer-public-value
+    /// input check to the small generator itself. The resulting `g_b` must
+    /// still satisfy Telegram's strict public-value range.
+    pub fn derive_generator_public(
+        &self,
+        secret_exponent: &[u8; DH_MODULUS_BYTES],
+    ) -> Result<[u8; DH_MODULUS_BYTES], DhError> {
+        let p = BigUint::from_be_bytes(&self.p)?;
+        let base = BigUint::from_u64(u64::from(self.g));
+        let exponent = BigUint::from_be_bytes(secret_exponent)?;
+        validate_secret_exponent(&exponent)?;
+        let context = Montgomery::new(&p)?;
+        let public_mont = context.mod_pow_mont_ct(&base, &exponent)?;
+        let public = context.to_normal_ct(&public_mont)?;
+        validate_public_range(&p, &public)?;
+        Ok(public.to_be_bytes())
+    }
 }
 
 /// An owned DH shared secret / MTProto authorization-key value. Debug output

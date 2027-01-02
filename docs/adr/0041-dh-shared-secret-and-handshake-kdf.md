@@ -102,9 +102,12 @@ private key, real DC key, or live exchange is included.
 ## Boundaries and review triggers
 
 No local native Rust build/test/lint/cross-compilation is claimed by this
-ADR. Exact-head `ci-core`, `ci-android-ffi`, and `ci-android-apk` results must
-be reviewed before merge. Live Test DC requires `STG_TEST_DC_ONLY=1` plus
-separate explicit approval.
+ADR. Exact-source-head `ci-core` `53310815935`, `ci-android-ffi` `53310815838`,
+and `ci-android-apk` `53310815904` passed before PR #104 merged at
+`e906f2aebb735bbfdf3a5e4a4a768296b4c4b4cd`. Post-merge core `53313600970`, FFI
+`53313600990`, and APK `53313600933` all passed. Later increments require their
+own exact-head evidence.
+Live Test DC requires `STG_TEST_DC_ONLY=1` plus separate explicit approval.
 
 Revisit this decision if an audited fixed-limb or big-integer primitive is
 adopted, if compiler/CPU constant-time evidence is available, if a protocol
