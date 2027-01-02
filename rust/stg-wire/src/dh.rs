@@ -1167,6 +1167,7 @@ mod tests {
         assert!(cache.is_empty());
 
         // Independent full-width oracle: Fermat for the official prime.
+        // For odd p, 2^(p-2) is the inverse of 2, not one; use p-1.
         let p = official_p();
         let context = Montgomery::new(&p)?;
         assert_eq!(context.r_mod.0[0], 17_177_616_406_121_821_093);
@@ -1186,7 +1187,7 @@ mod tests {
         assert_eq!(context.to_normal(&context.to_mont(&public)?)?, public);
         let small = context.mod_pow_normal(&BigUint::from_u64(2), &BigUint::from_u64(13))?;
         assert_eq!(small.0[0], 8192);
-        let exponent = sub_raw(&p, &BigUint::from_u64(2)).0;
+        let exponent = sub_raw(&p, &BigUint::from_u64(1)).0;
         let result = context.mod_pow_normal(&BigUint::from_u64(2), &exponent)?;
         assert_eq!(result.0[0], 1);
         assert!(result.0[1..].iter().all(|limb| *limb == 0));
