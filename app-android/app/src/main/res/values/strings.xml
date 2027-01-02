@@ -154,6 +154,8 @@
     <string name="drive_open_lab">Open Protocol Lab</string>
     <string name="drive_wave_note_title">Uploads arrive in wave G2</string>
     <string name="drive_items_title">Items</string>
+    <string name="drive_search_hint">Search items</string>
+    <string name="drive_no_match">No items match your search</string>
     <string name="drive_wave_note_body">Upload, folders and sharing need the drive engine. You can already verify the local engine in Protocol Lab.</string>
 
     <string name="gallery_title">Gallery</string>

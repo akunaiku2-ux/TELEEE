@@ -69,6 +69,17 @@ data class DriveUi(
     val items: List<CatalogItemUi>,
 )
 
+/**
+ * Local name filter for the Drive item list (G1.8, ADR 0150): a
+ * blank query matches everything; otherwise a case-insensitive
+ * substring match on the item name, with the query used exactly as
+ * typed (spaces are significant — same semantics as the chats
+ * filter, ADR 0138). Filtering never re-sorts: engine order stands.
+ */
+fun filterCatalogItems(items: List<CatalogItemUi>, query: String): List<CatalogItemUi> =
+    if (query.isBlank()) items
+    else items.filter { it.name.contains(query, ignoreCase = true) }
+
 object DriveSummaryComposer {
     fun compose(collection: CatalogCollection): DriveSummaryUi {
         val files = collection.items.filter { it.kind != CatalogKind.FOLDER }
