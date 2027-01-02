@@ -22,7 +22,7 @@
 
 extern crate alloc;
 
-use alloc::vec::Vec;
+use alloc::{boxed::Box, vec::Vec};
 use core::fmt;
 
 use subtle::ConstantTimeEq;
@@ -858,7 +858,7 @@ impl fmt::Debug for CompletedHandshake {
 
 #[derive(Debug)]
 pub enum DhHandshakeOutcome {
-    Completed(CompletedHandshake),
+    Completed(Box<CompletedHandshake>),
     Retry { retry_id: i64 },
 }
 
@@ -1109,11 +1109,13 @@ impl DhHandshake {
                 let server_salt = initial_server_salt(&self.new_nonce, &self.server_nonce);
                 self.state = HandshakeState::Complete;
                 self.params = None;
-                Ok(DhHandshakeOutcome::Completed(CompletedHandshake {
-                    auth_key,
-                    server_salt,
-                    server_time: self.server_time,
-                }))
+                Ok(DhHandshakeOutcome::Completed(Box::new(
+                    CompletedHandshake {
+                        auth_key,
+                        server_salt,
+                        server_time: self.server_time,
+                    },
+                )))
             }
             DhGenAnswer::Retry => {
                 if self.retries >= self.max_retries {
@@ -1365,6 +1367,44 @@ mod tests {
     }
 
     #[test]
+    fn official_exchange_vector_decrypts_and_reencrypts() -> Result<(), HandshakeError> {
+        // gotd crypto/temp_keys_test.go, conversion of encrypted answer into
+        // answer. Layout: new_nonce, server_nonce, temp key, temp IV,
+        // ciphertext, authenticated answer.
+        const VECTOR: &[u8; 1_268] = include_bytes!("../tests/fixtures/handshake-official.bin");
+        let new_nonce: [u8; NEW_NONCE_BYTES] = VECTOR[..NEW_NONCE_BYTES].try_into().unwrap();
+        let server_start = NEW_NONCE_BYTES;
+        let server_end = server_start + SERVER_NONCE_BYTES;
+        let server_nonce: [u8; SERVER_NONCE_BYTES] =
+            VECTOR[server_start..server_end].try_into().unwrap();
+        let key_start = server_end;
+        let key_end = key_start + 32;
+        let iv_start = key_end;
+        let iv_end = iv_start + 32;
+        let encrypted = &VECTOR[iv_end..iv_end + 592];
+        let answer = &VECTOR[iv_end + 592..];
+        let keys = derive_temporary_aes_keys(&new_nonce, &server_nonce);
+        assert_eq!(keys.key().as_slice(), &VECTOR[key_start..key_end]);
+        assert_eq!(keys.iv().as_slice(), &VECTOR[iv_start..iv_end]);
+
+        let mut padded = Zeroizing::new(vec![0_u8; encrypted.len()]);
+        crate::record::ige_decrypt_exchange(keys.key(), keys.iv(), encrypted, &mut padded[..])?;
+        assert_eq!(&padded[..SHA1_BYTES], sha1(answer).as_slice());
+        assert_eq!(&padded[SHA1_BYTES..SHA1_BYTES + answer.len()], answer);
+        let padding = &padded[SHA1_BYTES + answer.len()..];
+        assert_eq!(padding, &[0x99, 0xe2, 0xdd, 0xdd, 0x53, 0x66, 0x48, 0xd8]);
+
+        let mut random = ScriptedRandom::new(vec![padding.to_vec()]);
+        let reencrypted = encrypt_exchange_answer(answer, &new_nonce, &server_nonce, &mut random)?;
+        assert_eq!(reencrypted.as_slice(), encrypted);
+        assert_eq!(
+            decrypt_exchange_answer(encrypted, &new_nonce, &server_nonce)?,
+            answer
+        );
+        Ok(())
+    }
+
+    #[test]
     fn codecs_round_trip_and_reject_bad_authentication() -> Result<(), HandshakeError> {
         let mut p = [0x11_u8; DH_MODULUS_BYTES];
         p[0] = 0x80;
@@ -1380,7 +1420,8 @@ mod tests {
             ServerDhParams::Fail => panic!("expected OK"),
         };
         let decoded_inner =
-            decrypt_server_dh_inner_data(encrypted_answer, &NEW_NONCE, &SERVER_NONCE, &NONCE)?;
+            decrypt_server_dh_inner_data(encrypted_answer, &NEW_NONCE, &SERVER_NONCE, &NONCE)
+                .expect("server exchange decryption");
         assert_eq!(decoded_inner.g_a(), &g_a);
         assert_eq!(decoded_inner.server_time(), 123_456);
 
@@ -1393,7 +1434,8 @@ mod tests {
             &NEW_NONCE,
             &mut FillRandom(0x33),
         )?;
-        let decoded_client = decrypt_client_dh_params(&request, &NEW_NONCE, &SERVER_NONCE, &NONCE)?;
+        let decoded_client = decrypt_client_dh_params(&request, &NEW_NONCE, &SERVER_NONCE, &NONCE)
+            .expect("client exchange decryption");
         assert_eq!(decoded_client.g_b(), &g_b);
         assert_eq!(decoded_client.retry_id(), 0);
 
