@@ -24,6 +24,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -58,6 +59,7 @@ private enum class TransferFilter { ALL, UPLOADS, DOWNLOADS, HTTP, TORRENTS }
 @Composable
 fun TransfersScreen(vm: TeleeeViewModel, onOpenJob: (String) -> Unit) {
     val jobs by vm.jobs.collectAsState()
+    val refreshing by vm.refreshing.collectAsState()
     val prefs by vm.prefsUi.collectAsState()
     var filter by rememberSaveable { mutableStateOf(TransferFilter.ALL.name) }
     val activeFilter = runCatching { TransferFilter.valueOf(filter) }.getOrDefault(TransferFilter.ALL)
@@ -75,10 +77,14 @@ fun TransfersScreen(vm: TeleeeViewModel, onOpenJob: (String) -> Unit) {
             }
         },
     ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = refreshing && jobs is UiState.Populated,
+            onRefresh = { vm.loadJobs() },
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .padding(horizontal = 16.dp),
         ) {
             Row(
@@ -144,6 +150,7 @@ fun TransfersScreen(vm: TeleeeViewModel, onOpenJob: (String) -> Unit) {
                 }
                 is UiState.Failed -> ErrorState(error = state.error, onRetry = { vm.loadJobs() })
             }
+        }
         }
     }
 
