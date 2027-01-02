@@ -956,7 +956,7 @@ mod tests {
         let product = mont_mul(&left, &right, &modulus, context.n_prime)?;
         assert_eq!(product.0[0], 2);
         let normal = context.to_normal(&product)?;
-        assert_eq!(normal.0[0], 11); // 5 * 7 mod 23
+        assert_eq!(normal.0[0], 12); // 5 * 7 mod 23 = 35 mod 23
         Ok(())
     }
 
@@ -1169,6 +1169,18 @@ mod tests {
         // Independent full-width oracle: Fermat for the official prime.
         let p = official_p();
         let context = Montgomery::new(&p)?;
+        assert_eq!(context.r_mod.0[0], 17_177_616_406_121_821_093);
+        assert_eq!(context.r_mod.0[31], 4_099_209_447_888_271_099);
+        assert_eq!(context.r2.0[0], 7_684_742_501_675_953_542);
+        assert_eq!(context.r2.0[31], 4_192_836_979_247_231_999);
+        let base_mont = context.to_mont(&BigUint::from_u64(2))?;
+        assert_eq!(base_mont.0[0], 15_908_488_738_534_090_570);
+        assert_eq!(base_mont.0[31], 8_198_418_895_776_542_198);
+        let round_trip = context.to_normal(&base_mont)?;
+        assert_eq!(round_trip.0[0], 2);
+        assert!(round_trip.0[1..].iter().all(|limb| *limb == 0));
+        let small = context.mod_pow_normal(&BigUint::from_u64(2), &BigUint::from_u64(13))?;
+        assert_eq!(small.0[0], 8192);
         let exponent = sub_raw(&p, &BigUint::from_u64(2)).0;
         let result = context.mod_pow_normal(&BigUint::from_u64(2), &exponent)?;
         assert_eq!(result.0[0], 1);
