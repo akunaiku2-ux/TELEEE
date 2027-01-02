@@ -1018,7 +1018,7 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   baru; hanya `dh_gen_ok` yang diverifikasi yang melepaskan record `AuthKey`.
 - Tes deterministik mencakup TL/AES round trip, leading-zero `g_b`, semua varian
   `dh_gen`, nonce/hash mismatch, retry-success, fail, retry limit, replay, dan
-  RNG failure/exhaustion dengan fixture resmi. ADR-0149 dan BAB 28.22 ditulis
+  RNG failure/exhaustion dengan fixture resmi. ADR-0151 dan BAB 28.22 ditulis
   sebelum CI. Native build/test/lint, exact-head core/FFI/APK, live Test DC,
   perangkat fisik, release, overall G1 completion, dan `core-wave1-ready` tetap
   belum diklaim. Live Test DC memerlukan `STG_TEST_DC_ONLY=1` plus separate

@@ -1,4 +1,9 @@
-# ADR 0149 — bounded DH handshake codecs and Sans-I/O state
+# ADR 0151 — bounded DH handshake codecs and Sans-I/O state
+
+> Renumbered from 0149 to 0151: number 0149 was already taken on main by
+> the UI lane's G1.7 ADR when PR #107 merged. Content unchanged; all
+> references updated mechanically.
+
 
 Status: G1 source checkpoint. Exact-head CI, merge state, and remaining gates are
 recorded separately in `docs/core-progress.md` and the Issue #9 coordination
