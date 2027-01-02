@@ -102,6 +102,9 @@ locally.
 - `git diff --check`, rustfmt WASM parsing/formatting, source/delimiter review,
   fixture hashes, independent Python/OpenSSL models, and fixed-limb models are
   editing/static checks only.
+- Initial exact-head CI `53299240542` found two compile-only issues: an
+  ambiguous TL header integer type and a moved PEM lines iterator. Both were
+  repaired on the following head; this run is repair history, not final evidence.
 - The independent model initially used an incorrect retry temp key; it was
   replaced by the modeled key recorded in ADR-0040. A test-only small-modulus
   byte sequence was also corrected before final review. These are repair history,

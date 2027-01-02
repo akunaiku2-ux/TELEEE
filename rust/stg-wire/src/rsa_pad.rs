@@ -499,7 +499,7 @@ fn decode_pem(pem: &str) -> Result<alloc::vec::Vec<u8>, RsaPadError> {
     }
     let mut encoded = String::new();
     let mut found_end = false;
-    for raw_line in lines {
+    for raw_line in lines.by_ref() {
         let line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
         if line == PEM_END {
             found_end = true;
@@ -616,7 +616,7 @@ fn append_tl_field(
     if value.len() > 0x00ff_ffff {
         return Err(RsaPadError::InvalidKey);
     }
-    let header = if value.len() <= 253 { 1 } else { 4 };
+    let header: usize = if value.len() <= 253 { 1 } else { 4 };
     let unpadded = header
         .checked_add(value.len())
         .ok_or(RsaPadError::InvalidKey)?;
