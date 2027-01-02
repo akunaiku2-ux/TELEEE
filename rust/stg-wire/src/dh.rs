@@ -314,10 +314,10 @@ impl DhValidationCache {
             .iter()
             .find(|entry| entry.matches(params))
             .map(|entry| (entry.miller_rabin_rounds, entry.to_validated()));
-        if let Some((rounds, validated)) = cached {
-            if rounds >= limits.miller_rabin_rounds {
-                return Ok(validated);
-            }
+        if let Some((_, validated)) =
+            cached.filter(|(rounds, _)| *rounds >= limits.miller_rabin_rounds)
+        {
+            return Ok(validated);
         }
 
         let validated = params.validate_with_limits(random, limits)?;
@@ -466,6 +466,7 @@ impl BigUint {
         Ok(value)
     }
 
+    #[allow(dead_code)]
     fn to_be_bytes(&self) -> [u8; DH_MODULUS_BYTES] {
         let mut output = [0_u8; DH_MODULUS_BYTES];
         for (index, byte) in output.iter_mut().rev().enumerate() {
@@ -628,7 +629,7 @@ impl Montgomery {
         mont_mul(value, &self.r2, &self.modulus, self.n_prime)
     }
 
-    fn from_mont(&self, value: &BigUint) -> Result<BigUint, DhError> {
+    fn to_normal(&self, value: &BigUint) -> Result<BigUint, DhError> {
         mont_mul(value, &BigUint::one(), &self.modulus, self.n_prime)
     }
 
@@ -670,7 +671,7 @@ impl Montgomery {
 
     #[allow(dead_code)]
     fn mod_pow_normal(&self, base: &BigUint, exponent: &BigUint) -> Result<BigUint, DhError> {
-        self.from_mont(&self.mod_pow_mont(base, exponent)?)
+        self.to_normal(&self.mod_pow_mont(base, exponent)?)
     }
 }
 
@@ -763,7 +764,7 @@ fn random_base<R: RandomSource + ?Sized>(
     max_attempts: u16,
 ) -> Result<BigUint, DhError> {
     let bits = n.bit_len();
-    if bits < 2 || bits > DH_BITS {
+    if !(2..=DH_BITS).contains(&bits) {
         return Err(DhError::ArithmeticFailed);
     }
     let significant_bytes = bits.div_ceil(8);
@@ -940,6 +941,9 @@ mod tests {
 
         let modulus = BigUint::from_u64(23);
         let context = Montgomery::new(&modulus)?;
+        assert_eq!(context.r_mod.0[0], 4);
+        assert_eq!(context.r2.0[0], 16);
+        assert_eq!(context.n_prime, 3_208_129_404_123_400_281);
         let base = BigUint::from_u64(5);
         let exponent = BigUint::from_u64(13);
         let result = context.mod_pow_normal(&base, &exponent)?;
@@ -947,8 +951,11 @@ mod tests {
 
         let left = context.to_mont(&BigUint::from_u64(5))?;
         let right = context.to_mont(&BigUint::from_u64(7))?;
+        assert_eq!(left.0[0], 20);
+        assert_eq!(right.0[0], 5);
         let product = mont_mul(&left, &right, &modulus, context.n_prime)?;
-        let normal = context.from_mont(&product)?;
+        assert_eq!(product.0[0], 2);
+        let normal = context.to_normal(&product)?;
         assert_eq!(normal.0[0], 11); // 5 * 7 mod 23
         Ok(())
     }
