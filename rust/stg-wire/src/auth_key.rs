@@ -3,16 +3,18 @@
 //! Bounded Sans-I/O codecs for the first authorization-key handshake step.
 //!
 //! This module encodes `req_pq_multi` and decodes one complete `resPQ` without
-//! opening a socket, generating nonces, factoring `pq`, or performing RSA/DH.
-//! The caller supplies CSPRNG nonce bytes and must correlate both nonces with
-//! its handshake state before using the response. The decoder borrows `pq` and
-//! the fingerprint vector instead of allocating from attacker-controlled input.
+//! opening a socket, generating nonces, or performing RSA/DH. The caller supplies
+//! CSPRNG nonce bytes and must correlate both nonces with its handshake state
+//! before using the response. The decoder borrows `pq` and the fingerprint vector
+//! instead of allocating from attacker-controlled input. The separate `pq`
+//! module provides bounded Pollard-rho/Brent factorization; RSA_PAD remains a
+//! later gate.
 //!
 //! Pinned public keys and their signed fingerprints come from
 //! `schemas/PROVENANCE.md`; they are public key material, not private keys or a
 //! live Test DC result. Selection is profile-aware and fails closed when the
 //! expected fingerprint is absent, duplicated, or accompanied by the opposite
-//! pinned profile. Pollard-rho factorization and RSA_PAD remain later gates.
+//! pinned profile.
 
 extern crate alloc;
 
@@ -22,6 +24,7 @@ use core::fmt;
 use stg_tl::{Reader, TL_VECTOR_CONSTRUCTOR_ID, TlError, Writer};
 
 use crate::mtproto::MAX_MESSAGE_BODY_BYTES;
+use crate::pq::{FactorizationLimits, PqError, PqFactors};
 
 pub const REQ_PQ_MULTI_CONSTRUCTOR_ID: u32 = 0xbe7e_8ef1;
 pub const RES_PQ_CONSTRUCTOR_ID: u32 = 0x0516_2463;
@@ -188,6 +191,32 @@ impl<'a> ResPq<'a> {
         self.pq
     }
 
+    /// Decodes the unsigned big-endian `pq` byte string as a 64-bit integer.
+    /// TL `pq`, `p`, and `q` are big-endian byte strings; the nonces and TL
+    /// integer fields remain little-endian.
+    pub fn pq_u64(&self) -> u64 {
+        let mut bytes = [0_u8; PQ_BYTES];
+        bytes.copy_from_slice(self.pq);
+        u64::from_be_bytes(bytes)
+    }
+
+    /// Factors this response's `pq` with the deterministic default seed
+    /// schedule. The result is validated for distinct prime factors, `p < q`,
+    /// and the exact original product; no RSA/DH operation is performed.
+    pub fn factor_pq(&self, limits: FactorizationLimits) -> Result<PqFactors, PqError> {
+        crate::pq::factor_pq(self.pq_u64(), limits)
+    }
+
+    /// Factors this response's `pq` with a caller-supplied initial seed. The
+    /// seed is reproducibility input, not a claim of CSPRNG quality.
+    pub fn factor_pq_with_seed(
+        &self,
+        seed: u64,
+        limits: FactorizationLimits,
+    ) -> Result<PqFactors, PqError> {
+        crate::pq::factor_pq_with_seed(self.pq_u64(), seed, limits)
+    }
+
     pub fn matches_request_nonce(&self, nonce: &[u8; 16]) -> bool {
         self.nonce == *nonce
     }
@@ -318,6 +347,9 @@ mod tests {
         16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
     ];
     const PQ: [u8; PQ_BYTES] = [0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef];
+    const OFFICIAL_PQ: u64 = 0x17ed_4894_1a08_f981;
+    const OFFICIAL_P: u64 = 0x494c_553b;
+    const OFFICIAL_Q: u64 = 0x5391_1073;
     const UNKNOWN_FINGERPRINT: i64 = 0x1122_3344_5566_7788;
 
     fn res_pq_bytes(pq: &[u8], fingerprints: &[i64]) -> Vec<u8> {
@@ -341,6 +373,17 @@ mod tests {
             encoded.as_slice(),
             include_bytes!("../tests/fixtures/req-pq-multi.bin").as_slice()
         );
+    }
+
+    #[test]
+    fn pq_bytes_are_big_endian_and_factor_the_official_vector() {
+        let decoded =
+            decode_res_pq(include_bytes!("../tests/fixtures/res-pq-official.bin")).unwrap();
+        assert_eq!(decoded.pq_u64(), OFFICIAL_PQ);
+        let factors = decoded.factor_pq(FactorizationLimits::default()).unwrap();
+        assert_eq!(factors.p(), OFFICIAL_P);
+        assert_eq!(factors.q(), OFFICIAL_Q);
+        assert_eq!(factors.product(), OFFICIAL_PQ);
     }
 
     #[test]

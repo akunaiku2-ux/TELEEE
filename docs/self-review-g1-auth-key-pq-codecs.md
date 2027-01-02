@@ -82,9 +82,9 @@ Android cross-builds remain GitHub Actions gates and have not been run locally.
 - Nonce correlation is not inferred from successful decoding. The caller must check
   `matches_request_nonce` and the handshake state before using `pq` or selecting a
   key for an outgoing request.
-- The module does not implement Pollard-rho, `p < q`, `p*q`, RSA_PAD, DH, safe-prime
-  checks, PFS/SRP, retry/timeout state, or live network behavior. No such completion
-  claim is made.
+- Factorization is delegated to the separate `pq` module documented in ADR-0039;
+  RSA_PAD, DH, safe-prime checks, PFS/SRP, retry/timeout state, and live network
+  behavior remain outside this codec module. No such completion claim is made.
 
 ## BAB 28.18.5 — hygiene and process
 
@@ -105,7 +105,9 @@ Android cross-builds remain GitHub Actions gates and have not been run locally.
   heads are not inherited. Any live Test DC requires `STG_TEST_DC_ONLY=1` plus
   separate explicit approval.
 
-Remaining gates: Pollard-rho/Brent factorization and factor validation, RSA_PAD and
-RSA key parsing, DH/safe-prime validation, complete handshake state and nonce/time
-checks, PFS/SRP, durable session state, socket/DC/DNS integration, Lab/probe/core/FFI
+Addendum: ADR-0039 and BAB 28.19 subsequently complete the bounded Pollard-rho/Brent
+factorization and factor-validation gate, including big-endian decoding and
+independent official/large vectors. The remaining gates are RSA_PAD and RSA key
+parsing, DH/safe-prime validation, complete handshake state and nonce/time checks,
+PFS/SRP, durable session state, socket/DC/DNS integration, Lab/probe/core/FFI
 integration, and independently approved live/device/release verification.

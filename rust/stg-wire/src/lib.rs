@@ -22,6 +22,7 @@ pub mod mtproto;
 pub mod mtproxy;
 pub mod nested;
 pub mod obfuscated2;
+pub mod pq;
 pub mod reconcile;
 pub mod record;
 pub mod request;
