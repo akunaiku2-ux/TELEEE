@@ -55,10 +55,13 @@ internal object AuthReducer {
             busy = false,
         )
 
-    fun qrTick(state: AuthUi): AuthUi =
-        if (state.qrCountdownSeconds > 0) {
+    fun qrTick(state: AuthUi): AuthUi = when {
+        state.qrCountdownSeconds > 0 ->
             state.copy(qrCountdownSeconds = state.qrCountdownSeconds - 1)
-        } else {
-            state.copy(qrChallenge = null)
-        }
+        // Renewal in flight (G1.3): keep the expiring code on screen
+        // instead of flickering through the placeholder while the
+        // replacement token is being fetched.
+        state.busy -> state
+        else -> state.copy(qrChallenge = null)
+    }
 }

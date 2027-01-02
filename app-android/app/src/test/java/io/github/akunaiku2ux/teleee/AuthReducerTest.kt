@@ -111,6 +111,18 @@ class AuthReducerTest {
     }
 
     @Test
+    fun qrTick_holdsChallengeAtZeroWhileBusy() {
+        // G1.3: while a token renewal is in flight (busy), ticks at zero
+        // must not clear the on-screen code — the replacement swaps in
+        // via qrStarted instead of flickering through the placeholder.
+        val qr = QrChallenge("tg://qr", 30)
+        val state = AuthUi(qrChallenge = qr, qrCountdownSeconds = 0, busy = true)
+        assertEquals(qr, AuthReducer.qrTick(state).qrChallenge)
+        // Once idle again, the next tick clears as before.
+        assertNull(AuthReducer.qrTick(state.copy(busy = false)).qrChallenge)
+    }
+
+    @Test
     fun qrTick_decrementsThenClearsChallengeAtZero() {
         val qr = QrChallenge("tg://qr", 30)
         var state = AuthUi(qrChallenge = qr, qrCountdownSeconds = 1)
