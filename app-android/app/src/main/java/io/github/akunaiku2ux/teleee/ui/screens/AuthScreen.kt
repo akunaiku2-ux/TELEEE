@@ -76,10 +76,25 @@ fun AuthScreen(
     LaunchedEffect(Unit) { vm.resetAuth() }
     LaunchedEffect(auth.qrChallenge) {
         if (auth.qrChallenge != null) {
+            // Auto-refresh once per expiry (G1.3, ADR 0144): at zero the
+            // token renews in place instead of dropping to the placeholder.
+            // Success replaces the challenge (restarting this effect via
+            // its key); failure stops the loop with the error shown and
+            // the manual refresh button in charge — never a retry hammer.
+            var autoRefreshed = false
             while (true) {
                 delay(1_000)
                 vm.tickQrCountdown()
-                if (vm.auth.value.qrCountdownSeconds <= 0) break
+                val state = vm.auth.value
+                if (state.qrChallenge == null) break
+                if (state.qrCountdownSeconds > 0) {
+                    autoRefreshed = false
+                } else if (!state.busy && !autoRefreshed) {
+                    autoRefreshed = true
+                    vm.refreshQrToken()
+                } else if (autoRefreshed && !state.busy) {
+                    break
+                }
             }
         }
     }
