@@ -20,6 +20,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -62,6 +63,7 @@ fun ChatsScreen(
     onOpenDialog: (String) -> Unit,
 ) {
     val dialogs by vm.dialogs.collectAsState()
+    val refreshing by vm.refreshing.collectAsState()
     val prefs by vm.prefsUi.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(ChatFilter.ALL.name) }
@@ -100,10 +102,14 @@ fun ChatsScreen(
             }
         },
     ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = refreshing && dialogs is UiState.Populated,
+            onRefresh = { vm.loadDialogs() },
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .padding(horizontal = 16.dp),
         ) {
             OutlinedTextField(
@@ -155,6 +161,7 @@ fun ChatsScreen(
                 }
                 is UiState.Failed -> ErrorState(error = state.error, onRetry = { vm.loadDialogs() })
             }
+        }
         }
     }
 }
