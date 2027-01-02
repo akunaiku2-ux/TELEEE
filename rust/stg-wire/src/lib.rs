@@ -18,6 +18,7 @@ pub mod dh;
 pub mod dispatch;
 pub mod faketls;
 pub mod faketls_transport;
+pub mod handshake;
 pub mod message_id;
 pub mod mtproto;
 pub mod mtproxy;

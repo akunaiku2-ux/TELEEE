@@ -115,12 +115,15 @@ locally.
 - Rust tests were added for fixture hashes, both DH directions, leading-zero
   serialization, auth-key metadata, all nonce-hash tags, invalid tags, leading-
   zero nonce KDFs, salt, redaction, small-modulus schedule equivalence, and
-  fail-closed cases. Their native execution is pending exact-head CI.
-- Commit staging will be explicit and limited to the CORE/docs/fixture paths
-  listed above; protected UI/docs entries will not be staged or committed.
-- Exact-head core/FFI/APK CI must be reviewed before merge. Results from earlier
-  heads are not inherited. Any live Test DC requires `STG_TEST_DC_ONLY=1` plus
-  separate explicit approval.
+  fail-closed cases. Exact-source-head CI passed: core `53310815935`, FFI
+  `53310815838`, and APK `53310815904`.
+- PR #104 merged at `e906f2aebb735bbfdf3a5e4a4a768296b4c4b4cd`. Post-merge core
+  `53313600970`, FFI `53313600990`, and APK `53313600933` all passed. Results from
+  earlier heads are not inherited by later increments.
+- Commit staging was explicit and limited to the CORE/docs/fixture paths listed
+  above; protected UI/docs entries were not staged or committed. The seven local
+  protected differences remain unstaged after reconciliation.
+- Any live Test DC requires `STG_TEST_DC_ONLY=1` plus separate explicit approval.
 
 Remaining gates: `server_DH_params_ok` and complete handshake state,
 `set_client_DH_params`/retry/fail handling, PFS/SRP, durable cache/session

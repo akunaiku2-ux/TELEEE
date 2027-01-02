@@ -555,6 +555,31 @@ fn ige_encrypt(material: &IgeMaterial, input: &[u8], output: &mut [u8]) -> Resul
     Ok(())
 }
 
+/// Internal handshake wrapper around the same AES-256-IGE primitive used by
+/// encrypted records. The key and IV are copied into a zeroizing material
+/// owner; no socket, random source, or record authentication is implied.
+pub(crate) fn ige_encrypt_exchange(
+    key: &[u8; 32],
+    iv: &[u8; 32],
+    input: &[u8],
+    output: &mut [u8],
+) -> Result<(), RecordError> {
+    let material = IgeMaterial { key: *key, iv: *iv };
+    ige_encrypt(&material, input, output)
+}
+
+/// Internal handshake decryption wrapper. Authentication of the resulting
+/// `data_with_hash` is performed by the handshake codec, not by this function.
+pub(crate) fn ige_decrypt_exchange(
+    key: &[u8; 32],
+    iv: &[u8; 32],
+    input: &[u8],
+    output: &mut [u8],
+) -> Result<(), RecordError> {
+    let material = IgeMaterial { key: *key, iv: *iv };
+    ige_decrypt(&material, input, output)
+}
+
 /// Decrypts whole blocks with AES-256-IGE. Authentication of the resulting
 /// plaintext is deliberately performed by `decrypt_record`, not here.
 fn ige_decrypt(material: &IgeMaterial, input: &[u8], output: &mut [u8]) -> Result<(), RecordError> {
