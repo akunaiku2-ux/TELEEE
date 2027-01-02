@@ -20,6 +20,8 @@ data class EngineSnapshot(
     val dcId: Int? = null,
     /** Server-clock skew in ms (SNTP vs server, BAB 8.4); null = unreported. */
     val clockSkewMs: Long? = null,
+    /** Connection substate (BAB 8.4, G1.13 / ADR 0160); defaults honest. */
+    val connectionSubstate: ConnectionSubstateUi = ConnectionSubstateUi.NOT_CONNECTED,
 )
 
 /**
@@ -37,6 +39,21 @@ class EngineStateStore {
 
     fun setVersion(version: VersionUi) {
         _snapshot.update { it.copy(version = version) }
+    }
+
+    /**
+     * Applies a full Lab connection snapshot atomically (G1.13):
+     * dc/skew/substate move together so the header never shows a
+     * half-old, half-new combination.
+     */
+    fun setConnectionStatus(status: ConnectionStatusUi) {
+        _snapshot.update {
+            it.copy(
+                dcId = status.dcId,
+                clockSkewMs = status.clockSkewMs,
+                connectionSubstate = status.substate,
+            )
+        }
     }
 
     fun setSelfCheck(report: SelfCheckUi) {

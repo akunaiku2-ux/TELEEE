@@ -64,6 +64,14 @@ interface SovereignGateway {
     suspend fun engineState(): GatewayResult<EngineUiState>
     suspend fun versionInfo(): GatewayResult<VersionUi>
 
+    /**
+     * Lab connection snapshot (G1.13, ADR 0160). Default keeps every
+     * non-production implementation honest: unreported until the real
+     * FFI op backs it.
+     */
+    suspend fun connectionStatus(): GatewayResult<ConnectionStatusUi> =
+        GatewayResult.Failure(UiError.NotImplemented("connection_status", "G1"))
+
     /** Blocking engine diagnostic; implementations must not call it on Main. */
     suspend fun selfCheck(): GatewayResult<SelfCheckUi>
 
@@ -106,6 +114,23 @@ data class VersionUi(
 )
 
 data class SelfCheckUi(val storage: Boolean, val pqc: Boolean, val tls: Boolean)
+
+/**
+ * Connection substate for the Lab header (BAB 8.4, G1.13): mirrors the
+ * engine's FfiConnectionSubstate (ADR 0160 CORE contract).
+ */
+enum class ConnectionSubstateUi { NOT_CONNECTED, HANDSHAKING, INITIALIZING, READY }
+
+/**
+ * Lab connection snapshot (ADR 0160): null dc/skew means "unreported
+ * by the engine" — the UI shows that honestly, never a guessed DC,
+ * a zero skew, or a fake Ready.
+ */
+data class ConnectionStatusUi(
+    val dcId: Int?,
+    val clockSkewMs: Long?,
+    val substate: ConnectionSubstateUi,
+)
 
 data class DialogUi(
     val id: String,

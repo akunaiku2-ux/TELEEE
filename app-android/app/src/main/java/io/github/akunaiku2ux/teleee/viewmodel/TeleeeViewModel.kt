@@ -212,7 +212,7 @@ class TeleeeViewModel(
         lines += "engine=${version?.coreVersion ?: "?"} tl=${version?.tlLayer ?: "?"} target=${version?.androidTarget ?: "?"} state=${snap.state.name.lowercase()}"
         lines += "self_check: storage=${report?.storage} pqc=${report?.pqc} tls=${report?.tls}"
         lines += "master_key_wrapped=${snap.masterKeyReady}"
-        lines += "dc=${snap.dcId ?: "?"} clock_skew_ms=${snap.clockSkewMs ?: "?"}"
+        lines += "dc=${snap.dcId ?: "?"} clock_skew_ms=${snap.clockSkewMs ?: "?"} substate=${snap.connectionSubstate.name}"
         lines += "recent:"
         _labLog.value.take(10).forEach { lines += "- ${it.text}" }
         return lines.joinToString("\n")
@@ -442,6 +442,13 @@ class TeleeeViewModel(
                 onFailure = { UiState.Failed(it) },
             )
             _refreshing.value = false
+        }
+    }
+
+    /** Refreshes the Lab connection snapshot (G1.13, ADR 0160/0156). */
+    fun refreshConnectionStatus() {
+        viewModelScope.launch {
+            gateway.connectionStatus().onSuccess { store.setConnectionStatus(it) }
         }
     }
 

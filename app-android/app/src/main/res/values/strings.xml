@@ -27,6 +27,10 @@
     <string name="status_read_only">READ-ONLY</string>
     <string name="status_offline">OFFLINE</string>
     <string name="status_ready">Ready</string>
+    <string name="status_not_connected">Not connected</string>
+    <string name="status_handshaking">Handshaking</string>
+    <string name="status_initializing">Initializing</string>
+    <string name="lab_connection_substate">Connection: %1$s</string>
     <string name="status_new">New</string>
     <string name="status_stopped">Stopped</string>
 
