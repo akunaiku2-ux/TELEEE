@@ -8,7 +8,7 @@ test run, live handshake, physical-device result, release, or G1 completion clai
 - Production changes are limited to `rust/stg-wire/src/handshake.rs`, the new
   generator-public helper in `dh.rs`, internal AES wrappers in `record.rs`, and
   the `handshake` export in `lib.rs`.
-- `docs/adr/0149-dh-handshake-codecs-state.md`, this BAB 28.22 review, and
+- `docs/adr/0151-dh-handshake-codecs-state.md`, this BAB 28.22 review, and
   `docs/core-progress.md` record the decision and boundaries.
 - Protected UI/docs entries are not staged or committed with this increment.
   No `app-android/**`, dependency, lockfile, schema, workflow, FFI/UDL, socket,
