@@ -123,3 +123,8 @@ Remaining gates: RSA_PAD and RSA key parsing, DH/safe-prime validation, complete
 handshake state and nonce/time checks, PFS/SRP, durable session state,
 socket/DC/DNS integration, Lab/probe/core/FFI integration, and independently
 approved live/device/release verification.
+
+Addendum: ADR-0040 and BAB 28.20 subsequently cover the separate RSA_PAD and
+pinned public-key gate. RSA private-key operations, DH/safe-prime validation,
+PFS/SRP, complete handshake/transport integration, and live/device/release
+verification remain open.

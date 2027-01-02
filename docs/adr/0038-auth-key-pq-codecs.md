@@ -89,3 +89,8 @@ Addendum: ADR-0039 and BAB 28.19 subsequently implement bounded Pollard-rho/Bren
 factorization, big-endian `pq_u64`, distinct-prime/`p < q`/exact-product validation,
 and deterministic fallback tests in `stg-wire::pq`. RSA_PAD and the later DH/PFS/SRP,
 handshake-integration, live, device, and release gates remain open.
+
+Addendum: ADR-0040 and BAB 28.20 subsequently add strict pinned PKCS#1 public-key
+parsing, MTProto fingerprint verification, and bounded Telegram RSA_PAD in
+`stg-wire::rsa_pad`. DH/safe-prime, PFS/SRP, complete handshake/transport
+integration, and live/device/release gates remain open.

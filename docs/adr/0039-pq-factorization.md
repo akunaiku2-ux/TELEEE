@@ -99,3 +99,7 @@ live/device/release verification. Exact-head `ci-core`, `ci-android-ffi`, and
 `ci-android-apk` results must be recorded before merge; results from another
 head are not inherited. Live Test DC still requires `STG_TEST_DC_ONLY=1` plus
 separate explicit approval.
+
+Addendum: ADR-0040 and BAB 28.20 subsequently implement the separate bounded
+RSA_PAD and pinned public-key gate. This factorization module still performs no
+RSA, DH, socket, RNG, or live operation.

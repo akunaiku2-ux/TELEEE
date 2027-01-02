@@ -878,3 +878,47 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   safe-prime, PFS/SRP, integrasi handshake/transport, dan gerbang live/device/release
   tetap terbuka. Live Test DC memerlukan `STG_TEST_DC_ONLY=1` plus separate explicit
   approval.
+
+## G1 bounded RSA_PAD and pinned RSA public-key handling — source checkpoint
+
+- Increment Sans-I/O menambahkan `rust/stg-wire/src/rsa_pad.rs` dan export-nya.
+  Parser menerima tepat satu PKCS#1 `RSA PUBLIC KEY` PEM/DER yang kanonik,
+  menolak bentuk indefinite, non-minimal, negatif, trailing, oversized, PKIX,
+  atau private-key label tanpa menebak. Kunci Telegram divalidasi sebagai modulus
+  ganjil 2048-bit dengan exponent 65537; `PinnedRsaKey::parse_pinned` juga
+  mencocokkan fingerprint hasil parse dengan fingerprint yang dipilih dari
+  `resPQ`.
+- Fingerprint dihitung sebagai SHA-1 atas `TL(n:string) || TL(e:string)` dengan
+  nilai big-endian minimal. Field TL panjang memakai `0xfe` plus panjang
+  **3 byte little-endian**, lalu padding nol sampai kelipatan 4; delapan byte
+  digest 12..20 dibaca sebagai signed little-endian `i64`. Hasil produksi/Test
+  dicocokkan dengan `schemas/PROVENANCE.md`.
+- `rsa_pad` mengikuti BAB 8.2 persis: inner data maksimal 144 byte, padding
+  acak sampai 192 byte lalu dibalik, `temp_key` acak 32 byte per percobaan,
+  SHA-256 atas `temp_key || data_with_padding`, AES-256-IGE ber-IV nol atas
+  224 byte, XOR `temp_key` dengan SHA-256 ciphertext, candidate
+  `adjusted_key || aes_encrypted` 256 byte, retry bila candidate
+  `>= modulus`, dan eksponensiasi modular publik tepat 256 byte big-endian.
+  Padding awal dibuat sekali; retry hanya mengganti temp key dan langkah
+  berikutnya. Batas lokal 64 percobaan adalah anti-DoS, bukan konstanta server.
+  Semua random input berasal dari `record::RandomSource` yang diinjeksikan.
+- Aritmetika memakai 32 limb `u64` little-endian (2048 bit), modular
+  multiplication fixed-loop, dan 32 ronde untuk exponent publik `u32`; tidak
+  ada dependensi big-integer baru atau perubahan lockfile. Ini bukan klaim
+  constant-time untuk eksponen rahasia DH. Buffer sementara, key, ciphertext,
+  dan nilai aritmetika meredact/zeroize sesuai batasnya.
+- Fixture independen `rsa-pad-zero.bin` (256 byte, SHA-256
+  `e7f8903bc62da5a0fd544abd09f2ea52a8af7034d30ae3151c1329a451671321`) berasal
+  dari vektor gotd `TestRSAPad` dengan 144 byte `a`, production key, dan
+  `ZeroRand`. Model Python/OpenSSL mereproduksi ciphertext dan skenario retry;
+  model fixed-limb independen memeriksa addition, multiplication, small pow,
+  dan full 2048-bit pow terhadap Python bigint.
+- ADR-0040 dan BAB 28.20 ditulis sebelum CI. Tes mencakup SHA-1 standar,
+  fingerprint kedua profil, malformed PEM/DER, policy kunci, golden vector,
+  retry, retry exhaustion, random failure, input oversized, aritmetika, dan
+  redaction. Tidak ada build native lokal, live Test DC, perangkat fisik,
+  release, merge baru, overall G1 completion, atau `core-wave1-ready` claim
+  pada checkpoint ini. Exact-head CI dicatat pada PR/Status Board. `req_DH_params`,
+  DH/safe-prime, PFS/SRP, integrasi handshake/transport, dan gerbang
+  live/device/release tetap terbuka. Live Test DC memerlukan
+  `STG_TEST_DC_ONLY=1` plus separate explicit approval.

@@ -111,3 +111,8 @@ independent official/large vectors. The remaining gates are RSA_PAD and RSA key
 parsing, DH/safe-prime validation, complete handshake state and nonce/time checks,
 PFS/SRP, durable session state, socket/DC/DNS integration, Lab/probe/core/FFI
 integration, and independently approved live/device/release verification.
+
+Addendum: ADR-0040 and BAB 28.20 subsequently cover pinned public-key parsing,
+fingerprint verification, and exact bounded RSA_PAD. DH/safe-prime, PFS/SRP,
+complete handshake/transport integration, and live/device/release gates remain
+open.
