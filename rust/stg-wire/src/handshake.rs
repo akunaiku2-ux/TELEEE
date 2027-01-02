@@ -864,9 +864,9 @@ pub enum DhHandshakeOutcome {
     Retry { retry_id: i64 },
 }
 
-/// Owned Sans-I/O handshake state. Nonces and the current secret exponent are
-/// zeroized on drop; no operation opens a socket or generates randomness
-/// implicitly.
+/// Owned Sans-I/O handshake state. Nonces and current/previous secret exponents
+/// are zeroized on drop or replacement; no operation opens a socket or generates
+/// randomness implicitly.
 pub struct DhHandshake {
     nonce: [u8; NONCE_BYTES],
     server_nonce: [u8; SERVER_NONCE_BYTES],
@@ -1057,7 +1057,10 @@ impl DhHandshake {
         random: &mut R,
     ) -> Result<Vec<u8>, HandshakeError> {
         let params = self.params.as_ref().ok_or(HandshakeError::InvalidState)?;
-        let exponent = sample_secret_exponent(random)?;
+        let exponent = {
+            let previous = self.attempt.as_ref().map(|attempt| &attempt.exponent);
+            sample_secret_exponent(random, previous)?
+        };
         let g_b = params.derive_generator_public(&exponent)?;
         let mut g_a = [0_u8; DH_MODULUS_BYTES];
         g_a.copy_from_slice(&self.g_a);
@@ -1129,7 +1132,8 @@ impl DhHandshake {
                     .retries
                     .checked_add(1)
                     .ok_or(HandshakeError::RetryLimitExceeded)?;
-                self.attempt = None;
+                // Retain the previous exponent until the next explicit prepare
+                // call so a repeated candidate can be rejected and zeroized.
                 self.state = HandshakeState::ReadyForClientParams;
                 Ok(DhHandshakeOutcome::Retry { retry_id })
             }
@@ -1172,6 +1176,7 @@ impl fmt::Debug for DhHandshake {
 
 fn sample_secret_exponent<R: RandomSource + ?Sized>(
     random: &mut R,
+    previous: Option<&[u8; DH_MODULUS_BYTES]>,
 ) -> Result<[u8; DH_MODULUS_BYTES], HandshakeError> {
     for _ in 0..MAX_EXPONENT_ATTEMPTS {
         let mut candidate = [0_u8; DH_MODULUS_BYTES];
@@ -1183,7 +1188,9 @@ fn sample_secret_exponent<R: RandomSource + ?Sized>(
             || candidate[..DH_MODULUS_BYTES - 1]
                 .iter()
                 .any(|byte| *byte != 0);
-        if greater_than_one {
+        let repeated =
+            previous.is_some_and(|previous| bool::from(candidate[..].ct_eq(&previous[..])));
+        if greater_than_one && !repeated {
             return Ok(candidate);
         }
         candidate.zeroize();
@@ -1550,6 +1557,9 @@ mod tests {
         let retry_id = i64::from_le_bytes(fixture.first_aux);
         let second_inner = client_inner(retry_id, &fixture.second_g_b);
         let mut random = request_random(&fixture.second_exponent, second_inner.len());
+        // The first candidate repeats the previous attempt. The sampler must
+        // reject it and consume the next chunk (the intended second exponent).
+        random.chunks.push_front(fixture.first_exponent.to_vec());
         let second_request = handshake.prepare_client_params(&mut random)?;
         let decoded = decrypt_client_dh_params(&second_request, &NEW_NONCE, &SERVER_NONCE, &NONCE)?;
         assert_eq!(decoded.retry_id(), retry_id);
@@ -1609,21 +1619,29 @@ mod tests {
         assert_eq!(limited.state(), HandshakeState::Failed);
 
         let rendered = format!("{handshake:?}");
-        assert!(rendered.contains("REDACTED"));
+        assert!(rendered.contains("<redacted>"));
         Ok(())
     }
 
     #[test]
     fn random_source_is_explicit_and_bounded() {
         assert!(matches!(
-            sample_secret_exponent(&mut FailingRandom),
+            sample_secret_exponent(&mut FailingRandom, None),
             Err(HandshakeError::RandomSourceFailed)
         ));
         let chunks = (0..MAX_EXPONENT_ATTEMPTS)
             .map(|_| vec![0_u8; DH_MODULUS_BYTES])
             .collect();
         assert!(matches!(
-            sample_secret_exponent(&mut ScriptedRandom::new(chunks)),
+            sample_secret_exponent(&mut ScriptedRandom::new(chunks), None),
+            Err(HandshakeError::InvalidSecretExponent)
+        ));
+        let previous = [7_u8; DH_MODULUS_BYTES];
+        let chunks = (0..MAX_EXPONENT_ATTEMPTS)
+            .map(|_| previous.to_vec())
+            .collect();
+        assert!(matches!(
+            sample_secret_exponent(&mut ScriptedRandom::new(chunks), Some(&previous)),
             Err(HandshakeError::InvalidSecretExponent)
         ));
     }
