@@ -38,6 +38,7 @@ import io.github.akunaiku2ux.teleee.ui.screens.AccountsScreen
 import io.github.akunaiku2ux.teleee.ui.screens.AppearanceScreen
 import io.github.akunaiku2ux.teleee.ui.screens.AuthScreen
 import io.github.akunaiku2ux.teleee.ui.screens.ChatDetailScreen
+import io.github.akunaiku2ux.teleee.ui.screens.JobDetailScreen
 import io.github.akunaiku2ux.teleee.ui.screens.ChatsScreen
 import io.github.akunaiku2ux.teleee.ui.screens.DriveScreen
 import io.github.akunaiku2ux.teleee.ui.screens.DriveSystemScreen
@@ -62,6 +63,7 @@ object Routes {
     const val DRIVE = "drive"
     const val GALLERY = "gallery"
     const val TRANSFERS = "transfers"
+    const val JOB_DETAIL = "job_detail/{jobId}"
     const val SETTINGS = "settings"
     const val SETTINGS_APPEARANCE = "settings/appearance"
     const val SETTINGS_STORAGE = "settings/storage"
@@ -95,6 +97,10 @@ internal fun isTabRoute(route: String?): Boolean =
 /** Encoded detail route for one dialog id (G1.6, ADR 0148). */
 internal fun chatDetailRoute(dialogId: String): String =
     "chat_detail/" + android.net.Uri.encode(dialogId)
+
+/** Encoded detail route for one job id (G1.9, ADR 0152). */
+internal fun jobDetailRoute(jobId: String): String =
+    "job_detail/" + android.net.Uri.encode(jobId)
 
 @Composable
 fun TeleeeRoot(vm: TeleeeViewModel) {
@@ -210,7 +216,19 @@ fun TeleeeRoot(vm: TeleeeViewModel) {
                     )
                 }
                 composable(Routes.GALLERY) { GalleryScreen(vm = vm) }
-                composable(Routes.TRANSFERS) { TransfersScreen(vm = vm) }
+                composable(Routes.TRANSFERS) {
+                    TransfersScreen(
+                        vm = vm,
+                        onOpenJob = { id -> navController.navigate(jobDetailRoute(id)) },
+                    )
+                }
+                composable(Routes.JOB_DETAIL) { entry ->
+                    JobDetailScreen(
+                        vm = vm,
+                        jobId = entry.arguments?.getString("jobId") ?: "",
+                        onBack = { navController.popBackStack() },
+                    )
+                }
                 composable(Routes.SETTINGS) {
                     SettingsScreen(
                         vm = vm,

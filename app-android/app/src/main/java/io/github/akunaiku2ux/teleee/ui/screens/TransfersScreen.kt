@@ -1,5 +1,6 @@
 package io.github.akunaiku2ux.teleee.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,6 +45,7 @@ import io.github.akunaiku2ux.teleee.ui.components.ErrorState
 import io.github.akunaiku2ux.teleee.ui.components.LoadingState
 import io.github.akunaiku2ux.teleee.ui.components.errorMessage
 import io.github.akunaiku2ux.teleee.viewmodel.TeleeeViewModel
+import kotlin.math.roundToInt
 
 private enum class TransferFilter { ALL, UPLOADS, DOWNLOADS, HTTP, TORRENTS }
 
@@ -54,7 +56,7 @@ private enum class TransferFilter { ALL, UPLOADS, DOWNLOADS, HTTP, TORRENTS }
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TransfersScreen(vm: TeleeeViewModel) {
+fun TransfersScreen(vm: TeleeeViewModel, onOpenJob: (String) -> Unit) {
     val jobs by vm.jobs.collectAsState()
     val prefs by vm.prefsUi.collectAsState()
     var filter by rememberSaveable { mutableStateOf(TransferFilter.ALL.name) }
@@ -90,27 +92,40 @@ fun TransfersScreen(vm: TeleeeViewModel) {
                     onClick = { filter = TransferFilter.ALL.name },
                     label = { Text(stringResource(R.string.transfers_filter_all)) },
                 )
+                // Category chips are disabled until the contract carries a
+                // job kind/direction (G1.9, ADR 0152) — selecting them
+                // today could only pretend to filter.
                 FilterChip(
+                    enabled = false,
                     selected = activeFilter == TransferFilter.UPLOADS,
                     onClick = { filter = TransferFilter.UPLOADS.name },
                     label = { Text(stringResource(R.string.transfers_filter_uploads)) },
                 )
                 FilterChip(
+                    enabled = false,
                     selected = activeFilter == TransferFilter.DOWNLOADS,
                     onClick = { filter = TransferFilter.DOWNLOADS.name },
                     label = { Text(stringResource(R.string.transfers_filter_downloads)) },
                 )
                 FilterChip(
+                    enabled = false,
                     selected = activeFilter == TransferFilter.HTTP,
                     onClick = { filter = TransferFilter.HTTP.name },
                     label = { Text(stringResource(R.string.transfers_filter_http)) },
                 )
                 FilterChip(
+                    enabled = false,
                     selected = activeFilter == TransferFilter.TORRENTS,
                     onClick = { filter = TransferFilter.TORRENTS.name },
                     label = { Text(stringResource(R.string.transfers_filter_torrents)) },
                 )
             }
+            Text(
+                stringResource(R.string.transfers_filter_caption),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
             when (val state = jobs) {
                 UiState.Loading -> LoadingState()
                 UiState.Empty -> EmptyState(
@@ -124,7 +139,7 @@ fun TransfersScreen(vm: TeleeeViewModel) {
                 )
                 is UiState.Populated -> LazyColumn(Modifier.fillMaxSize()) {
                     items(state.value, key = { it.id }) { job ->
-                        JobRow(job)
+                        JobRow(job, onClick = { onOpenJob(job.id) })
                     }
                 }
                 is UiState.Failed -> ErrorState(error = state.error, onRetry = { vm.loadJobs() })
@@ -141,10 +156,11 @@ fun TransfersScreen(vm: TeleeeViewModel) {
 }
 
 @Composable
-private fun JobRow(job: JobUi) {
+private fun JobRow(job: JobUi, onClick: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
             .padding(vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -224,3 +240,15 @@ private fun AddDownloadSheet(
         }
     }
 }
+
+/**
+ * Resolves one job by id for the transfer detail screen (G1.9,
+ * ADR 0152): first exact match wins; null when the engine's current
+ * jobs list does not carry the id.
+ */
+internal fun findJobById(jobs: List<JobUi>, id: String): JobUi? =
+    jobs.firstOrNull { it.id == id }
+
+/** Display percent for a 0..1 progress fraction (clamped). */
+internal fun percentOf(progress: Float): Int =
+    (progress.coerceIn(0f, 1f) * 100).roundToInt()

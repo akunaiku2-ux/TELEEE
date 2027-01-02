@@ -163,6 +163,14 @@
     <string name="gallery_empty_body">Media tampil setelah katalog Drive tersambung (Gelombang G2). Thumbnail tidak pernah diambil dengan mengunduh file utuh.</string>
 
     <string name="transfers_title">Transfer</string>
+    <string name="transfers_filter_caption">Filter kategori hadir bersama permukaan job G2.</string>
+    <string name="job_detail_title">Transfer</string>
+    <string name="job_detail_id">ID job: %1$s</string>
+    <string name="job_detail_status">Status: %1$s</string>
+    <string name="job_detail_progress">Kemajuan: %1$d%%</string>
+    <string name="job_detail_controls_note">Kontrol jeda, lanjutkan, dan batalkan akan muncul di sini begitu engine mengekspos permukaan kontrol job G2. Sampai saat itu, layar ini hanya menampilkan apa yang sudah dilaporkan daftar job.</string>
+    <string name="job_detail_not_found_title">Transfer tidak ditemukan</string>
+    <string name="job_detail_not_found_body">Transfer ini tidak ada dalam daftar job yang dikembalikan engine. Segarkan untuk mencoba lagi.</string>
     <string name="transfers_empty_title">Tidak ada transfer</string>
     <string name="transfers_empty_body">Unggahan dan unduhan akan tampil di sini dengan kontrol jeda dan lanjut (Gelombang G2).</string>
     <string name="transfers_add_download">Tambah unduhan</string>

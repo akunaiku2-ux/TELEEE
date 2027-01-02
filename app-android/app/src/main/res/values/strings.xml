@@ -163,6 +163,14 @@
     <string name="gallery_empty_body">Media appears here once the drive catalog is connected (wave G2). Thumbnails are never fetched by downloading whole files.</string>
 
     <string name="transfers_title">Transfers</string>
+    <string name="transfers_filter_caption">Category filters arrive with the G2 jobs surface.</string>
+    <string name="job_detail_title">Transfer</string>
+    <string name="job_detail_id">Job ID: %1$s</string>
+    <string name="job_detail_status">Status: %1$s</string>
+    <string name="job_detail_progress">Progress: %1$d%%</string>
+    <string name="job_detail_controls_note">Pause, resume, and cancel controls will appear here once the engine exposes the G2 job-control surface. Until then, this screen shows only what the jobs list already reported.</string>
+    <string name="job_detail_not_found_title">Transfer not found</string>
+    <string name="job_detail_not_found_body">This transfer is not in the jobs list returned by the engine. Refresh to try again.</string>
     <string name="transfers_empty_title">No transfers</string>
     <string name="transfers_empty_body">Uploads and downloads will be listed here with pause and resume controls (wave G2).</string>
     <string name="transfers_add_download">Add download</string>
