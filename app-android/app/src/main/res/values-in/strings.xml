@@ -154,6 +154,15 @@
     <string name="drive_open_lab">Buka Protocol Lab</string>
     <string name="drive_wave_note_title">Unggahan tiba di Gelombang G2</string>
     <string name="drive_items_title">Item</string>
+    <string name="drive_item_title">Item</string>
+    <string name="drive_kind_folder">Folder</string>
+    <string name="drive_kind_audio">Audio</string>
+    <string name="drive_kind_document">Dokumen</string>
+    <string name="drive_kind_file">Berkas</string>
+    <string name="drive_item_id">ID item: %1$s</string>
+    <string name="drive_item_note">Membuka atau mengunduh item akan tersedia begitu engine mengekspos permukaan berkas G2. Sampai saat itu, layar ini hanya menampilkan apa yang sudah dilaporkan katalog.</string>
+    <string name="drive_item_not_found_title">Item tidak ditemukan</string>
+    <string name="drive_item_not_found_body">Item ini tidak ada dalam katalog yang dikembalikan engine. Segarkan untuk mencoba lagi.</string>
     <string name="drive_search_hint">Cari item</string>
     <string name="drive_no_match">Tidak ada item yang cocok dengan pencarian Anda</string>
     <string name="drive_wave_note_body">Unggahan, folder, dan berbagi membutuhkan engine drive. Anda sudah dapat memverifikasi engine lokal di Protocol Lab.</string>

@@ -80,6 +80,14 @@ fun filterCatalogItems(items: List<CatalogItemUi>, query: String): List<CatalogI
     if (query.isBlank()) items
     else items.filter { it.name.contains(query, ignoreCase = true) }
 
+/**
+ * Resolves one catalog item by id for the Drive item detail screen
+ * (G1.11, ADR 0154): first exact match wins; null when the scanned
+ * collection does not carry the id.
+ */
+fun findCatalogItemById(items: List<CatalogItemUi>, id: String): CatalogItemUi? =
+    items.firstOrNull { it.id == id }
+
 object DriveSummaryComposer {
     fun compose(collection: CatalogCollection): DriveSummaryUi {
         val files = collection.items.filter { it.kind != CatalogKind.FOLDER }
