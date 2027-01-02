@@ -20,6 +20,7 @@ Saat kontrak ini ditulis, permukaan production yang diekspos hanya:
 | :--- | :--- | :--- |
 | `StgEngine.new()` / `initialize()` / `shutdown()` / `state()` | tersedia | `initialize` lokal; jangan dijadwalkan sebagai login atau network probe |
 | `version_info()` | tersedia | `FfiVersionInfo` berisi `coreVersion`, `pinnedTlLayer`, `androidTarget`, `rustToolchain` |
+| `connection_status()` | tersedia sebagai snapshot | mappingkan `dc_id` → `EngineSnapshot.dcId`, `clock_skew_ms` → `clockSkewMs`, dan enum `substate`; `None` tetap unreported, jangan dijadikan 0/ready |
 | `self_check()` | tersedia, blocking | jalankan di worker/coroutine; report hanya `storage`, `pqc`, `tls`; bukan live Test DC |
 
 Tidak ada production method login, drive, chat, stream, raw FD, listener, atau live

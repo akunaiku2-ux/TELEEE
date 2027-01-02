@@ -311,6 +311,92 @@ pub enum EngineState {
     Stopped,
 }
 
+/// Network connection substate exposed separately from the local engine
+/// lifecycle. `NotConnected` is explicit so callers never mistake local
+/// initialization for a live MTProto connection.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ConnectionSubstate {
+    NotConnected,
+    Handshaking,
+    Initializing,
+    Ready,
+}
+
+impl ConnectionSubstate {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::NotConnected => "not_connected",
+            Self::Handshaking => "handshaking",
+            Self::Initializing => "initializing",
+            Self::Ready => "ready",
+        }
+    }
+}
+
+/// A point-in-time connection snapshot for diagnostics and the Lab header. The
+/// DC is the logical ID (1..=5), never a test/wire offset. Clock skew is
+/// server-minus-SNTP/local-reference milliseconds; a missing value means that
+/// no trusted server-time observation is available.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ConnectionStatus {
+    dc_id: Option<i32>,
+    clock_skew_ms: Option<i64>,
+    substate: ConnectionSubstate,
+}
+
+impl ConnectionStatus {
+    pub const fn unreported() -> Self {
+        Self {
+            dc_id: None,
+            clock_skew_ms: None,
+            substate: ConnectionSubstate::NotConnected,
+        }
+    }
+
+    /// Validates the shape of a snapshot supplied by a transport producer.
+    /// This constructor does not perform I/O or authenticate the producer.
+    pub fn new(
+        dc_id: Option<i32>,
+        clock_skew_ms: Option<i64>,
+        substate: ConnectionSubstate,
+    ) -> Result<Self, CoreError> {
+        if dc_id.is_some_and(|dc_id| !(1..=5).contains(&dc_id)) {
+            return Err(CoreError::InvalidArgument);
+        }
+        if substate == ConnectionSubstate::NotConnected
+            && (dc_id.is_some() || clock_skew_ms.is_some())
+        {
+            return Err(CoreError::InvalidArgument);
+        }
+        if substate == ConnectionSubstate::Ready && dc_id.is_none() {
+            return Err(CoreError::InvalidArgument);
+        }
+        Ok(Self {
+            dc_id,
+            clock_skew_ms,
+            substate,
+        })
+    }
+
+    pub const fn dc_id(&self) -> Option<i32> {
+        self.dc_id
+    }
+
+    pub const fn clock_skew_ms(&self) -> Option<i64> {
+        self.clock_skew_ms
+    }
+
+    pub const fn substate(&self) -> ConnectionSubstate {
+        self.substate
+    }
+}
+
+impl Default for ConnectionStatus {
+    fn default() -> Self {
+        Self::unreported()
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SelfCheckReport {
     pub storage: bool,
@@ -320,12 +406,14 @@ pub struct SelfCheckReport {
 
 pub struct Engine {
     state: EngineState,
+    connection_status: ConnectionStatus,
 }
 
 impl Engine {
     pub const fn new() -> Self {
         Self {
             state: EngineState::New,
+            connection_status: ConnectionStatus::unreported(),
         }
     }
 
@@ -344,10 +432,29 @@ impl Engine {
     /// Idempotent shutdown. It does not delete accounts or cached data.
     pub fn shutdown(&mut self) {
         self.state = EngineState::Stopped;
+        self.connection_status = ConnectionStatus::unreported();
     }
 
     pub const fn state(&self) -> EngineState {
         self.state
+    }
+
+    /// Returns the last connection snapshot without opening a connection.
+    pub const fn connection_status(&self) -> ConnectionStatus {
+        self.connection_status
+    }
+
+    /// Installs a snapshot supplied by a verified transport/session producer.
+    /// The method performs no network operation and does not itself prove that
+    /// the producer observed a live server. A stopped engine can only be
+    /// returned to `NotConnected`; all other snapshots require a live engine.
+    pub fn update_connection_status(&mut self, status: ConnectionStatus) -> Result<(), CoreError> {
+        if status.substate() != ConnectionSubstate::NotConnected && self.state != EngineState::Ready
+        {
+            return Err(CoreError::InvalidState);
+        }
+        self.connection_status = status;
+        Ok(())
     }
 
     /// Typed G1 auth stubs. They do not change engine state, retain input, or
@@ -415,6 +522,49 @@ mod tests {
         engine.shutdown();
         assert_eq!(engine.state(), EngineState::Stopped);
         assert!(matches!(engine.initialize(), Err(CoreError::InvalidState)));
+        Ok(())
+    }
+
+    #[test]
+    fn connection_status_is_explicit_validated_and_cleared() -> Result<(), CoreError> {
+        let mut engine = Engine::new();
+        assert_eq!(engine.connection_status(), ConnectionStatus::unreported());
+        assert_eq!(ConnectionSubstate::NotConnected.as_str(), "not_connected");
+        assert_eq!(ConnectionSubstate::Handshaking.as_str(), "handshaking");
+        assert_eq!(ConnectionSubstate::Initializing.as_str(), "initializing");
+        assert_eq!(ConnectionSubstate::Ready.as_str(), "ready");
+        assert!(matches!(
+            engine.update_connection_status(ConnectionStatus::new(
+                Some(2),
+                None,
+                ConnectionSubstate::Handshaking,
+            )?),
+            Err(CoreError::InvalidState)
+        ));
+        engine.initialize()?;
+        let handshaking =
+            ConnectionStatus::new(Some(2), Some(-1_250), ConnectionSubstate::Handshaking)?;
+        engine.update_connection_status(handshaking)?;
+        assert_eq!(engine.connection_status().dc_id(), Some(2));
+        assert_eq!(engine.connection_status().clock_skew_ms(), Some(-1_250));
+        assert_eq!(
+            engine.connection_status().substate(),
+            ConnectionSubstate::Handshaking
+        );
+        engine.update_connection_status(ConnectionStatus::new(
+            Some(2),
+            Some(-1_250),
+            ConnectionSubstate::Ready,
+        )?)?;
+        assert_eq!(
+            engine.connection_status().substate(),
+            ConnectionSubstate::Ready
+        );
+        engine.shutdown();
+        assert_eq!(engine.connection_status(), ConnectionStatus::unreported());
+        assert!(ConnectionStatus::new(Some(0), None, ConnectionSubstate::Handshaking).is_err());
+        assert!(ConnectionStatus::new(None, None, ConnectionSubstate::Ready).is_err());
+        assert!(ConnectionStatus::new(Some(2), None, ConnectionSubstate::NotConnected).is_err());
         Ok(())
     }
 

@@ -46,10 +46,17 @@ dengan target `Gx` dan tidak boleh dilaporkan sebagai sukses.
 | `shutdown()` | Semua state menjadi `Stopped`; tidak menghapus akun/data | Tidak ada error pada core | Local; non-cancelable; idempotent, termasuk dua kali | `EngineStateChanged` direncanakan, belum dipancarkan; data tetap dimiliki storage |
 | `state()` | Mengembalikan `EngineState::{New, Ready, Stopped}` | Tidak ada error | Local; non-cancelable; aman diulang | Tidak ada event; tidak ada resource |
 | `version_info()` | `VersionInfo { core_version, pinned_tl_layer, android_target, rust_toolchain }` | Tidak ada error | Local; non-cancelable; idempotent | Tidak ada event; record owned di FFI |
+| `connection_status()` | `ConnectionStatus { dc_id, clock_skew_ms, substate }`; awal `NotConnected` dengan field opsional `None` | Snapshot tidak valid: `InvalidArgument`; snapshot non-disconnected pada engine yang bukan `Ready`: `InvalidState` | Local; non-cancelable; snapshot dibaca tanpa membuka socket | Tidak ada event; producer transport/session wajib menyediakan nilai terverifikasi |
 | `self_check()` | Menjalankan diagnostic storage, PQC, TLS; `SelfCheckReport { storage, pqc, tls }` | `InvalidState` jika bukan `Ready`; `Backend`, `Crypto`, atau `Network` sesuai cause | **Blocking**; worker saja; non-cancelable G0; retry manual | `SelfCheckCompleted` direncanakan, belum dipancarkan; temporary storage dihapus pada sukses, dipertahankan untuk diagnosis pada kegagalan |
 
-`initialize()` tidak menyuntikkan master key dan tidak melakukan login. API
-`inject_master_key` serta notifikasi latar depan/jaringan/daya adalah future
+`initialize()` tidak menyuntikkan master key, tidak melakukan login, dan tidak
+mengubah snapshot koneksi dari `NotConnected`. `connection_status()` adalah
+snapshot diagnostik terpisah: `dc_id` adalah logical DC 1..=5, `clock_skew_ms`
+alah server-minus-SNTP/local-reference dalam milidetik atau `None`, dan `substate` adalah
+`NotConnected`, `Handshaking`, `Initializing`, atau `Ready`. Snapshot hanya
+dapat diisi oleh producer transport/session yang terverifikasi; metode ini tidak
+membuka socket atau membuktikan koneksi live. Shutdown membersihkan snapshot.
+API `inject_master_key` serta notifikasi latar depan/jaringan/daya adalah future
 operasi pada bagian 4. `self_check()` tidak menjalankan live Test DC dan tidak
 memeriksa perangkat fisik.
 

@@ -24,6 +24,7 @@ Test DC lainnya belum diekspos.
 | `shutdown()` | `()` → `Result<(), StgError>` | Error internal boundary | Local; non-cancelable; idempotent, termasuk dua kali | `EngineStateChanged` direncanakan, belum dipancarkan; data tidak dihapus |
 | `state()` | `()` → `Result<String, StgError>` dengan nilai `new`, `ready`, `stopped` | Error internal boundary | Local; non-cancelable; aman diulang | Tidak ada event; string owned |
 | `version_info()` | `()` → `FfiVersionInfo` | Tidak ada error domain | Local; non-cancelable; idempotent | Record owned `String`/`u32`; tidak ada event |
+| `connection_status()` | `()` → `Result<FfiConnectionStatus, StgError>` | Error internal boundary / mutex poison | Local; non-cancelable; membaca snapshot tanpa socket | Record `dc_id: Option<i32>`, `clock_skew_ms: Option<i64>`, `substate` berupa enum; `None` berarti unreported |
 | `self_check()` | `()` → `Result<FfiSelfCheckReport, StgError>` | `InvalidState`, `Database`/`Integrity`/`Unsupported` dari storage, `Crypto`, `Network`, `Internal` | **Blocking; worker thread wajib**; non-cancelable G0; retry manual | `SelfCheckCompleted` direncanakan, belum dipancarkan; temporary files dimiliki diagnostic |
 | `start_phone_login(phone_e164)` | `String` → `Result<LoginChallenge, StgError>` | `NotImplemented(G1)` saat stub; error stabil lain setelah implementasi protokol | Worker/coroutine; tidak idempoten; phone tidak disimpan/log | `AuthStateChanged` direncanakan; challenge owned caller |
 | `verify_login_code(challenge, code)` | `(String, String)` → `Result<LoginOutcome, StgError>` | `NotImplemented(G1)` saat stub; `Authentication`, `InvalidArgument`, `RateLimit` setelah implementasi | Worker/coroutine; OTP zeroized; challenge owned caller | `AuthStateChanged` direncanakan; kode tidak disimpan/log |
@@ -32,6 +33,11 @@ Test DC lainnya belum diekspos.
 
 `FfiVersionInfo` berisi `core_version: String`, `pinned_tl_layer: u32`,
 `android_target: String`, dan `rust_toolchain: String`.
+`FfiConnectionStatus` berisi `dc_id: Option<i32>`, `clock_skew_ms: Option<i64>`,
+dan `substate: FfiConnectionSubstate` (`NotConnected`, `Handshaking`,
+`Initializing`, atau `Ready`). Skew memakai tanda server-minus-SNTP/local-reference.
+Nilai `None` tetap `None`; tidak diubah menjadi
+nol atau status ready palsu.
 `FfiSelfCheckReport` hanya berisi boolean `storage`, `pqc`, dan `tls`; tidak ada
 field yang menyiratkan live Test DC atau perangkat fisik telah diverifikasi.
 

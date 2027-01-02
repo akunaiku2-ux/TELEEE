@@ -1023,3 +1023,24 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   perangkat fisik, release, overall G1 completion, dan `core-wave1-ready` tetap
   belum diklaim. Live Test DC memerlukan `STG_TEST_DC_ONLY=1` plus separate
   explicit approval.
+
+
+## G1 Lab connection-status contract — source checkpoint
+
+- Increment berikutnya menambahkan `ConnectionStatus`/`ConnectionSubstate` di
+  `stg-core` dan `StgEngine::connection_status()` di `stg-ffi`. Snapshot awal
+  adalah `NotConnected` dengan `dc_id=None` dan `clock_skew_ms=None`; skew
+  memakai tanda server-minus-SNTP/local-reference, nilai DC hanya logical 1..=5,
+  `Ready` wajib memiliki DC, dan shutdown membersihkan
+  snapshot. Local `initialize()` tidak mengubah status koneksi.
+- FFI mengekspos `Option<i32>`/`Option<i64>` dan enum typed sehingga nilai
+  unreported tidak diubah menjadi nol atau ready palsu. ADR-0152, kontrak
+  core/UniFFI, dan UI handoff map mencatat field yang harus dipetakan AGENT-UI;
+  tidak ada path `app-android/**` atau `docs/ui-progress.md` yang diubah.
+- Tes deterministik mencakup default unreported, validasi snapshot, pembatasan
+  engine state, mapping FFI, dan pembersihan shutdown. Increment ini belum
+  menambahkan producer jaringan live, PFS/SRP, transport/session integration,
+  event delivery, atau verifikasi perangkat fisik. Native build/test/lint dan
+  exact-head CI belum diklaim pada checkpoint source ini. Live Test DC masih
+  memerlukan `STG_TEST_DC_ONLY=1` plus separate explicit approval; tidak ada
+  overall G1 completion, release, atau `core-wave1-ready` claim.
