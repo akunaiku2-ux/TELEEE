@@ -191,11 +191,16 @@ class TeleeeViewModel(
         val device = android.os.Build.MODEL ?: "unknown"
         val androidVersion = android.os.Build.VERSION.RELEASE ?: "unknown"
         val lines = mutableListOf<String>()
+        val appVersion = runCatching {
+            app.packageManager.getPackageInfo(app.packageName, 0).versionName
+        }.getOrNull() ?: "?"
         lines += "TELEEE Protocol Lab report"
+        lines += "time=${java.time.Instant.now()} app_version=$appVersion"
         lines += "device=$device android=$androidVersion"
         lines += "engine=${version?.coreVersion ?: "?"} tl=${version?.tlLayer ?: "?"} target=${version?.androidTarget ?: "?"} state=${snap.state.name.lowercase()}"
         lines += "self_check: storage=${report?.storage} pqc=${report?.pqc} tls=${report?.tls}"
         lines += "master_key_wrapped=${snap.masterKeyReady}"
+        lines += "dc=${snap.dcId ?: "?"} clock_skew_ms=${snap.clockSkewMs ?: "?"}"
         lines += "recent:"
         _labLog.value.take(10).forEach { lines += "- ${it.text}" }
         return lines.joinToString("\n")
