@@ -28,6 +28,7 @@ pub mod record;
 pub mod request;
 pub mod response;
 pub mod rpc;
+pub mod rsa_pad;
 pub mod service;
 pub mod service_body;
 pub mod session;

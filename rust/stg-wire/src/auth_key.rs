@@ -3,12 +3,12 @@
 //! Bounded Sans-I/O codecs for the first authorization-key handshake step.
 //!
 //! This module encodes `req_pq_multi` and decodes one complete `resPQ` without
-//! opening a socket, generating nonces, or performing RSA/DH. The caller supplies
+//! opening a socket, generating nonces, or performing DH. The caller supplies
 //! CSPRNG nonce bytes and must correlate both nonces with its handshake state
 //! before using the response. The decoder borrows `pq` and the fingerprint vector
 //! instead of allocating from attacker-controlled input. The separate `pq`
-//! module provides bounded Pollard-rho/Brent factorization; RSA_PAD remains a
-//! later gate.
+//! module provides bounded Pollard-rho/Brent factorization, and `rsa_pad`
+//! provides pinned public-key parsing plus the bounded Telegram RSA_PAD gate.
 //!
 //! Pinned public keys and their signed fingerprints come from
 //! `schemas/PROVENANCE.md`; they are public key material, not private keys or a
@@ -25,6 +25,7 @@ use stg_tl::{Reader, TL_VECTOR_CONSTRUCTOR_ID, TlError, Writer};
 
 use crate::mtproto::MAX_MESSAGE_BODY_BYTES;
 use crate::pq::{FactorizationLimits, PqError, PqFactors};
+use crate::rsa_pad::{RsaPadError, RsaPublicKey};
 
 pub const REQ_PQ_MULTI_CONSTRUCTOR_ID: u32 = 0xbe7e_8ef1;
 pub const RES_PQ_CONSTRUCTOR_ID: u32 = 0x0516_2463;
@@ -114,6 +115,17 @@ impl PinnedRsaKey {
 
     pub const fn pem(self) -> &'static str {
         self.pem
+    }
+
+    /// Parses and validates this pinned public key, including its exact
+    /// MTProto fingerprint and the Telegram 2048-bit/exponent-65537 policy.
+    pub fn parse_pinned(self) -> Result<RsaPublicKey, RsaPadError> {
+        let key = RsaPublicKey::from_pem(self.pem)?;
+        if key.fingerprint()? != self.fingerprint {
+            return Err(RsaPadError::FingerprintMismatch);
+        }
+        key.validate_telegram()?;
+        Ok(key)
     }
 }
 
