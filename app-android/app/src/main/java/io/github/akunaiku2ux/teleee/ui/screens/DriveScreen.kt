@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Image
@@ -207,5 +207,5 @@ private fun kindIcon(kind: CatalogKind): ImageVector = when (kind) {
     CatalogKind.PHOTO -> Icons.Filled.Image
     CatalogKind.VIDEO -> Icons.Filled.PlayArrow
     CatalogKind.AUDIO -> Icons.Filled.MusicNote
-    CatalogKind.DOCUMENT, CatalogKind.FILE, CatalogKind.OTHER -> Icons.Filled.Description
+    CatalogKind.DOCUMENT, CatalogKind.FILE, CatalogKind.OTHER -> Icons.Filled.Info
 }
