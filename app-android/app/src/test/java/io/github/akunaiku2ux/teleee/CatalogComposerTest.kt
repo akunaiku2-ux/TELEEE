@@ -8,6 +8,7 @@ import io.github.akunaiku2ux.teleee.core.CatalogPageUi
 import io.github.akunaiku2ux.teleee.core.CatalogPager
 import io.github.akunaiku2ux.teleee.core.DriveSummaryComposer
 import io.github.akunaiku2ux.teleee.core.filterCatalogItems
+import io.github.akunaiku2ux.teleee.core.findCatalogItemById
 import io.github.akunaiku2ux.teleee.core.GalleryComposer
 import io.github.akunaiku2ux.teleee.core.GatewayResult
 import io.github.akunaiku2ux.teleee.core.UiError
@@ -237,5 +238,18 @@ class CatalogComposerTest {
         assertEquals(42L, media[0].sizeBytes)
         assertEquals(CatalogKind.VIDEO, media[1].kind)
         assertEquals(null, media[1].sizeBytes)
+    }
+
+    @Test
+    fun findCatalogItemByIdResolvesFirstExactMatchOrNull() {
+        val items = listOf(
+            item("f", CatalogKind.FOLDER),
+            item("a", CatalogKind.FILE, 10L),
+            item("a2", CatalogKind.FILE, 10L).copy(id = "a"),
+        )
+        assertEquals("a.bin", findCatalogItemById(items, "a")?.name)
+        assertEquals(CatalogKind.FOLDER, findCatalogItemById(items, "f")?.kind)
+        assertEquals(null, findCatalogItemById(items, "missing"))
+        assertEquals(null, findCatalogItemById(emptyList(), "a"))
     }
 }

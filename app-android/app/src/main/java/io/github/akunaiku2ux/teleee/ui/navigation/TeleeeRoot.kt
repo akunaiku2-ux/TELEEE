@@ -41,6 +41,7 @@ import io.github.akunaiku2ux.teleee.ui.screens.ChatDetailScreen
 import io.github.akunaiku2ux.teleee.ui.screens.JobDetailScreen
 import io.github.akunaiku2ux.teleee.ui.screens.MediaDetailScreen
 import io.github.akunaiku2ux.teleee.ui.screens.ChatsScreen
+import io.github.akunaiku2ux.teleee.ui.screens.DriveItemDetailScreen
 import io.github.akunaiku2ux.teleee.ui.screens.DriveScreen
 import io.github.akunaiku2ux.teleee.ui.screens.DriveSystemScreen
 import io.github.akunaiku2ux.teleee.ui.screens.GalleryScreen
@@ -62,6 +63,7 @@ object Routes {
     const val CHATS = "chats"
     const val CHAT_DETAIL = "chat_detail/{dialogId}"
     const val DRIVE = "drive"
+    const val DRIVE_ITEM_DETAIL = "drive_item/{itemId}"
     const val GALLERY = "gallery"
     const val MEDIA_DETAIL = "media_detail/{itemId}"
     const val TRANSFERS = "transfers"
@@ -107,6 +109,10 @@ internal fun jobDetailRoute(jobId: String): String =
 /** Encoded detail route for one gallery item id (G1.10, ADR 0153). */
 internal fun mediaDetailRoute(itemId: String): String =
     "media_detail/" + android.net.Uri.encode(itemId)
+
+/** Encoded detail route for one Drive catalog item id (G1.11, ADR 0154). */
+internal fun driveItemRoute(itemId: String): String =
+    "drive_item/" + android.net.Uri.encode(itemId)
 
 @Composable
 fun TeleeeRoot(vm: TeleeeViewModel) {
@@ -219,6 +225,14 @@ fun TeleeeRoot(vm: TeleeeViewModel) {
                     DriveScreen(
                         vm = vm,
                         onOpenLab = { navController.navigate(Routes.LAB) },
+                        onOpenItem = { id -> navController.navigate(driveItemRoute(id)) },
+                    )
+                }
+                composable(Routes.DRIVE_ITEM_DETAIL) { entry ->
+                    DriveItemDetailScreen(
+                        vm = vm,
+                        itemId = entry.arguments?.getString("itemId") ?: "",
+                        onBack = { navController.popBackStack() },
                     )
                 }
                 composable(Routes.GALLERY) {

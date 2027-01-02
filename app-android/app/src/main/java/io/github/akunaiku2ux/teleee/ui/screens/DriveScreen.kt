@@ -1,5 +1,6 @@
 package io.github.akunaiku2ux.teleee.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -63,7 +64,7 @@ import io.github.akunaiku2ux.teleee.viewmodel.TeleeeViewModel
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DriveScreen(vm: TeleeeViewModel, onOpenLab: () -> Unit) {
+fun DriveScreen(vm: TeleeeViewModel, onOpenLab: () -> Unit, onOpenItem: (String) -> Unit) {
     val drive by vm.drive.collectAsState()
     val prefs by vm.prefsUi.collectAsState()
     var showWaveNote by remember { mutableStateOf(false) }
@@ -148,7 +149,7 @@ fun DriveScreen(vm: TeleeeViewModel, onOpenLab: () -> Unit) {
                                         .weight(1f),
                                 ) {
                                     items(filtered, key = { it.id }) { item ->
-                                        DriveItemRow(item)
+                                        DriveItemRow(item, onClick = { onOpenItem(item.id) })
                                     }
                                 }
                             }
@@ -193,10 +194,11 @@ private fun BoxContent(modifier: Modifier = Modifier, content: @Composable () ->
  * display-only — opening/downloading items is the G2 surface.
  */
 @Composable
-private fun DriveItemRow(item: CatalogItemUi) {
+private fun DriveItemRow(item: CatalogItemUi, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -227,7 +229,7 @@ private fun DriveItemRow(item: CatalogItemUi) {
 // Mapping uses only icons already proven in this codebase; the
 // glyphs are decorative (contentDescription = null), the name and
 // size carry the meaning.
-private fun kindIcon(kind: CatalogKind): ImageVector = when (kind) {
+internal fun kindIcon(kind: CatalogKind): ImageVector = when (kind) {
     CatalogKind.FOLDER -> Icons.Filled.Home
     CatalogKind.PHOTO -> Icons.Filled.Person
     CatalogKind.VIDEO -> Icons.Filled.PlayArrow

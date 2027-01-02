@@ -154,6 +154,15 @@
     <string name="drive_open_lab">Open Protocol Lab</string>
     <string name="drive_wave_note_title">Uploads arrive in wave G2</string>
     <string name="drive_items_title">Items</string>
+    <string name="drive_item_title">Item</string>
+    <string name="drive_kind_folder">Folder</string>
+    <string name="drive_kind_audio">Audio</string>
+    <string name="drive_kind_document">Document</string>
+    <string name="drive_kind_file">File</string>
+    <string name="drive_item_id">Item ID: %1$s</string>
+    <string name="drive_item_note">Opening or downloading items will be available once the engine exposes the G2 file surface. Until then, this screen shows only what the catalog already reported.</string>
+    <string name="drive_item_not_found_title">Item not found</string>
+    <string name="drive_item_not_found_body">This item is not in the catalog returned by the engine. Refresh to try again.</string>
     <string name="drive_search_hint">Search items</string>
     <string name="drive_no_match">No items match your search</string>
     <string name="drive_wave_note_body">Upload, folders and sharing need the drive engine. You can already verify the local engine in Protocol Lab.</string>
