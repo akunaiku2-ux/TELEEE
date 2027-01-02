@@ -48,6 +48,24 @@ class AuthReducerTest {
     }
 
     @Test
+    fun codeSent_countsSuccessfulSendsOnly() {
+        // G1.4: the resend countdown is keyed to this counter — it must
+        // advance on confirmed sends (initial + resends) and only there.
+        var state = AuthReducer.codeSent(AuthUi(), challenge)
+        assertEquals(1, state.loginCodeSends)
+        state = AuthReducer.codeSent(AuthReducer.beginBusy(state), challenge)
+        assertEquals(2, state.loginCodeSends)
+        // A failed send goes through failed(), which must not advance it.
+        val failedState = AuthReducer.failed(
+            AuthReducer.beginBusy(state),
+            UiError.NotImplemented("start_phone_login", "G1"),
+        )
+        assertEquals(2, failedState.loginCodeSends)
+        // Reset (back to phone entry) returns the counter to zero.
+        assertEquals(0, AuthReducer.reset(failedState).loginCodeSends)
+    }
+
+    @Test
     fun failed_clearsBusyAndSetsError() {
         val after = AuthReducer.failed(AuthUi(busy = true), UiError.Authentication)
         assertFalse(after.busy)

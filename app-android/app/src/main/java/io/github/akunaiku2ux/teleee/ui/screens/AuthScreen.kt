@@ -98,8 +98,11 @@ fun AuthScreen(
             }
         }
     }
-    LaunchedEffect(auth.step) {
-        if (auth.step == AuthStep.CODE) resendCountdown = 30
+    // Countdown starts on confirmed sends only (G1.4): a failed resend
+    // leaves the button enabled with the error shown, instead of
+    // implying a code is on its way for 30 seconds.
+    LaunchedEffect(auth.loginCodeSends) {
+        if (auth.loginCodeSends > 0) resendCountdown = 30
     }
     LaunchedEffect(resendCountdown) {
         if (resendCountdown > 0) {
@@ -285,10 +288,7 @@ fun AuthScreen(
                                 },
                             ) { Text(stringResource(R.string.auth_back)) }
                             TextButton(
-                                onClick = {
-                                    vm.sendLoginCode()
-                                    resendCountdown = 30
-                                },
+                                onClick = { vm.sendLoginCode() },
                                 enabled = resendCountdown == 0 && !auth.busy,
                             ) {
                                 Text(
