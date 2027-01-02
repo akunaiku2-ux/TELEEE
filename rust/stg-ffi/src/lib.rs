@@ -12,8 +12,9 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex};
 
 use stg_core::{
-    Authenticated as CoreAuthenticated, CoreError, Engine, EngineState, ErrorCode, ErrorInfo,
-    LoginChallenge as CoreLoginChallenge, LoginOutcome as CoreLoginOutcome,
+    Authenticated as CoreAuthenticated, ConnectionStatus as CoreConnectionStatus,
+    ConnectionSubstate as CoreConnectionSubstate, CoreError, Engine, EngineState, ErrorCode,
+    ErrorInfo, LoginChallenge as CoreLoginChallenge, LoginOutcome as CoreLoginOutcome,
     QrChallenge as CoreQrChallenge, SelfCheckReport, VersionInfo,
 };
 use zeroize::Zeroizing;
@@ -265,6 +266,44 @@ impl From<VersionInfo> for FfiVersionInfo {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq, uniffi::Enum)]
+pub enum FfiConnectionSubstate {
+    NotConnected,
+    Handshaking,
+    Initializing,
+    Ready,
+}
+
+impl From<CoreConnectionSubstate> for FfiConnectionSubstate {
+    fn from(value: CoreConnectionSubstate) -> Self {
+        match value {
+            CoreConnectionSubstate::NotConnected => Self::NotConnected,
+            CoreConnectionSubstate::Handshaking => Self::Handshaking,
+            CoreConnectionSubstate::Initializing => Self::Initializing,
+            CoreConnectionSubstate::Ready => Self::Ready,
+        }
+    }
+}
+
+/// Connection snapshot for the Lab header. `None` means unreported; it never
+/// means that a live Test DC or physical-device check succeeded.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, uniffi::Record)]
+pub struct FfiConnectionStatus {
+    pub dc_id: Option<i32>,
+    pub clock_skew_ms: Option<i64>,
+    pub substate: FfiConnectionSubstate,
+}
+
+impl From<CoreConnectionStatus> for FfiConnectionStatus {
+    fn from(value: CoreConnectionStatus) -> Self {
+        Self {
+            dc_id: value.dc_id(),
+            clock_skew_ms: value.clock_skew_ms(),
+            substate: value.substate().into(),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq, uniffi::Record)]
 pub struct FfiSelfCheckReport {
     pub storage: bool,
@@ -350,6 +389,14 @@ impl StgEngine {
         stg_core::version_info().into()
     }
 
+    /// Returns the current connection snapshot. `NotConnected` and missing
+    /// fields are honest defaults; this method does not open a socket.
+    pub fn connection_status(&self) -> Result<FfiConnectionStatus, StgError> {
+        boundary(|| {
+            self.with_engine(|engine| Ok(FfiConnectionStatus::from(engine.connection_status())))
+        })
+    }
+
     /// Blocking diagnostic; Kotlin must call this on a worker thread.
     pub fn self_check(&self) -> Result<FfiSelfCheckReport, StgError> {
         boundary(|| {
@@ -423,6 +470,16 @@ mod tests {
         engine.shutdown()?;
         engine.shutdown()?;
         assert_eq!(engine.state()?, "stopped".to_owned());
+        Ok(())
+    }
+
+    #[test]
+    fn connection_status_defaults_to_unreported() -> Result<(), StgError> {
+        let engine = StgEngine::new();
+        let status = engine.connection_status()?;
+        assert_eq!(status.dc_id, None);
+        assert_eq!(status.clock_skew_ms, None);
+        assert_eq!(status.substate, FfiConnectionSubstate::NotConnected);
         Ok(())
     }
 
