@@ -93,7 +93,7 @@ explicit approval.
 
 ## Addendum — subsequent DH gate
 
-ADR-0145 and BAB 28.21 subsequently cover bounded DH safe-prime,
+ADR-0147 and BAB 28.21 subsequently cover bounded DH safe-prime,
 generator/residue, strict public-value, RNG, and full-pair cache validation.
 They do not implement `server_DH_params_ok`, secret-exponent timing review,
 DH shared secrets, PFS/SRP, transport, or live verification.

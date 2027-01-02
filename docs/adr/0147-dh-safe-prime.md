@@ -1,4 +1,9 @@
-# ADR 0145 — Bounded DH safe-prime and public-value validation
+# ADR 0147 — Bounded DH safe-prime and public-value validation
+
+> Renumbered from 0145 to 0147: number 0145 was already taken on main by
+> the UI lane's G1.4 ADR when PR #98 merged. Content unchanged; all
+> references updated mechanically.
+
 
 Status: G1 source checkpoint. Exact-head CI and merge state are recorded in the
 implementing PR and Status Board #2. This ADR does not claim a local native

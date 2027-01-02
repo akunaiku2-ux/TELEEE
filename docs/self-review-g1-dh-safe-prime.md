@@ -17,7 +17,7 @@ Changed inputs for this increment:
 - `rust/stg-wire/src/lib.rs`: `dh` module export;
 - `rust/stg-wire/tests/fixtures/dh-official.bin`: independent gotd public
   `p || g_a || g_b` vector;
-- `docs/adr/0145-dh-safe-prime.md` and this BAB 28 review;
+- `docs/adr/0147-dh-safe-prime.md` and this BAB 28 review;
 - `docs/core-progress.md` plus the ADR-0040/RSA_PAD addendum linking the next
   gate.
 
