@@ -293,7 +293,7 @@ pub fn client_proof<R: RandomSource + ?Sized>(
 ) -> Result<SrpAnswer, SrpError> {
     let mut exponent = Zeroizing::new([0_u8; DH_MODULUS_BYTES]);
     random.fill_bytes(&mut exponent[..])?;
-    client_proof_with_exponent(params, password, salt1, salt2, server_b, &*exponent)
+    client_proof_with_exponent(params, password, salt1, salt2, server_b, &exponent)
 }
 
 #[cfg(test)]
