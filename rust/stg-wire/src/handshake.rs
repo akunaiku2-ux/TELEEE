@@ -566,7 +566,9 @@ fn guess_data_with_hash(input: &[u8]) -> Result<Vec<u8>, HandshakeError> {
     }
     let mut found = None;
     for padding in 0..AES_BLOCK_BYTES {
-        let Some(end) = input.len().checked_sub(SHA1_BYTES + padding) else {
+        // The hash prefix is already excluded by the slice start. Only the
+        // trailing random padding is removed from the candidate end.
+        let Some(end) = input.len().checked_sub(padding) else {
             continue;
         };
         if end < SHA1_BYTES {
@@ -583,7 +585,7 @@ fn guess_data_with_hash(input: &[u8]) -> Result<Vec<u8>, HandshakeError> {
     let padding = found.ok_or(HandshakeError::HashMismatch)?;
     let end = input
         .len()
-        .checked_sub(SHA1_BYTES + padding)
+        .checked_sub(padding)
         .ok_or(HandshakeError::InvalidPadding)?;
     if end < SHA1_BYTES {
         return Err(HandshakeError::InvalidPadding);
@@ -1364,6 +1366,26 @@ mod tests {
         handshake
             .accept_validated_server_params(response, validated)
             .unwrap();
+    }
+
+    #[test]
+    fn data_with_hash_recovers_all_padding_lengths() {
+        for padding in 0..AES_BLOCK_BYTES {
+            let data_len = 16 + (16 - ((SHA1_BYTES + padding) % 16)) % 16;
+            let data: Vec<u8> = (0..data_len)
+                .map(|index| (index * 29 + padding) as u8)
+                .collect();
+            let mut framed = Vec::new();
+            framed.extend_from_slice(sha1(&data).as_slice());
+            framed.extend_from_slice(&data);
+            framed.resize(framed.len() + padding, 0xa5);
+            assert_eq!(framed.len() % AES_BLOCK_BYTES, 0);
+            assert_eq!(
+                guess_data_with_hash(&framed).unwrap(),
+                data,
+                "padding {padding}"
+            );
+        }
     }
 
     #[test]
