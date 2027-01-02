@@ -104,7 +104,7 @@
 
     <string name="lab_title">Protocol Lab</string>
     <string name="lab_engine_version">Engine %1$s</string>
-    <string name="lab_tl_layer">TL layer %1$d</string>
+    <string name="lab_tl_layer">TL layer %1$s</string>
     <string name="lab_engine_state">Status engine: %1$s</string>
     <string name="lab_dc_id">ID DC: %1$s</string>
     <string name="lab_clock_skew">Selisih jam server: %1$s</string>
@@ -130,6 +130,12 @@
     <string name="lab_clear_log">Bersihkan</string>
 
     <string name="chats_title">Chat</string>
+    <string name="chat_detail_title">Percakapan</string>
+    <string name="chat_detail_peer_id">ID peer: %1$s</string>
+    <string name="chat_detail_last_activity">Aktivitas terakhir: %1$s</string>
+    <string name="chat_detail_messages_note">Riwayat pesan akan muncul di sini begitu engine mengekspos permukaan pesan (G2). Sampai saat itu, layar ini hanya menampilkan apa yang sudah dilaporkan daftar dialog — tidak ada yang dikarang.</string>
+    <string name="chat_detail_not_found_title">Percakapan tidak ditemukan</string>
+    <string name="chat_detail_not_found_body">Percakapan ini tidak ada dalam daftar dialog yang dikembalikan engine. Segarkan untuk mencoba lagi.</string>
     <string name="chats_search_hint">Cari chat</string>
     <string name="chats_filter_all">Semua</string>
     <string name="chats_filter_unread">Belum dibaca</string>
@@ -262,7 +268,7 @@
     <string name="about_title">Tentang</string>
     <string name="about_version">Versi %1$s</string>
     <string name="about_app_id">Application ID: %1$s</string>
-    <string name="about_tl_layer">TL layer: %1$d</string>
+    <string name="about_tl_layer">TL layer: %1$s</string>
     <string name="about_engine_state">Engine: %1$s</string>
     <string name="about_licenses">Lisensi open-source</string>
     <string name="about_licenses_body">TELEEE adalah Apache-2.0. Komponen: Jetpack Compose / Material 3 (Apache-2.0), UniFFI 0.32.2 + JNA (MIT/Apache-2.0), pustaka standar Kotlin dan coroutines (Apache-2.0). Pemberitahuan lengkap tersedia di NOTICE-UI.md dalam repositori.</string>

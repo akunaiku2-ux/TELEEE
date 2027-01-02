@@ -3,6 +3,7 @@ package io.github.akunaiku2ux.teleee
 import io.github.akunaiku2ux.teleee.core.DialogUi
 import io.github.akunaiku2ux.teleee.ui.screens.ChatFilter
 import io.github.akunaiku2ux.teleee.ui.screens.filterDialogs
+import io.github.akunaiku2ux.teleee.ui.screens.findDialogById
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -69,5 +70,23 @@ class ChatDialogFilterTest {
     @Test
     fun emptyInputStaysEmpty() {
         assertEquals(emptyList<DialogUi>(), filterDialogs(emptyList(), "x", ChatFilter.ALL))
+    }
+
+    @Test
+    fun findDialogByIdResolvesPresentDialog() {
+        assertEquals("3", findDialogById(dialogs, "3")?.id)
+        assertEquals("Ghost chat", findDialogById(dialogs, "3")?.name)
+    }
+
+    @Test
+    fun findDialogByIdReturnsNullWhenAbsent() {
+        assertEquals(null, findDialogById(dialogs, "missing"))
+        assertEquals(null, findDialogById(emptyList(), "1"))
+    }
+
+    @Test
+    fun findDialogByIdReturnsFirstMatchOnDuplicateIds() {
+        val dup = listOf(dialog(id = "9", name = "first"), dialog(id = "9", name = "second"))
+        assertEquals("first", findDialogById(dup, "9")?.name)
     }
 }

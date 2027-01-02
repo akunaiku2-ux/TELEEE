@@ -47,6 +47,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.ui.unit.dp
 import io.github.akunaiku2ux.teleee.R
+import io.github.akunaiku2ux.teleee.core.EngineUiState
 import io.github.akunaiku2ux.teleee.core.ErrorLocalizer
 import io.github.akunaiku2ux.teleee.core.ErrorMessageKey
 import io.github.akunaiku2ux.teleee.core.UiError
@@ -330,3 +331,16 @@ fun SecretField(
     }
 }
 
+/**
+ * Human-readable engine state label shared by Lab and About
+ * (G1.6, ADR 0148): previously Lab-private, About showed the raw
+ * enum name instead. UNKNOWN renders as an ellipsis — never a
+ * guessed state.
+ */
+@Composable
+fun engineStateLabel(state: EngineUiState): String = when (state) {
+    EngineUiState.NEW -> stringResource(R.string.status_new)
+    EngineUiState.READY -> stringResource(R.string.status_ready)
+    EngineUiState.STOPPED -> stringResource(R.string.status_stopped)
+    EngineUiState.UNKNOWN -> "…"
+}

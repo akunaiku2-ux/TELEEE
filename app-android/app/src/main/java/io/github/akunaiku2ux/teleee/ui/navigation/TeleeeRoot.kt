@@ -37,6 +37,7 @@ import io.github.akunaiku2ux.teleee.ui.screens.AboutScreen
 import io.github.akunaiku2ux.teleee.ui.screens.AccountsScreen
 import io.github.akunaiku2ux.teleee.ui.screens.AppearanceScreen
 import io.github.akunaiku2ux.teleee.ui.screens.AuthScreen
+import io.github.akunaiku2ux.teleee.ui.screens.ChatDetailScreen
 import io.github.akunaiku2ux.teleee.ui.screens.ChatsScreen
 import io.github.akunaiku2ux.teleee.ui.screens.DriveScreen
 import io.github.akunaiku2ux.teleee.ui.screens.DriveSystemScreen
@@ -57,6 +58,7 @@ object Routes {
     const val AUTH = "auth"
     const val AUTH_GHOST = "auth_ghost"
     const val CHATS = "chats"
+    const val CHAT_DETAIL = "chat_detail/{dialogId}"
     const val DRIVE = "drive"
     const val GALLERY = "gallery"
     const val TRANSFERS = "transfers"
@@ -89,6 +91,10 @@ internal fun shouldRedirectToOnboarding(onboardingDone: Boolean, currentRoute: S
  */
 internal fun isTabRoute(route: String?): Boolean =
     route != null && route in Routes.tabRoots
+
+/** Encoded detail route for one dialog id (G1.6, ADR 0148). */
+internal fun chatDetailRoute(dialogId: String): String =
+    "chat_detail/" + android.net.Uri.encode(dialogId)
 
 @Composable
 fun TeleeeRoot(vm: TeleeeViewModel) {
@@ -187,6 +193,14 @@ fun TeleeeRoot(vm: TeleeeViewModel) {
                         vm = vm,
                         onNewMessage = { navController.navigate(Routes.AUTH) },
                         onNewGhost = { navController.navigate(Routes.AUTH_GHOST) },
+                        onOpenDialog = { id -> navController.navigate(chatDetailRoute(id)) },
+                    )
+                }
+                composable(Routes.CHAT_DETAIL) { entry ->
+                    ChatDetailScreen(
+                        vm = vm,
+                        dialogId = entry.arguments?.getString("dialogId") ?: "",
+                        onBack = { navController.popBackStack() },
                     )
                 }
                 composable(Routes.DRIVE) {
