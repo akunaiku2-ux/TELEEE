@@ -13,10 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -202,10 +201,15 @@ private fun DriveItemRow(item: CatalogItemUi) {
     }
 }
 
+// NOTE (G1.7): this BOM's material-icons-core is a reduced set —
+// Folder/Image/MusicNote/Description do not exist in it (CI-proven).
+// Mapping uses only icons already proven in this codebase; the
+// glyphs are decorative (contentDescription = null), the name and
+// size carry the meaning.
 private fun kindIcon(kind: CatalogKind): ImageVector = when (kind) {
-    CatalogKind.FOLDER -> Icons.Filled.Folder
-    CatalogKind.PHOTO -> Icons.Filled.Image
+    CatalogKind.FOLDER -> Icons.Filled.Home
+    CatalogKind.PHOTO -> Icons.Filled.Person
     CatalogKind.VIDEO -> Icons.Filled.PlayArrow
-    CatalogKind.AUDIO -> Icons.Filled.MusicNote
+    CatalogKind.AUDIO -> Icons.Filled.Star
     CatalogKind.DOCUMENT, CatalogKind.FILE, CatalogKind.OTHER -> Icons.Filled.Info
 }
