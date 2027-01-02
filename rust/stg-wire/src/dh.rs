@@ -431,7 +431,7 @@ fn decompose_n_minus_one(n: &BigUint) -> Result<(BigUint, u32), DhError> {
 }
 
 /// Fixed-size unsigned integer, least-significant limb first.
-#[derive(Clone)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 struct BigUint([u64; DH_LIMBS]);
 
 // Fixed-limb indices are intentional parts of the arithmetic contract.
@@ -1173,12 +1173,17 @@ mod tests {
         assert_eq!(context.r_mod.0[31], 4_099_209_447_888_271_099);
         assert_eq!(context.r2.0[0], 7_684_742_501_675_953_542);
         assert_eq!(context.r2.0[31], 4_192_836_979_247_231_999);
+        assert_eq!(context.to_normal(&context.r_mod)?, BigUint::one());
+        assert_eq!(context.to_normal(&context.r2)?, context.r_mod);
+        assert_eq!(context.to_mont(&BigUint::one())?, context.r_mod);
         let base_mont = context.to_mont(&BigUint::from_u64(2))?;
         assert_eq!(base_mont.0[0], 15_908_488_738_534_090_570);
         assert_eq!(base_mont.0[31], 8_198_418_895_776_542_198);
         let round_trip = context.to_normal(&base_mont)?;
         assert_eq!(round_trip.0[0], 2);
         assert!(round_trip.0[1..].iter().all(|limb| *limb == 0));
+        let public = BigUint::from_be_bytes(&OFFICIAL[DH_MODULUS_BYTES..2 * DH_MODULUS_BYTES])?;
+        assert_eq!(context.to_normal(&context.to_mont(&public)?)?, public);
         let small = context.mod_pow_normal(&BigUint::from_u64(2), &BigUint::from_u64(13))?;
         assert_eq!(small.0[0], 8192);
         let exponent = sub_raw(&p, &BigUint::from_u64(2)).0;
