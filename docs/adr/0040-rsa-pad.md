@@ -90,3 +90,10 @@ No local native Rust build/test/lint/cross-compilation is claimed; exact-head
 `ci-core`, `ci-android-ffi`, and `ci-android-apk` results must be reviewed in
 GitHub Actions. Live Test DC requires `STG_TEST_DC_ONLY=1` plus separate
 explicit approval.
+
+## Addendum — subsequent DH gate
+
+ADR-0145 and BAB 28.21 subsequently cover bounded DH safe-prime,
+generator/residue, strict public-value, RNG, and full-pair cache validation.
+They do not implement `server_DH_params_ok`, secret-exponent timing review,
+DH shared secrets, PFS/SRP, transport, or live verification.
