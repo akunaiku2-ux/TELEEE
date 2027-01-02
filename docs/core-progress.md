@@ -840,8 +840,41 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   ADR-0038 dan BAB 28.18 ditulis sebelum CI. Tidak ada dependensi, lockfile, schema
   declaration, generated registry, workflow, FFI/UDL, socket, RNG, private key, atau
   path UI yang diubah. Tujuh entri UI/docs lokal tetap di luar commit.
-- Faktorisasi Pollard-rho/Brent, validasi `p < q` dan `p*q`, RSA_PAD, DH/safe-prime,
-  PFS/SRP, state handshake lengkap, transport live, dan gerbang device/release tetap
-  terbuka. Exact-head CI dicatat pada PR/Status Board; hasil head lain tidak
-  diwariskan. Tidak ada build native lokal, live Test DC, perangkat fisik, release,
-  G1 completion, atau `core-wave1-ready` claim pada checkpoint ini.
+- Pada checkpoint codec tersebut, faktorisasi Pollard-rho/Brent, validasi `p < q`
+  dan `p*q`, RSA_PAD, DH/safe-prime, PFS/SRP, state handshake lengkap, transport
+  live, dan gerbang device/release masih terbuka. Gate faktorisasi berikutnya telah
+  didokumentasikan terpisah pada ADR-0039/BAB 28.19. Exact-head CI dicatat pada
+  PR/Status Board; hasil head lain tidak diwariskan. Tidak ada build native lokal,
+  live Test DC, perangkat fisik, release, G1 completion, atau `core-wave1-ready`
+  claim pada checkpoint ini.
+
+## G1 bounded Pollard-rho/Brent pq factorization — source checkpoint
+
+- Increment Sans-I/O menambahkan `rust/stg-wire/src/pq.rs` dan export-nya. Modul
+  memfaktorisasi `pq` 64-bit dengan Brent, aritmetika `u128` anti-overflow untuk
+  seluruh domain `u64`, seed deterministik/fallback, batas 1.000.000 iterasi per seed
+  dan maksimal 8 seed, serta validasi semiprima: dua faktor prima berbeda, `p < q`,
+  dan `p*q` tepat sama dengan modulus asli. Input bahkan/terlalu kecil, prima, kuadrat,
+  dan produk dengan faktor tambahan ditolak tanpa hasil parsial.
+- `ResPq::pq_u64` kini men-decode byte `pq` sebagai **big-endian**, sesuai dokumentasi
+  TL; helper `factor_pq` dan `factor_pq_with_seed` menghubungkan codec ke modul tanpa
+  mengubah state codec. `PqFactors` meredact Debug dan zeroize nilai tersimpan pada
+  drop; salinan dari getter tetap tanggung jawab caller. Tidak ada RNG implisit,
+  socket, RSA_PAD, DH, PFS/SRP, dependensi, lockfile, schema, workflow, FFI/UDL, atau
+  path UI yang ditambahkan.
+- Golden response independen `res-pq-official.bin` (64 byte, SHA-256
+  `085da0a77945e002f7297ad1915f5f8a8a78d5b20af89a2d35dad95198e047a1`) memuat vektor
+  Telegram `pq = 0x17ed48941a08f981`, faktor `0x494c553b` dan `0x53911073`.
+  Vektor besar `p = 4294967279`, `q = 4294967291`,
+  `pq = 18446743979220271189` juga diuji; OpenSSL memverifikasi kedua faktor prima.
+  Tes mencakup determinisme, fallback seed, batas iterasi, input invalid, aritmetika
+  penuh `u64`, dan redaction. Model Python independen diperiksa terhadap OpenSSL dan
+  Python `pow`; WASM rustfmt dan `git diff --check` hanya static checks.
+- ADR-0039 dan BAB 28.19 ditulis sebelum CI bersama addendum ADR-0038/BAB 28.18.
+  Exact-head `ci-core`, `ci-android-ffi`, dan `ci-android-apk` harus diverifikasi pada
+  head final dan dicatat pada PR/Status Board; hasil head lain tidak diwariskan.
+  Tidak ada build native lokal, live Test DC, perangkat fisik, release, merge baru,
+  G1 completion, atau `core-wave1-ready` claim pada checkpoint ini. RSA_PAD, DH/
+  safe-prime, PFS/SRP, integrasi handshake/transport, dan gerbang live/device/release
+  tetap terbuka. Live Test DC memerlukan `STG_TEST_DC_ONLY=1` plus separate explicit
+  approval.

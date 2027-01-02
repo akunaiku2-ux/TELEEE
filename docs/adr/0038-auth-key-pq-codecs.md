@@ -76,10 +76,16 @@ and trailing input, oversized input, and redacted debug output.
 
 ## Boundaries and remaining gates
 
-This increment does **not** factor `pq`, implement Pollard's rho/Brent, validate
-`p < q` or `p*q`, parse or verify RSA signatures, implement RSA_PAD, derive DH
-values, verify safe primes, implement PFS/SRP, correlate a complete handshake state
-machine, open sockets, or contact a Test DC. Those remain subsequent bounded
-increments. Exact-head `ci-core`, `ci-android-ffi`, and `ci-android-apk` results must
-be recorded in the PR/Status Board before merge. Live Test DC requires
-`STG_TEST_DC_ONLY=1` plus separate explicit approval.
+At the time of this codec-only checkpoint, this increment did **not** factor `pq`,
+implement Pollard's rho/Brent, validate `p < q` or `p*q`, parse or verify RSA
+signatures, implement RSA_PAD, derive DH values, verify safe primes, implement
+PFS/SRP, correlate a complete handshake state machine, open sockets, or contact a
+Test DC. Those were subsequent bounded increments. Exact-head `ci-core`,
+`ci-android-ffi`, and `ci-android-apk` results must be recorded in the
+PR/Status Board before merge. Live Test DC requires `STG_TEST_DC_ONLY=1` plus
+separate explicit approval.
+
+Addendum: ADR-0039 and BAB 28.19 subsequently implement bounded Pollard-rho/Brent
+factorization, big-endian `pq_u64`, distinct-prime/`p < q`/exact-product validation,
+and deterministic fallback tests in `stg-wire::pq`. RSA_PAD and the later DH/PFS/SRP,
+handshake-integration, live, device, and release gates remain open.
