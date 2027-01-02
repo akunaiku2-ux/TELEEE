@@ -47,6 +47,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.ui.unit.dp
 import io.github.akunaiku2ux.teleee.R
+import io.github.akunaiku2ux.teleee.core.ConnectionSubstateUi
 import io.github.akunaiku2ux.teleee.core.EngineUiState
 import io.github.akunaiku2ux.teleee.core.ErrorLocalizer
 import io.github.akunaiku2ux.teleee.core.ErrorMessageKey
@@ -343,4 +344,16 @@ fun engineStateLabel(state: EngineUiState): String = when (state) {
     EngineUiState.READY -> stringResource(R.string.status_ready)
     EngineUiState.STOPPED -> stringResource(R.string.status_stopped)
     EngineUiState.UNKNOWN -> "…"
+}
+
+/**
+ * Human-readable connection substate for the Lab header (G1.13):
+ * NotConnected is the honest default, never rendered as Ready.
+ */
+@Composable
+fun connectionSubstateLabel(substate: ConnectionSubstateUi): String = when (substate) {
+    ConnectionSubstateUi.NOT_CONNECTED -> stringResource(R.string.status_not_connected)
+    ConnectionSubstateUi.HANDSHAKING -> stringResource(R.string.status_handshaking)
+    ConnectionSubstateUi.INITIALIZING -> stringResource(R.string.status_initializing)
+    ConnectionSubstateUi.READY -> stringResource(R.string.status_ready)
 }

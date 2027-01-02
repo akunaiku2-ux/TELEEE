@@ -3,6 +3,8 @@ package io.github.akunaiku2ux.teleee.core
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import uniffi.stg_ffi.Authenticated as FfiAuthenticated
+import uniffi.stg_ffi.FfiConnectionStatus
+import uniffi.stg_ffi.FfiConnectionSubstate
 import uniffi.stg_ffi.FfiErrorInfo
 import uniffi.stg_ffi.LoginChallenge as FfiLoginChallenge
 import uniffi.stg_ffi.LoginOutcome
@@ -94,6 +96,12 @@ class UniFFIGateway : SovereignGateway {
             onFailure = { GatewayResult.Failure(it) },
         )
 
+    override suspend fun connectionStatus(): GatewayResult<ConnectionStatusUi> =
+        call { it.connectionStatus() }.fold(
+            onSuccess = { info -> GatewayResult.Success(info.toUiConnectionStatus()) },
+            onFailure = { error -> GatewayResult.Failure(error) },
+        )
+
     override suspend fun selfCheck(): GatewayResult<SelfCheckUi> =
         call { it.selfCheck() }.fold(
             onSuccess = { report ->
@@ -175,6 +183,20 @@ class UniFFIGateway : SovereignGateway {
  */
 internal fun FfiLoginChallenge.toUiLoginChallenge(): LoginChallenge =
     LoginChallenge(id = id)
+
+internal fun FfiConnectionStatus.toUiConnectionStatus(): ConnectionStatusUi =
+    ConnectionStatusUi(
+        dcId = dcId,
+        clockSkewMs = clockSkewMs,
+        substate = substate.toUiConnectionSubstate(),
+    )
+
+internal fun FfiConnectionSubstate.toUiConnectionSubstate(): ConnectionSubstateUi = when (this) {
+    FfiConnectionSubstate.NOT_CONNECTED -> ConnectionSubstateUi.NOT_CONNECTED
+    FfiConnectionSubstate.HANDSHAKING -> ConnectionSubstateUi.HANDSHAKING
+    FfiConnectionSubstate.INITIALIZING -> ConnectionSubstateUi.INITIALIZING
+    FfiConnectionSubstate.READY -> ConnectionSubstateUi.READY
+}
 
 internal fun LoginOutcome.toLoginResultUi(): LoginResultUi = when (this) {
     is LoginOutcome.PasswordRequired -> LoginResultUi.PasswordRequired

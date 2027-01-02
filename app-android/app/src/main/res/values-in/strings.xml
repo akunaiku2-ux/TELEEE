@@ -27,6 +27,10 @@
     <string name="status_read_only">READ-ONLY</string>
     <string name="status_offline">OFFLINE</string>
     <string name="status_ready">Siap</string>
+    <string name="status_not_connected">Tidak terhubung</string>
+    <string name="status_handshaking">Handshake</string>
+    <string name="status_initializing">Menginisialisasi</string>
+    <string name="lab_connection_substate">Koneksi: %1$s</string>
     <string name="status_new">Baru</string>
     <string name="status_stopped">Berhenti</string>
 

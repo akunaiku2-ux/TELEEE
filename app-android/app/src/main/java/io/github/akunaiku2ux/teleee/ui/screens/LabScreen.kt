@@ -40,6 +40,7 @@ import io.github.akunaiku2ux.teleee.R
 import io.github.akunaiku2ux.teleee.ui.components.SectionTitle
 import io.github.akunaiku2ux.teleee.ui.components.StatusPill
 import io.github.akunaiku2ux.teleee.ui.components.PillKind
+import io.github.akunaiku2ux.teleee.ui.components.connectionSubstateLabel
 import io.github.akunaiku2ux.teleee.ui.components.engineStateLabel
 import io.github.akunaiku2ux.teleee.ui.components.errorMessage
 import io.github.akunaiku2ux.teleee.ui.theme.LocalSemanticColors
@@ -61,6 +62,7 @@ fun LabScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val semantics = LocalSemanticColors.current
+    LaunchedEffect(Unit) { vm.refreshConnectionStatus() }
 
     Scaffold(
         topBar = {
@@ -113,6 +115,13 @@ fun LabScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
                         stringResource(
                             R.string.lab_engine_state,
                             engineStateLabel(snapshot.state),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        stringResource(
+                            R.string.lab_connection_substate,
+                            connectionSubstateLabel(snapshot.connectionSubstate),
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                     )
