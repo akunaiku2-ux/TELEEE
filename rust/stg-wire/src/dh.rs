@@ -524,11 +524,17 @@ impl BigUint {
     }
 }
 
-impl Drop for BigUint {
-    fn drop(&mut self) {
+impl Zeroize for BigUint {
+    fn zeroize(&mut self) {
         for limb in &mut self.0 {
             limb.zeroize();
         }
+    }
+}
+
+impl Drop for BigUint {
+    fn drop(&mut self) {
+        self.zeroize();
     }
 }
 
