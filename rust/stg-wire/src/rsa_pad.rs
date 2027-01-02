@@ -277,8 +277,13 @@ pub fn rsa_pad<R: RandomSource + ?Sized>(
 
         let mut encrypted_hash = sha256_parts(&[&aes_encrypted.0]);
         let mut adjusted_key = ZeroizingArray::<RSA_PAD_TEMP_KEY_BYTES>::new();
-        for index in 0..RSA_PAD_TEMP_KEY_BYTES {
-            adjusted_key.0[index] = temp_key.0[index] ^ encrypted_hash[index];
+        for ((adjusted, temp), hash) in adjusted_key
+            .0
+            .iter_mut()
+            .zip(temp_key.0.iter())
+            .zip(encrypted_hash.iter())
+        {
+            *adjusted = *temp ^ *hash;
         }
         encrypted_hash.zeroize();
 
@@ -675,8 +680,8 @@ fn sha1(input: &[u8]) -> [u8; 20] {
         sha1_compress(&mut state, block);
     }
     let mut output = [0_u8; 20];
-    for (index, word) in state.iter().enumerate() {
-        output[index * 4..index * 4 + 4].copy_from_slice(&word.to_be_bytes());
+    for (word, chunk) in state.iter().zip(output.chunks_exact_mut(4)) {
+        chunk.copy_from_slice(&word.to_be_bytes());
     }
     output
 }
@@ -737,8 +742,8 @@ mod tests {
 
     const RETRY_TEMP_KEY: [u8; 32] = [
         0x7d, 0x94, 0x06, 0xbd, 0xc6, 0xcd, 0x6b, 0xc3, 0x2e, 0xc9, 0xec, 0x1c, 0x1c, 0x6b, 0x6a,
-        0x15, 0xe9, 0x5f, 0x4f, 0x22, 0x52, 0x20, 0x80, 0x3a, 0x8f, 0xe0, 0x41, 0x5a, 0x2e, 0x5e,
-        0x11, 0xa,
+        0x15, 0xe9, 0x5f, 0x4f, 0x22, 0x52, 0x20, 0x80, 0x3a, 0x8f, 0xef, 0x04, 0x15, 0xa2, 0xe5,
+        0xe1, 0x1a,
     ];
 
     struct ZeroRandom;
