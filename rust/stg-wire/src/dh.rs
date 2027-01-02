@@ -652,6 +652,10 @@ impl BigUint {
         ((self.0[bit / 64] >> (bit % 64)) & 0x0f) as u8
     }
 
+    fn bit(&self, index: usize) -> bool {
+        index < DH_BITS && ((self.0[index / 64] >> (index % 64)) & 1) != 0
+    }
+
     fn mod_small(&self, divisor: u64) -> u64 {
         let mut remainder = 0_u128;
         for index in (0..DH_LIMBS).rev() {
@@ -864,6 +868,143 @@ impl Drop for Montgomery {
         self.r_mod.zeroize();
         self.r2.zeroize();
     }
+}
+
+/// Crate-internal fixed-width modular arithmetic for protocol compositions
+/// such as SRP. The modulus must occupy the full 2048-bit width; this makes
+/// reduction of one fixed-width input a single conditional subtraction.
+pub(crate) struct ModArithmetic {
+    modulus: BigUint,
+    context: Montgomery,
+}
+
+impl ModArithmetic {
+    pub(crate) fn new(modulus: &[u8; DH_MODULUS_BYTES]) -> Result<Self, DhError> {
+        if modulus[0] & 0x80 == 0 {
+            return Err(DhError::ArithmeticFailed);
+        }
+        let modulus = BigUint::from_be_bytes(modulus)?;
+        let context = Montgomery::new(&modulus)?;
+        Ok(Self { modulus, context })
+    }
+
+    fn parse(input: &[u8]) -> Result<BigUint, DhError> {
+        if input.is_empty() || input.len() > DH_MODULUS_BYTES {
+            return Err(DhError::InvalidPublicValue);
+        }
+        let mut fixed = [0_u8; DH_MODULUS_BYTES];
+        fixed[DH_MODULUS_BYTES - input.len()..].copy_from_slice(input);
+        BigUint::from_be_bytes(&fixed)
+    }
+
+    fn reduce(&self, value: BigUint) -> BigUint {
+        if value.compare(&self.modulus) == Ordering::Less {
+            value
+        } else {
+            sub_wrapped(&value, &self.modulus)
+        }
+    }
+
+    pub(crate) fn validate_public(&self, value: &[u8]) -> Result<(), DhError> {
+        let value = Self::parse(value)?;
+        if value.is_zero() || value.compare(&self.modulus) != Ordering::Less {
+            return Err(DhError::InvalidPublicValue);
+        }
+        Ok(())
+    }
+
+    pub(crate) fn pow(
+        &self,
+        base: &[u8],
+        exponent: &[u8],
+    ) -> Result<[u8; DH_MODULUS_BYTES], DhError> {
+        let base = Self::parse(base)?;
+        if base.compare(&self.modulus) != Ordering::Less || exponent.len() != DH_MODULUS_BYTES {
+            return Err(DhError::ArithmeticFailed);
+        }
+        let exponent = BigUint::from_be_bytes(exponent)?;
+        let result = self.context.mod_pow_mont_ct(&base, &exponent)?;
+        Ok(self.context.to_normal_ct(&result)?.to_be_bytes())
+    }
+
+    pub(crate) fn mul(&self, left: &[u8], right: &[u8]) -> Result<[u8; DH_MODULUS_BYTES], DhError> {
+        let left = self.reduce(Self::parse(left)?);
+        let right = self.reduce(Self::parse(right)?);
+        let left = self.context.to_mont(&left)?;
+        let right = self.context.to_mont(&right)?;
+        let product = mont_mul(&left, &right, &self.modulus, self.context.n_prime)?;
+        Ok(self.context.to_normal_ct(&product)?.to_be_bytes())
+    }
+
+    pub(crate) fn sub(&self, left: &[u8], right: &[u8]) -> Result<[u8; DH_MODULUS_BYTES], DhError> {
+        let left = self.reduce(Self::parse(left)?);
+        let right = self.reduce(Self::parse(right)?);
+        if right.is_zero() {
+            return Ok(left.to_be_bytes());
+        }
+        let complement = sub_wrapped(&self.modulus, &right);
+        Ok(add_mod(&left, &complement, &self.modulus).to_be_bytes())
+    }
+
+    pub(crate) fn modulus_minus_one(&self) -> [u8; DH_MODULUS_BYTES] {
+        sub_wrapped(&self.modulus, &BigUint::one()).to_be_bytes()
+    }
+}
+
+fn parse_fixed_input(input: &[u8]) -> Result<BigUint, DhError> {
+    ModArithmetic::parse(input)
+}
+
+fn reduce_fixed(value: &BigUint, modulus: &BigUint) -> BigUint {
+    if value.compare(modulus) == Ordering::Less {
+        value.clone()
+    } else {
+        sub_wrapped(value, modulus)
+    }
+}
+
+/// Adds two fixed-width integers modulo a full-width modulus. This helper also
+/// supports the even `p - 1` exponent modulus; inputs are reduced first.
+pub(crate) fn mod_add_fixed(
+    left: &[u8],
+    right: &[u8],
+    modulus: &[u8; DH_MODULUS_BYTES],
+) -> Result<[u8; DH_MODULUS_BYTES], DhError> {
+    if modulus[0] & 0x80 == 0 {
+        return Err(DhError::ArithmeticFailed);
+    }
+    let modulus_value = BigUint::from_be_bytes(modulus)?;
+    let left = reduce_fixed(&parse_fixed_input(left)?, &modulus_value);
+    let right = reduce_fixed(&parse_fixed_input(right)?, &modulus_value);
+    Ok(add_mod(&left, &right, &modulus_value).to_be_bytes())
+}
+
+/// Multiplies two fixed-width integers modulo a full-width modulus using a
+/// bounded double-and-add schedule. It is used for the even `p - 1` modulus,
+/// where Montgomery setup is intentionally not applicable.
+pub(crate) fn mod_mul_fixed(
+    left: &[u8],
+    right: &[u8],
+    modulus: &[u8; DH_MODULUS_BYTES],
+) -> Result<[u8; DH_MODULUS_BYTES], DhError> {
+    if modulus[0] & 0x80 == 0 {
+        return Err(DhError::ArithmeticFailed);
+    }
+    let modulus = BigUint::from_be_bytes(modulus)?;
+    if modulus.is_zero() {
+        return Err(DhError::ArithmeticFailed);
+    }
+    let left = reduce_fixed(&parse_fixed_input(left)?, &modulus);
+    let right = reduce_fixed(&parse_fixed_input(right)?, &modulus);
+    let mut result = BigUint::zero();
+    let mut addend = left;
+    for bit in 0..DH_BITS {
+        if right.bit(bit) {
+            result = add_mod(&result, &addend, &modulus);
+        }
+        addend = add_mod(&addend, &addend, &modulus);
+    }
+    Ok(result.to_be_bytes())
 }
 
 /// Montgomery REDC using a full 2N-limb product and N reduction rows. The

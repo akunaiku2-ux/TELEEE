@@ -1,14 +1,17 @@
 # Self-review G1 — Lab connection-status contract
 
-**Status: source checkpoint; exact-head CI pending. This is not live/device/release
-verification or overall G1 completion.**
+**Status: Lab source checkpoint merged as PR #112 (`2c8fd335f683fbc1a450ca663df87996ee83c74d`).
+Exact-head CI passed; post-merge core CI passed. Post-merge FFI/APK runs were
+cancelled and are not evidence. This is not live/device/release verification or
+overall G1 completion.**
 
-Date: 2026-12-29 UTC. Branch: `arena/1214e927-teleee`.
+Date: 2027-01-02 UTC (corrected from the unverified source date using commit and CI
+metadata). Branch: `arena/1214e927-teleee`.
 
 ## Scope and evidence boundaries
 
 The increment changes only `rust/stg-core/src/lib.rs`,
-`rust/stg-ffi/src/lib.rs`, ADR-0152, this review, the core/FFI contract documents,
+`rust/stg-ffi/src/lib.rs`, ADR-0153, this review, the core/FFI contract documents,
 the UI handoff contract, and `docs/core-progress.md`. It does not change
 `app-android/**`, the pinned schema, workflows, dependencies, or lockfile.
 
