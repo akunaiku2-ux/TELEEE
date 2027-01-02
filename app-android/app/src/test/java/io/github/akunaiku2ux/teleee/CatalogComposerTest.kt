@@ -182,4 +182,24 @@ class CatalogComposerTest {
         assertEquals(50, CatalogBounds.PAGE_SIZE)
         assertEquals(400, CatalogBounds.MAX_PAGES * CatalogBounds.PAGE_SIZE)
     }
+
+    @Test
+    fun composeDriveKeepsEveryItemIncludingFoldersInOrder() {
+        val collection = CatalogCollection(
+            items = listOf(
+                item("f1", CatalogKind.FOLDER),
+                item("a", CatalogKind.FILE, 10L),
+                item("p", CatalogKind.PHOTO, 20L),
+            ),
+            truncated = true,
+        )
+        val drive = DriveSummaryComposer.composeDrive(collection)
+        // Items verbatim (folders included), engine order preserved.
+        assertEquals(listOf("f1", "a", "p"), drive.items.map { it.id })
+        // Summary still follows the established rules.
+        assertEquals(3, drive.summary.itemsScanned)
+        assertEquals(2, drive.summary.fileCount)
+        assertEquals(30L, drive.summary.totalBytes)
+        assertTrue(drive.summary.truncated)
+    }
 }

@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.akunaiku2ux.teleee.TeleeeApplication
 import io.github.akunaiku2ux.teleee.core.ErrorLocalizer
 import io.github.akunaiku2ux.teleee.core.CatalogPager
+import io.github.akunaiku2ux.teleee.core.DriveUi
 import io.github.akunaiku2ux.teleee.core.DriveSummaryComposer
 import io.github.akunaiku2ux.teleee.core.GalleryComposer
 import io.github.akunaiku2ux.teleee.core.SecretInput
@@ -119,8 +120,8 @@ class TeleeeViewModel(
     private val _jobs = MutableStateFlow<UiState<List<JobUi>>>(UiState.Loading)
     val jobs: StateFlow<UiState<List<JobUi>>> = _jobs.asStateFlow()
 
-    private val _drive = MutableStateFlow<UiState<DriveSummaryUi>>(UiState.Loading)
-    val drive: StateFlow<UiState<DriveSummaryUi>> = _drive.asStateFlow()
+    private val _drive = MutableStateFlow<UiState<DriveUi>>(UiState.Loading)
+    val drive: StateFlow<UiState<DriveUi>> = _drive.asStateFlow()
 
     private val _auth = MutableStateFlow(AuthUi())
     val auth: StateFlow<AuthUi> = _auth.asStateFlow()
@@ -406,7 +407,7 @@ class TeleeeViewModel(
             _drive.value = CatalogPager.collect(fetch = { cursor, limit ->
                 gateway.catalogPage(cursor, limit)
             }).fold(
-                onSuccess = { UiState.Populated(DriveSummaryComposer.compose(it)) },
+                onSuccess = { UiState.Populated(DriveSummaryComposer.composeDrive(it)) },
                 onFailure = { UiState.Failed(it) },
             )
         }
