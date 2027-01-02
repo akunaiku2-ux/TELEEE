@@ -222,4 +222,20 @@ class CatalogComposerTest {
         // No match -> empty (the screen shows its no-match text).
         assertEquals(emptyList<CatalogItemUi>(), filterCatalogItems(items, "zzz"))
     }
+
+    @Test
+    fun mediaItemsCarryKindAndSizeFromCatalog() {
+        val media = GalleryComposer.mediaItems(
+            listOf(
+                item("p", CatalogKind.PHOTO, 42L),
+                item("v", CatalogKind.VIDEO, null),
+                item("f", CatalogKind.FILE, 7L),
+            ),
+        )
+        assertEquals(listOf("p", "v"), media.map { it.id })
+        assertEquals(CatalogKind.PHOTO, media[0].kind)
+        assertEquals(42L, media[0].sizeBytes)
+        assertEquals(CatalogKind.VIDEO, media[1].kind)
+        assertEquals(null, media[1].sizeBytes)
+    }
 }

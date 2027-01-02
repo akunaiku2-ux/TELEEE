@@ -159,6 +159,14 @@
     <string name="drive_wave_note_body">Upload, folders and sharing need the drive engine. You can already verify the local engine in Protocol Lab.</string>
 
     <string name="gallery_title">Gallery</string>
+    <string name="media_detail_title">Media</string>
+    <string name="media_kind_photo">Photo</string>
+    <string name="media_kind_video">Video</string>
+    <string name="media_detail_size">Size: %1$s</string>
+    <string name="media_detail_duration">Duration: %1$s</string>
+    <string name="media_detail_note">Opening or playing media will be available once the engine exposes the G2 media surface. Until then, this screen shows only what the catalog already reported.</string>
+    <string name="media_detail_not_found_title">Media not found</string>
+    <string name="media_detail_not_found_body">This media item is not in the gallery returned by the engine. Refresh to try again.</string>
     <string name="gallery_empty_title">No photos or videos indexed yet</string>
     <string name="gallery_empty_body">Media appears here once the drive catalog is connected (wave G2). Thumbnails are never fetched by downloading whole files.</string>
 
