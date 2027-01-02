@@ -120,6 +120,17 @@ class TeleeeViewModel(
     private val _jobs = MutableStateFlow<UiState<List<JobUi>>>(UiState.Loading)
     val jobs: StateFlow<UiState<List<JobUi>>> = _jobs.asStateFlow()
 
+    /**
+     * True while any domain-list load is in flight (G1.12): drives
+     * the pull-to-refresh indicators on Chats/Drive. Reloads that
+     * start from Populated keep the content visible instead of
+     * swapping in Loading — this flag is their progress signal, and
+     * unlike list states (which StateFlow can conflate when equal)
+     * it always toggles true->false, so it cannot stick.
+     */
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
     private val _drive = MutableStateFlow<UiState<DriveUi>>(UiState.Loading)
     val drive: StateFlow<UiState<DriveUi>> = _drive.asStateFlow()
 
@@ -391,17 +402,20 @@ class TeleeeViewModel(
 
     fun loadDialogs() {
         viewModelScope.launch {
-            _dialogs.value = UiState.Loading
+            _refreshing.value = true
+            if (_dialogs.value !is UiState.Populated) _dialogs.value = UiState.Loading
             _dialogs.value = gateway.dialogs().fold(
                 onSuccess = { if (it.isEmpty()) UiState.Empty else UiState.Populated(it) },
                 onFailure = { UiState.Failed(it) },
             )
+            _refreshing.value = false
         }
     }
 
     fun loadDrive() {
         viewModelScope.launch {
-            _drive.value = UiState.Loading
+            _refreshing.value = true
+            if (_drive.value !is UiState.Populated) _drive.value = UiState.Loading
             // Composed locally from bounded catalog pages (Issue #8);
             // there is no server-side drive_summary operation.
             _drive.value = CatalogPager.collect(fetch = { cursor, limit ->
@@ -410,12 +424,14 @@ class TeleeeViewModel(
                 onSuccess = { UiState.Populated(DriveSummaryComposer.composeDrive(it)) },
                 onFailure = { UiState.Failed(it) },
             )
+            _refreshing.value = false
         }
     }
 
     fun loadGallery() {
         viewModelScope.launch {
-            _gallery.value = UiState.Loading
+            _refreshing.value = true
+            if (_gallery.value !is UiState.Populated) _gallery.value = UiState.Loading
             _gallery.value = CatalogPager.collect(fetch = { cursor, limit ->
                 gateway.catalogPage(cursor, limit)
             }).fold(
@@ -425,16 +441,19 @@ class TeleeeViewModel(
                 },
                 onFailure = { UiState.Failed(it) },
             )
+            _refreshing.value = false
         }
     }
 
     fun loadJobs() {
         viewModelScope.launch {
-            _jobs.value = UiState.Loading
+            _refreshing.value = true
+            if (_jobs.value !is UiState.Populated) _jobs.value = UiState.Loading
             _jobs.value = gateway.jobs().fold(
                 onSuccess = { if (it.isEmpty()) UiState.Empty else UiState.Populated(it) },
                 onFailure = { UiState.Failed(it) },
             )
+            _refreshing.value = false
         }
     }
 

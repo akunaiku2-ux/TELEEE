@@ -25,6 +25,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -66,6 +67,7 @@ import io.github.akunaiku2ux.teleee.viewmodel.TeleeeViewModel
 @Composable
 fun DriveScreen(vm: TeleeeViewModel, onOpenLab: () -> Unit, onOpenItem: (String) -> Unit) {
     val drive by vm.drive.collectAsState()
+    val refreshing by vm.refreshing.collectAsState()
     val prefs by vm.prefsUi.collectAsState()
     var showWaveNote by remember { mutableStateOf(false) }
     var driveQuery by rememberSaveable { mutableStateOf("") }
@@ -92,6 +94,11 @@ fun DriveScreen(vm: TeleeeViewModel, onOpenLab: () -> Unit, onOpenItem: (String)
         },
     ) { padding ->
         BoxContent(modifier = Modifier.padding(padding)) {
+            PullToRefreshBox(
+                isRefreshing = refreshing && drive is UiState.Populated,
+                onRefresh = { vm.loadDrive() },
+                modifier = Modifier.fillMaxSize(),
+            ) {
             when (val state = drive) {
                 UiState.Loading -> LoadingState()
                 UiState.Empty -> EmptyState(
@@ -157,6 +164,7 @@ fun DriveScreen(vm: TeleeeViewModel, onOpenLab: () -> Unit, onOpenItem: (String)
                     }
                 }
                 is UiState.Failed -> ErrorState(error = state.error, onRetry = { vm.loadDrive() })
+            }
             }
         }
     }
