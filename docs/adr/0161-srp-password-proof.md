@@ -1,4 +1,4 @@
-# ADR 0154 — Telegram SRP password proof primitives
+# ADR 0161 — Telegram SRP password proof primitives
 
 Status: G1 source checkpoint; exact-head CI is required before merge. This is not a
 live Test DC, physical-device, release, overall-G1, or `core-wave1-ready` claim.

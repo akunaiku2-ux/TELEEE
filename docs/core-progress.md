@@ -1034,7 +1034,7 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   `Ready` wajib memiliki DC, dan shutdown membersihkan
   snapshot. Local `initialize()` tidak mengubah status koneksi.
 - FFI mengekspos `Option<i32>`/`Option<i64>` dan enum typed sehingga nilai
-  unreported tidak diubah menjadi nol atau ready palsu. ADR-0153, kontrak
+  unreported tidak diubah menjadi nol atau ready palsu. ADR-0160, kontrak
   core/UniFFI, dan UI handoff map mencatat field yang harus dipetakan AGENT-UI;
   tidak ada path `app-android/**` atau `docs/ui-progress.md` yang diubah.
 - Tes deterministik mencakup default unreported, validasi snapshot, pembatasan
@@ -1055,7 +1055,7 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
 - Fixture resmi `srp-official.bin` (1.118 byte, SHA-256
   `6601de65c7c3243e198c9bf2bad90d867a3886e83aa6e46a6d9b531358ba4ae9`) mencatat
   password/salt/`P`/`B`/`a`/expected `A`/expected `M1`. Tes mencakup vektor resmi,
-  exponent nol, `B` invalid, `u` nol, RNG failure, dan redaction. ADR-0154 mencatat
+  exponent nol, `B` invalid, `u` nol, RNG failure, dan redaction. ADR-0161 mencatat
   provenance dan batas bukti; Python oracle bukan pengganti kompilasi Rust native.
 - Increment ini belum mengintegrasikan SRP ke PFS renewal, transport/session,
   `message_id::ServerTime`, atau snapshot connection-status. Mock-server replay/ACK

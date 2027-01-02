@@ -11,7 +11,7 @@ metadata). Branch: `arena/1214e927-teleee`.
 ## Scope and evidence boundaries
 
 The increment changes only `rust/stg-core/src/lib.rs`,
-`rust/stg-ffi/src/lib.rs`, ADR-0153, this review, the core/FFI contract documents,
+`rust/stg-ffi/src/lib.rs`, ADR-0160, this review, the core/FFI contract documents,
 the UI handoff contract, and `docs/core-progress.md`. It does not change
 `app-android/**`, the pinned schema, workflows, dependencies, or lockfile.
 
