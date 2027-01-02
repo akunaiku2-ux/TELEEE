@@ -959,3 +959,27 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   timing review, DH shared secret/auth key, PFS/SRP, integrasi handshake/
   transport, dan gerbang live/device/release tetap terbuka. Live Test DC
   memerlukan `STG_TEST_DC_ONLY=1` plus separate explicit approval.
+
+
+## G1 DH shared-secret and handshake KDF — source checkpoint
+
+- Increment Sans-I/O berikutnya menambahkan fixed-width secret-exponent path
+  pada `ValidatedDhParams::derive_shared_secret`, owned `DhSharedSecret` dengan
+  redaction/zeroize, konversi ke record `AuthKey`, serta helper auth-key hash,
+  nonce hash, initial salt, dan temporary AES KDF di `auth_key.rs`.
+- Eksponensiasi rahasia memakai jadwal 512-nibble fixed-work, mask-based window
+  selection, fixed carry propagation, dan akumulasi invalid arithmetic sampai
+  akhir loop. Eksponen tetap domain fixed 2048-bit lebih dari satu karena vektor
+  gotd tidak membatasi ke `p-2`; shared secret degenerasi tetap ditolak.
+- Fixture `dh-shared-official.bin` berisi 12 blok 256 byte (3.072 byte, SHA-256
+  `eb439e04e80032a7cd9062c19fabf21abcda0b1c2be89343a8ae958ae2584a39`), termasuk
+  vektor dua arah, vektor gotd kedua, dan shared value dengan leading zero.
+  Model Python fixed-limb dan bigint memeriksa seluruh vektor saat editing.
+- ADR-0041 dan BAB 28 review ditulis sebelum CI. Tes mencakup fixture/hash,
+  metadata, semua nonce-hash tag, leading-zero nonce/shared value, salt,
+  redaction, schedule equivalence, dan fail-closed cases. Tidak ada build native
+  lokal, live Test DC, perangkat fisik, release, merge baru, overall G1
+  completion, atau `core-wave1-ready` claim pada checkpoint ini. Exact-head CI
+  dicatat pada PR/Status Board. PFS/SRP, integrasi handshake/transport, dan
+  gerbang live/device/release tetap terbuka. Live Test DC memerlukan
+  `STG_TEST_DC_ONLY=1` plus separate explicit approval.
