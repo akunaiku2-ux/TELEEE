@@ -116,6 +116,21 @@ fun LabScreen(vm: TeleeeViewModel, onBack: () -> Unit) {
                         ),
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                    Text(
+                        stringResource(
+                            R.string.lab_dc_id,
+                            snapshot.dcId?.toString() ?: stringResource(R.string.lab_unavailable),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        stringResource(
+                            R.string.lab_clock_skew,
+                            snapshot.clockSkewMs?.let { "$it ms" }
+                                ?: stringResource(R.string.lab_unavailable),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
             }
             snapshot.lastError?.let { error ->

@@ -12,6 +12,14 @@ data class EngineSnapshot(
     val selfCheck: SelfCheckUi? = null,
     val lastError: UiError? = null,
     val masterKeyReady: Boolean = false,
+    /**
+     * Connected DC id for the Lab header (BAB 8.4, G1.5). Null until the
+     * engine contract exposes it — the UI then honestly shows
+     * "not reported by this build" instead of inventing a value.
+     */
+    val dcId: Int? = null,
+    /** Server-clock skew in ms (SNTP vs server, BAB 8.4); null = unreported. */
+    val clockSkewMs: Long? = null,
 )
 
 /**

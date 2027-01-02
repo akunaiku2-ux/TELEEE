@@ -106,6 +106,9 @@
     <string name="lab_engine_version">Engine %1$s</string>
     <string name="lab_tl_layer">TL layer %1$d</string>
     <string name="lab_engine_state">Engine state: %1$s</string>
+    <string name="lab_dc_id">DC ID: %1$s</string>
+    <string name="lab_clock_skew">Server clock skew: %1$s</string>
+    <string name="lab_unavailable">not reported by this build</string>
     <string name="lab_run_self_check">Run self-check</string>
     <string name="lab_probe_g1_surface">Run G1 surface probe</string>
     <string name="lab_self_check_title">Local self-check (no network)</string>

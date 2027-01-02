@@ -106,6 +106,9 @@
     <string name="lab_engine_version">Engine %1$s</string>
     <string name="lab_tl_layer">TL layer %1$d</string>
     <string name="lab_engine_state">Status engine: %1$s</string>
+    <string name="lab_dc_id">ID DC: %1$s</string>
+    <string name="lab_clock_skew">Selisih jam server: %1$s</string>
+    <string name="lab_unavailable">tidak dilaporkan build ini</string>
     <string name="lab_run_self_check">Jalankan self-check</string>
     <string name="lab_probe_g1_surface">Jalankan uji permukaan G1</string>
     <string name="lab_self_check_title">Self-check lokal (tanpa jaringan)</string>
