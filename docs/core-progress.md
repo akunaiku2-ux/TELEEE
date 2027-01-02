@@ -1011,7 +1011,7 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   `set_client_DH_params`, dan `dh_gen_ok/retry/fail`, plus state machine Sans-I/O
   yang fail-closed. AES-IGE dipakai melalui wrapper internal record layer; padding
   dan exponent hanya dari `RandomSource` yang diinjeksikan. Tidak ada socket,
-  RNG implisit, PFS/SRP, transport/session integration, atau live handshake.
+  RNG implisit, PFS/SRP transport/session integration, atau live handshake.
 - `ValidatedDhParams::derive_generator_public` menambahkan derivasi fixed-width
   `g_b` dengan jadwal eksponen rahasia yang sama. State retry memakai aux hash
   attempt sebelumnya sebagai `retry_id` little-endian dan memerlukan exponent
@@ -1034,13 +1034,31 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   `Ready` wajib memiliki DC, dan shutdown membersihkan
   snapshot. Local `initialize()` tidak mengubah status koneksi.
 - FFI mengekspos `Option<i32>`/`Option<i64>` dan enum typed sehingga nilai
-  unreported tidak diubah menjadi nol atau ready palsu. ADR-0152, kontrak
+  unreported tidak diubah menjadi nol atau ready palsu. ADR-0160, kontrak
   core/UniFFI, dan UI handoff map mencatat field yang harus dipetakan AGENT-UI;
   tidak ada path `app-android/**` atau `docs/ui-progress.md` yang diubah.
 - Tes deterministik mencakup default unreported, validasi snapshot, pembatasan
   engine state, mapping FFI, dan pembersihan shutdown. Increment ini belum
-  menambahkan producer jaringan live, PFS/SRP, transport/session integration,
+  menambahkan producer jaringan live, PFS/SRP transport/session integration,
   event delivery, atau verifikasi perangkat fisik. Native build/test/lint dan
   exact-head CI belum diklaim pada checkpoint source ini. Live Test DC masih
   memerlukan `STG_TEST_DC_ONLY=1` plus separate explicit approval; tidak ada
   overall G1 completion, release, atau `core-wave1-ready` claim.
+
+## G1 SRP password proof — source checkpoint
+
+- `stg-wire::srp` menambahkan PH1 → PBKDF2-HMAC-SHA512 (100.000 iterasi) → PH2,
+  derivasi `A`, `u`, `k`, `v`, `S`, dan `M1` yang kompatibel dengan vektor gotd.
+  API menerima `ValidatedDhParams`; exponent deterministik untuk mock server dan
+  `RandomSource` CSPRNG untuk produksi tetap dipisahkan. Secret intermediate
+  memakai zeroizing owner dan debug answer diredam.
+- Fixture resmi `srp-official.bin` (1.118 byte, SHA-256
+  `6601de65c7c3243e198c9bf2bad90d867a3886e83aa6e46a6d9b531358ba4ae9`) mencatat
+  password/salt/`P`/`B`/`a`/expected `A`/expected `M1`. Tes mencakup vektor resmi,
+  exponent nol, `B` invalid, `u` nol, RNG failure, dan redaction. ADR-0161 mencatat
+  provenance dan batas bukti; Python oracle bukan pengganti kompilasi Rust native.
+- Increment ini belum mengintegrasikan SRP ke PFS renewal, transport/session,
+  `message_id::ServerTime`, atau snapshot connection-status. Mock-server replay/ACK
+  dan live Test DC tetap gate terpisah. Exact-head CI belum diklaim pada checkpoint
+  source ini; live Test DC memerlukan `STG_TEST_DC_ONLY=1` plus separate explicit
+  approval. Tidak ada overall G1, release, atau `core-wave1-ready` claim.

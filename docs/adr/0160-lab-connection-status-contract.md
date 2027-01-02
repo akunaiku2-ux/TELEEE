@@ -1,4 +1,4 @@
-# ADR 0152 — Lab connection-status snapshot contract
+# ADR 0160 — Lab connection-status snapshot contract
 
 Status: G1 source checkpoint. Exact-head CI and merge state are recorded in the
 PR and Issue #9 coordination handoff. This is not a live Test DC, physical-device,
