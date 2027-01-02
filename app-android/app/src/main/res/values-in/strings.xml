@@ -154,6 +154,8 @@
     <string name="drive_open_lab">Buka Protocol Lab</string>
     <string name="drive_wave_note_title">Unggahan tiba di Gelombang G2</string>
     <string name="drive_items_title">Item</string>
+    <string name="drive_search_hint">Cari item</string>
+    <string name="drive_no_match">Tidak ada item yang cocok dengan pencarian Anda</string>
     <string name="drive_wave_note_body">Unggahan, folder, dan berbagi membutuhkan engine drive. Anda sudah dapat memverifikasi engine lokal di Protocol Lab.</string>
 
     <string name="gallery_title">Galeri</string>

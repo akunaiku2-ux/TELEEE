@@ -7,6 +7,7 @@ import io.github.akunaiku2ux.teleee.core.CatalogKind
 import io.github.akunaiku2ux.teleee.core.CatalogPageUi
 import io.github.akunaiku2ux.teleee.core.CatalogPager
 import io.github.akunaiku2ux.teleee.core.DriveSummaryComposer
+import io.github.akunaiku2ux.teleee.core.filterCatalogItems
 import io.github.akunaiku2ux.teleee.core.GalleryComposer
 import io.github.akunaiku2ux.teleee.core.GatewayResult
 import io.github.akunaiku2ux.teleee.core.UiError
@@ -201,5 +202,24 @@ class CatalogComposerTest {
         assertEquals(2, drive.summary.fileCount)
         assertEquals(30L, drive.summary.totalBytes)
         assertTrue(drive.summary.truncated)
+    }
+
+    @Test
+    fun filterCatalogItemsBlankQueryMatchesAllAsTypedOtherwise() {
+        val items = listOf(
+            item("1", CatalogKind.FILE).copy(name = "Alpha Report.pdf"),
+            item("2", CatalogKind.FILE).copy(name = "beta notes.txt"),
+            item("3", CatalogKind.FILE).copy(name = "x a.bin"),
+        )
+        // Blank (incl. whitespace-only) matches everything, in order.
+        assertEquals(items, filterCatalogItems(items, ""))
+        assertEquals(items, filterCatalogItems(items, "   "))
+        // Case-insensitive substring on the name.
+        assertEquals(listOf("1"), filterCatalogItems(items, "ALPHA").map { it.id })
+        assertEquals(listOf("2"), filterCatalogItems(items, "Notes").map { it.id })
+        // As typed: a leading space is significant, not trimmed away.
+        assertEquals(listOf("3"), filterCatalogItems(items, " a").map { it.id })
+        // No match -> empty (the screen shows its no-match text).
+        assertEquals(emptyList<CatalogItemUi>(), filterCatalogItems(items, "zzz"))
     }
 }

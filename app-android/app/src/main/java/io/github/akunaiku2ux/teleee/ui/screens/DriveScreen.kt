@@ -23,6 +23,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -32,6 +33,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +44,7 @@ import io.github.akunaiku2ux.teleee.R
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.akunaiku2ux.teleee.core.CatalogItemUi
+import io.github.akunaiku2ux.teleee.core.filterCatalogItems
 import io.github.akunaiku2ux.teleee.core.CatalogKind
 import io.github.akunaiku2ux.teleee.core.Formatters
 import io.github.akunaiku2ux.teleee.core.UiState
@@ -64,6 +67,7 @@ fun DriveScreen(vm: TeleeeViewModel, onOpenLab: () -> Unit) {
     val drive by vm.drive.collectAsState()
     val prefs by vm.prefsUi.collectAsState()
     var showWaveNote by remember { mutableStateOf(false) }
+    var driveQuery by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(Unit) { vm.loadDrive() }
 
@@ -121,14 +125,31 @@ fun DriveScreen(vm: TeleeeViewModel, onOpenLab: () -> Unit) {
                         }
                         if (drive.items.isNotEmpty()) {
                             Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = driveQuery,
+                                onValueChange = { driveQuery = it },
+                                placeholder = { Text(stringResource(R.string.drive_search_hint)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                             SectionTitle(stringResource(R.string.drive_items_title))
-                            LazyColumn(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                            ) {
-                                items(drive.items, key = { it.id }) { item ->
-                                    DriveItemRow(item)
+                            val filtered = filterCatalogItems(drive.items, driveQuery)
+                            if (filtered.isEmpty()) {
+                                Text(
+                                    stringResource(R.string.drive_no_match),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(vertical = 12.dp),
+                                )
+                            } else {
+                                LazyColumn(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .weight(1f),
+                                ) {
+                                    items(filtered, key = { it.id }) { item ->
+                                        DriveItemRow(item)
+                                    }
                                 }
                             }
                         }
