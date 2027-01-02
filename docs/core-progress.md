@@ -941,12 +941,13 @@ remain. `core-ready-v1.0.0` is forbidden until every G0–G5 gate is green and r
   diperlukan. Cache in-memory maksimum 8 entri memakai pasangan lengkap
   `(g,p)` dan round count, bukan prefix; cache penuh tidak menolak pair valid
   baru tetapi tidak menyimpannya.
-- Fixture independen `dh-official.bin` berisi `p || g_a || g_b` dari vektor
-  gotd/Telegram dengan `g=3` (768 byte, SHA-256
-  `2fe8345ed85fb70cbee0bed0d4080b39889d833aef09c700e6093dd7f406bdd3`).
-  Model Python independen memeriksa aritmetika Montgomery hingga 2048 bit,
-  full-width pow, safe prime kecil/komposit, dan 40 ronde untuk official `p`
-  serta `(p-1)/2`.
+- Fixture independen `dh-official.bin` berisi `p || g_a || g_b` (768 byte,
+  SHA-256 `2fe8345ed85fb70cbee0bed0d4080b39889d833aef09c700e6093dd7f406bdd3`).
+  Modulus dan eligibility `g=3` berasal dari vektor `TestCheckGP`; byte
+  `g_a || g_b` berasal dari contoh `TestGAB` dengan `g=2` dan hanya dipakai
+  untuk pengujian range publik, bukan klaim pertukaran DH `g=3`. Model Python
+  independen memeriksa aritmetika Montgomery hingga 2048 bit, full-width pow,
+  safe prime kecil/komposit, dan 40 ronde untuk official `p` serta `(p-1)/2`.
 - ADR-0145 dan BAB 28.21 ditulis sebelum CI bersama test fixture/hash,
   aritmetika, seluruh aturan generator, batas strict, safe prime di atas
   trial-division, komposit tanpa faktor kecil, RNG/base exhaustion, cache,

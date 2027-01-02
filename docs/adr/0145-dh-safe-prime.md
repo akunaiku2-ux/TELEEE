@@ -57,8 +57,11 @@ Add `rust/stg-wire/src/dh.rs` and export `stg_wire::dh`.
 ## Verification artifacts
 
 - `rust/stg-wire/tests/fixtures/dh-official.bin` is an independent 768-byte
-  `p || g_a || g_b` fixture from gotd's Telegram documentation vectors
-  (`check_gp_test.go` and `dh_test.go`), with `g = 3`. Its SHA-256 is
+  `p || g_a || g_b` fixture assembled from gotd's Telegram documentation
+  vectors (`check_gp_test.go` and `dh_test.go`). The modulus and `g=3`
+  generator-eligibility vector are from `TestCheckGP`; the `g_a || g_b` bytes
+  are from `TestGAB`, whose example uses `g=2`, and are used only as
+  public-range inputs, not as a claimed `g=3` DH key exchange. Its SHA-256 is
   `2fe8345ed85fb70cbee0bed0d4080b39889d833aef09c700e6093dd7f406bdd3`.
   Python independently confirmed the 2048-bit prime, its Sophie Germain
   cofactor, `g=3` residue eligibility, and both strict public ranges.
@@ -66,11 +69,13 @@ Add `rust/stg-wire/src/dh.rs` and export `stg_wire::dh`.
   checked random moduli from 3 through 2048 bits, full-width exponentiation
   against Python `pow`, small safe primes, composites without small factors,
   and 40 Miller–Rabin rounds for both official `p` and `(p - 1) / 2`.
-- Rust tests cover fixture hash/conversion, small and full-width arithmetic,
-  every generator rule, strict range boundaries, safe primes above the trial
-  division table, composites requiring Miller–Rabin, RNG failure, base
-  exhaustion, invalid limits, cache hit/key/clear behavior, redaction, and the
-  official full safe-prime/public-value path.
+- Rust tests cover fixture hash/conversion, small multi-nibble and full-width
+  arithmetic, every generator rule, strict range boundaries, safe primes above
+  the trial division table, composites requiring Miller–Rabin, RNG failure,
+  base exhaustion, invalid limits, cache hit/key/clear/capacity/round-upgrade
+  behavior, redaction, and the official full safe-prime/public-value path. The
+  full-width Fermat oracle uses `2^(p-1) mod p = 1`; `2^(p-2)` is the inverse
+  of two for odd `p`, not one.
 
 ## Boundaries and remaining gates
 

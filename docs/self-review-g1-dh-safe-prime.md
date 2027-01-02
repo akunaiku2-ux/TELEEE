@@ -73,7 +73,14 @@ locally.
   state beyond the requested sampling, or any session state.
 - Cache keys compare the entire 256-byte `p` and complete `g`, not a prefix.
   Cache hits require sufficient stored rounds. Failed validation does not
-  insert an entry; a full cache simply declines additional retention.
+  insert an entry; a full cache simply declines additional retention. Tests
+  cover eight-entry capacity, no eviction for a ninth pair, round upgrades,
+  and rejection of an insufficient-round cache hit when RNG fails.
+- The fixture combines the official `g=3` modulus/eligibility vector with
+  `g_a || g_b` from gotd's `TestGAB` example (`g=2`). Those public bytes are
+  used only for strict range checks; they are not represented as a `g=3`
+  DH key-exchange vector. Public-value parsing normalizes left zero padding
+  while enforcing the strict numeric interval.
 
 ## BAB 28.21.4 — security and failure review
 
@@ -108,6 +115,10 @@ locally.
 - An initial Montgomery model assertion was too strict about the iterator
   position after the last limb; it was corrected without changing arithmetic.
   Full-width exponentiation then matched Python `pow`.
+- CI repair corrected two test-oracle mistakes without weakening the algorithm:
+  `5 * 7 mod 23 = 12`, and Fermat requires `2^(p-1) mod p = 1` (whereas
+  `2^(p-2) mod p` is the inverse of two for odd `p`). The latter was confirmed
+  independently against Python `pow` before the final test correction.
 - Commit staging will be explicit and limited to the CORE/docs/fixture paths
   listed above; protected UI/docs entries will not be staged or committed.
 - Exact-head core/FFI/APK CI must be reviewed before merge. Results from earlier

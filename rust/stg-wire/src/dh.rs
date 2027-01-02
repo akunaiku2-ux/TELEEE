@@ -204,8 +204,8 @@ impl ValidatedDhParams {
         self.g
     }
 
-    /// Validates one minimal big-endian public value. The accepted interval is
-    /// strict: `2^1984 < value < p - 2^1984`.
+    /// Validates one big-endian public value. Left-zero-padding is normalized;
+    /// the accepted numeric interval is strict: `2^1984 < value < p - 2^1984`.
     pub fn validate_public_value(&self, value: &[u8]) -> Result<(), DhError> {
         let p = BigUint::from_be_bytes(&self.p)?;
         let value = parse_public_value(value)?;
@@ -247,6 +247,10 @@ impl DhCacheEntry {
 
     fn matches(&self, params: &DhParams) -> bool {
         self.p == params.p && self.g == params.g
+    }
+
+    fn matches_validated(&self, value: &ValidatedDhParams) -> bool {
+        self.p == value.p && self.g == value.g
     }
 
     fn to_validated(&self) -> ValidatedDhParams {
@@ -294,6 +298,26 @@ impl DhValidationCache {
         self.entries.clear();
     }
 
+    fn retain(&mut self, validated: &ValidatedDhParams, rounds: u8) -> Result<(), DhError> {
+        if let Some(index) = self
+            .entries
+            .iter()
+            .position(|entry| entry.matches_validated(validated))
+        {
+            self.entries[index].miller_rabin_rounds =
+                self.entries[index].miller_rabin_rounds.max(rounds);
+            return Ok(());
+        }
+        if self.entries.len() < DH_CACHE_CAPACITY {
+            self.entries
+                .try_reserve(1)
+                .map_err(|_| DhError::AllocationFailed)?;
+            self.entries
+                .push(DhCacheEntry::from_validated(validated, rounds));
+        }
+        Ok(())
+    }
+
     pub fn validate<R: RandomSource + ?Sized>(
         &mut self,
         params: &DhParams,
@@ -321,19 +345,7 @@ impl DhValidationCache {
         }
 
         let validated = params.validate_with_limits(random, limits)?;
-        if let Some(index) = self.entries.iter().position(|entry| entry.matches(params)) {
-            self.entries[index].miller_rabin_rounds = self.entries[index]
-                .miller_rabin_rounds
-                .max(limits.miller_rabin_rounds);
-        } else if self.entries.len() < DH_CACHE_CAPACITY {
-            self.entries
-                .try_reserve(1)
-                .map_err(|_| DhError::AllocationFailed)?;
-            self.entries.push(DhCacheEntry::from_validated(
-                &validated,
-                limits.miller_rabin_rounds,
-            ));
-        }
+        self.retain(&validated, limits.miller_rabin_rounds)?;
         Ok(validated)
     }
 }
@@ -957,6 +969,23 @@ mod tests {
         assert_eq!(product.0[0], 2);
         let normal = context.to_normal(&product)?;
         assert_eq!(normal.0[0], 12); // 5 * 7 mod 23 = 35 mod 23
+
+        // Cross several window nibbles and compare with independent u64 pow.
+        for exponent in 0..=255_u64 {
+            let mut expected = 1_u64;
+            let mut factor = 5_u64;
+            let mut remaining = exponent;
+            while remaining != 0 {
+                if remaining & 1 != 0 {
+                    expected = expected * factor % 23;
+                }
+                factor = factor * factor % 23;
+                remaining >>= 1;
+            }
+            let actual =
+                context.mod_pow_normal(&BigUint::from_u64(5), &BigUint::from_u64(exponent))?;
+            assert_eq!(actual, BigUint::from_u64(expected), "exponent {exponent}");
+        }
         Ok(())
     }
 
@@ -1136,6 +1165,50 @@ mod tests {
     }
 
     #[test]
+    fn cache_retention_is_bounded_and_upgrades_rounds() -> Result<(), DhError> {
+        let mut cache = DhValidationCache::new();
+        let mut validated_values = Vec::new();
+        for index in 0..DH_CACHE_CAPACITY {
+            let mut p = [0_u8; DH_MODULUS_BYTES];
+            p[0] = 0x80;
+            p[1] = index as u8;
+            p[DH_MODULUS_BYTES - 1] = 1;
+            let validated = ValidatedDhParams { p, g: 3 };
+            cache.retain(&validated, MILLER_RABIN_ROUNDS)?;
+            validated_values.push(validated);
+        }
+        assert_eq!(cache.len(), DH_CACHE_CAPACITY);
+
+        let mut extra_p = [0_u8; DH_MODULUS_BYTES];
+        extra_p[0] = 0x80;
+        extra_p[1] = u8::MAX;
+        extra_p[DH_MODULUS_BYTES - 1] = 1;
+        let extra = ValidatedDhParams { p: extra_p, g: 4 };
+        cache.retain(&extra, MILLER_RABIN_ROUNDS)?;
+        assert_eq!(cache.len(), DH_CACHE_CAPACITY);
+        assert!(
+            !cache
+                .entries
+                .iter()
+                .any(|entry| entry.matches_validated(&extra))
+        );
+
+        let first = &validated_values[0];
+        cache.entries[0].miller_rabin_rounds = MILLER_RABIN_ROUNDS;
+        cache.retain(first, MAX_MILLER_RABIN_ROUNDS)?;
+        assert_eq!(
+            cache.entries[0].miller_rabin_rounds,
+            MAX_MILLER_RABIN_ROUNDS
+        );
+        cache.retain(first, MILLER_RABIN_ROUNDS)?;
+        assert_eq!(
+            cache.entries[0].miller_rabin_rounds,
+            MAX_MILLER_RABIN_ROUNDS
+        );
+        Ok(())
+    }
+
+    #[test]
     fn official_safe_prime_cache_and_public_values() -> Result<(), DhError> {
         let params = official_params();
         let mut cache = DhValidationCache::new();
@@ -1155,6 +1228,17 @@ mod tests {
         let cached = cache.validate(&params, &mut failing)?;
         assert_eq!(cached.p(), params.p());
         assert_eq!(cached.g(), 3);
+
+        // A cached 40-round result is not a hit for a 64-round request.
+        assert!(matches!(
+            cache.validate_with_limits(
+                &params,
+                &mut failing,
+                DhValidationLimits::new(MAX_MILLER_RABIN_ROUNDS, MAX_BASE_ATTEMPTS),
+            ),
+            Err(DhError::RandomSourceFailed)
+        ));
+        assert_eq!(cache.entries[0].miller_rabin_rounds, MILLER_RABIN_ROUNDS);
 
         let other_generator = DhParams::new(&OFFICIAL[..DH_MODULUS_BYTES], 4)?;
         assert!(!cache.contains(&other_generator));
