@@ -23,7 +23,12 @@ internal object AuthReducer {
     fun beginBusy(state: AuthUi): AuthUi = state.copy(busy = true, error = null)
 
     fun codeSent(state: AuthUi, challenge: LoginChallenge): AuthUi =
-        state.copy(step = AuthStep.CODE, challenge = challenge, busy = false)
+        state.copy(
+            step = AuthStep.CODE,
+            challenge = challenge,
+            busy = false,
+            loginCodeSends = state.loginCodeSends + 1,
+        )
 
     fun failed(state: AuthUi, error: UiError): AuthUi =
         state.copy(busy = false, error = error)

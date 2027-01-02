@@ -53,6 +53,12 @@ data class AuthUi(
     val qrChallenge: QrChallenge? = null,
     val qrCountdownSeconds: Int = 120,
     val needsPassword: Boolean = false,
+    /**
+     * Successful login-code requests so far (G1.4). The resend countdown
+     * is driven by this — it starts only when the engine actually sent a
+     * code, never merely because the user tapped resend.
+     */
+    val loginCodeSends: Int = 0,
 )
 
 /** API hash lives here only in memory; it is wiped after onboarding. */
