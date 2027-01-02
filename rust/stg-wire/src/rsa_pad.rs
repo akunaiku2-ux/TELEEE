@@ -688,14 +688,8 @@ fn sha1(input: &[u8]) -> [u8; 20] {
 
 fn sha1_compress(state: &mut [u32; 5], block: &[u8]) {
     let mut words = [0_u32; 80];
-    for index in 0..16 {
-        let offset = index * 4;
-        words[index] = u32::from_be_bytes([
-            block[offset],
-            block[offset + 1],
-            block[offset + 2],
-            block[offset + 3],
-        ]);
+    for (word, chunk) in words.iter_mut().take(16).zip(block.chunks_exact(4)) {
+        *word = u32::from_be_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
     }
     // The recurrence intentionally reads earlier schedule words by index.
     #[allow(clippy::needless_range_loop)]
