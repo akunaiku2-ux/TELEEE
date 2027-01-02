@@ -360,10 +360,8 @@ impl ConnectionStatus {
         clock_skew_ms: Option<i64>,
         substate: ConnectionSubstate,
     ) -> Result<Self, CoreError> {
-        if let Some(dc_id) = dc_id {
-            if !(1..=5).contains(&dc_id) {
-                return Err(CoreError::InvalidArgument);
-            }
+        if dc_id.is_some_and(|dc_id| !(1..=5).contains(&dc_id)) {
+            return Err(CoreError::InvalidArgument);
         }
         if substate == ConnectionSubstate::NotConnected
             && (dc_id.is_some() || clock_skew_ms.is_some())
