@@ -121,3 +121,8 @@ Remaining gates: `req_DH_params` and complete handshake state, DH/safe-prime
 validation, PFS/SRP, durable session state, socket/DC/DNS integration,
 Lab/probe/core/FFI integration, and independently approved live/device/release
 verification.
+
+Addendum: BAB 28.21 / ADR-0145 subsequently covers the separate DH
+safe-prime and public-value gate. It does not close `server_DH_params_ok`,
+secret-exponent timing review, DH shared-secret derivation, PFS/SRP, transport,
+or live/device/release verification.
